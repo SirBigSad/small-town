@@ -338,6 +338,7 @@
     if (!h) { if (green && l.v && T.day - l.v > 60) out.push({ k: 'grass', ev: -1, who: -1 }); if (l.sale && !l.hold) out.push({ k: 'sale', ev: -1, who: -1 }); }
     else {
       const w = green ? letGo(T, h) : null; if (w && !mowing(l)) out.push({ k: 'grass', ev: P(w.wid).dEv, who: w.id });
+      else if (green && !w && !mowing(l)) { const q = ST.yardSick(T, h); if (q) out.push({ k: 'grass', ev: q.ill.ev, who: q.id, x: 'ill' }); } // (whoever keeps the yard is laid up: S21-A, D87)
       const ad = ST.adults(h)[0]; if (ad && ((c.m === 0 && c.d > 14) || c.m === 1 || c.m === 2) && (ad.low || ad.md < -25 || ad.grief > 60) && ST.hashK(T.seed, l.i, c.y, 'xmas') < 0.6) out.push({ k: 'lights', ev: ad.low && okE(T, ad.why.low) ? ad.why.low : ad.grief > 60 && okE(T, ad.why.grief) ? ad.why.grief : -1, who: ad.id });
       if (c.m >= 10 || c.m <= 2) { const b = l.br ? isBr(l.br, FURN) : null; if (b && b[3]) out.push({ k: 'smoke', ev: okE(T, b[2]) ? b[2] : -1, who: -1 }); else if (h.m.length && h.m.every((i) => P(i).out && ST.isOut(P(i), T.day))) out.push({ k: 'smoke', ev: -1, who: -1, x: 'out' }); }
       for (let i = 0; i < h.m.length; i++) { const p = P(h.m[i]), hc = p.hc && age(p) >= 74 ? p.hc.find((a) => LAME[a[0]] && T.day - a[1] > 1826) : null, hip = p.ill && /^a broken (hip|leg)/.test(p.ill.k) && age(p) >= 65; if ((hc && ST.hashK(T.seed, p.id, 'ramp') < 0.6) || hip) { const e = hip ? p.ill.ev : hc[3]; out.push({ k: 'ramp', ev: okE(T, e) ? e : -1, who: p.id }); break; } }
@@ -358,11 +359,11 @@
   // Once a month in the green half of the year, on the household's own day: a kind neighbor who likes them and has seen the
   // grass just does it, and keeps at it till the fall. A good turn (X.owe).
   const mowMonth = (T, h, l) => {
-    const C = ST.C; if (l.mw && (C.m === 11 || C.day - l.mw[0] > 250)) { ST.kdel(l, 'mw'); return; } /* (250: it stood empty in December, S17-C) */ if (C.m < 3 || C.m > 8 || h.m.length > 2) return;
-    const p = letGo(T, h); if (!p || mowing(l)) return;
+    const C = ST.C; if (l.mw && (C.m === 11 || C.day - l.mw[0] > 250)) { ST.kdel(l, 'mw'); return; } /* (250: it stood empty in December, S17-C) */ if (C.m < 3 || C.m > 8 || (h.m.length > 2 && !h.m.some((i) => P(i).ill))) return;
+    const g = letGo(T, h), p = g || ST.yardSick(T, h); if (!p || mowing(l)) return;
     const nb = ST.nbAdults(p); let o = null, bv = 0; for (let i = 0; i < nb.length; i++) { const q = nb[i]; if (q.t[TR.kind] <= 60 || !(ST.aff(q, p) > 10) || age(q) >= 75 || q.ill || q.jail) continue; const v = q.t[TR.kind] + ST.aff(q, p); if (!o || v > bv) { o = q; bv = v; } }
     if (!o || !ch(0.3)) return;
-    const e = ev('mowed', [o.id, p.id], { m: 1, p: l.i, h: 9 + ri(9), c: [P(p.wid).dEv], x: { w: C.m }, f: 2 });
+    const e = ev('mowed', [o.id, p.id], { m: 1, p: l.i, h: 9 + ri(9), c: [g ? P(p.wid).dEv : p.ill.ev], x: g ? { w: C.m } : { w: C.m, il: 1 }, f: 2 });
     ST.kset(l, 'mw').mw = [C.day, o.id]; X.owe(o, p, e); ST.bump(p, o, 8, 6); p.n[2] = Math.min(100, p.n[2] + 6);
   };
 
@@ -997,6 +998,188 @@
     });
   };
   { const s = X.VSTEP[26]; X.VSTEP[26] = (T) => { s(T); vstep(T); }; }
+
+  // ======================= S21-A: who does what, and what's for supper (D87, D86) =======================
+  // h.ch, in a home with two or more who could: seven rows in the order of D.CHORES (cooking, dishes, laundry, yard, bills, the
+  // animals, looking after somebody), each null or [who, since what day, the event that changed it or -1]. Somebody alone, or
+  // the only grown-up with small children, does all of it and has no h.ch. (The plan's h.ck was taken: it is the meth cook's
+  // event, sim6.js. The cook is row 0.) Dealt out when a home begins, by the manners of the year (share below), who works, how
+  // set in their ways the two of them are, and hashes, never the dice; changed by life: the holder dies, leaves, breaks a hip,
+  // has a stroke or grows too old for it, a baby comes, a child is old enough, somebody needs looking after; and now and then
+  // two people just swap. Those roll.
+  // h.unf: one of a couple has held four or more of them and the other one at most, with both at work or both at home:
+  // [who does it, who doesn't, since, the last 'chorefight' or -1]. After a year it wears on the marriage (sim2.js).
+  {
+  const COOK = 0, DISH = 1, WASH = 2, YARD = 3, BILLS = 4, FEED = 5, CARE = 6, NC = 7, MOVED = { divorce: 1, separated: 1 };
+  // A man's share of each by the year: 1955 and 2015, a straight line between.
+  const MSHARE = [[0.05, 0.27], [0.08, 0.32], [0.04, 0.24], [0.88, 0.7], [0.55, 0.45], [0.5, 0.5]];
+  const mshare = (k, y) => { const a = MSHARE[k], t = clamp((y - 1955) / 60, 0, 1); return a[0] + (a[1] - a[0]) * t; };
+  const gone = (p) => !p || p.d || p.aw || p.jail;
+  const frail = (T, p, k) => {
+    const a = age(p); if (a < D.CHORES[k][2]) return true;
+    if (p.ill && p.ill.k !== 'the flu') return true;
+    if (a > (k === YARD ? 78 : 90)) return true;
+    if (p.hc && k !== FEED) for (let i = 0; i < p.hc.length; i++) if (p.hc[i][0] === 'mem' && (p.hc[i][2] || 1) >= 2) return true;
+    return false;
+  };
+  const can = (T, h, p, k) => !gone(p) && p.hh === h.i && !frail(T, p, k);
+  const works = (p) => !!p.job || p.st === 'commute';
+  // Who takes one on: weighed, then one number from 0 to 1 (a hash or a roll) picks.
+  const WHO = [], WGT = [];
+  const taker = (T, h, k, u, but) => {
+    WHO.length = WGT.length = 0; let tot = 0; const s = mshare(k, ST.C.y), hd = P(h.m[0]);
+    for (let i = 0; i < h.m.length; i++) {
+      const p = P(h.m[i]); if (p === but || !can(T, h, p, k)) continue; const a = age(p);
+      let w = p.sex === 'm' ? s : 1 - s; if (p.sex === 'm' && k < YARD) w *= 1.4 - p.t[TR.trad] / 125;
+      if (a < 18) w *= k === DISH || k === YARD ? 0.3 : k === FEED ? 1.6 : 0.05; else { if (!works(p) && p.st !== 'student') w *= 1.8; if (p !== hd && (p.pa.indexOf(hd.id) >= 0 || a > 75)) w *= 0.3; }
+      WHO.push(p); WGT.push(w); tot += w;
+    }
+    if (!WHO.length) return null; u *= tot; for (let i = 0; i < WHO.length; i++) if ((u -= WGT[i]) < 0) return WHO[i]; return WHO[WHO.length - 1];
+  };
+  const cared = (T, h) => { for (let i = 0; i < h.m.length; i++) { const c = P(h.m[i]); if (c.why.caring != null && ST.caringNow(c)) return c; } return null; };
+  // Two or more who could take something on, one of them grown.
+  const shared = (h) => { let n = 0, g = 0; for (let i = 0; i < h.m.length; i++) { const p = P(h.m[i]); if (gone(p)) continue; const a = age(p); if (a >= 12) n++; if (a >= 18) g++; } return n > 1 && g > 0; };
+  // Dealt out from nothing (no dice).
+  const dealt = (T, h, since) => {
+    const r = [null, null, null, null, null, null, null];
+    for (let k = 0; k < CARE; k++) { if (k === FEED && !h.an.length) continue; const p = taker(T, h, k, ST.hashK(T.seed, h.i, k, 'chore')); if (p) r[k] = [p.id, Math.max(since, p.b, k === FEED ? since : p.b + D.CHORES[k][2] * 366 | 0), -1]; }
+    ST.kset(h, 'ch').ch = r; return r;
+  };
+  // Whoever has a chore (a place in D.CHORES), or null when nobody there can: the one on record, else the only grown-up. Pure.
+  ST.choreOf = (h, k) => {
+    const T = ST.T; if (!h || !h.m.length) return null; const r = h.ch ? h.ch[k] : null, p = r ? P(r[0]) : null; if (p && p.hh === h.i && !gone(p) && !frail(T, p, k)) return p;
+    if (h.ch && k >= FEED) return null; for (let i = 0; i < h.m.length; i++) { const q = P(h.m[i]); if (age(q) >= 18 && can(T, h, q, k)) return q; } return null;
+  };
+  ST.cookOf = (h) => ST.choreOf(h, COOK);
+  // What took it off somebody's hands: the death, the leaving, the divorce, the illness; or -1.
+  const offHands = (T, h, q) => {
+    if (!q) return -1; if (q.d) return okE(T, q.dEv) ? q.dEv : -1; if (q.aw) return okE(T, q.awEv) ? q.awEv : -1;
+    if (q.ill && okE(T, q.ill.ev)) return q.ill.ev; if (q.hh !== h.i) { const a = q.why.divorce, b = q.why.sep, c = okE(T, b) ? b : a; return okE(T, c) && ST.C.day - T.ei[c].d < 200 && MOVED[T.ei[c].k] ? c : -1; }
+    if (q.hc) for (let i = 0; i < q.hc.length; i++) if (q.hc[i][0] === 'mem' && okE(T, q.hc[i][3])) return q.hc[i][3];
+    return -1;
+  };
+  const give = (h, k, p, e) => { h.ch[k] = p ? [p.id, ST.C.day, e] : null; if (k === COOK && p) ownDish(ST.T, h, p); };
+  const count = (h, id) => { let n = 0; for (let k = 0; k < NC; k++) if (h.ch[k] && h.ch[k][0] === id) n++; return n; };
+  // On the home's own day of the month (every third month in the far past, three months at once).
+  const choreMonth = (h) => {
+    const T = ST.T, C = ST.C; let x3 = 1; if (C.far) { if ((C.m + h.i) % 3) return; x3 = 3; }
+    if (h.gone || !h.m.length) return;
+    if (!shared(h)) { if (h.ch) { ST.kdel(h, 'ch'); if (h.unf) ST.kdel(h, 'unf'); } dishMonth(T, h); return; }
+    if (!h.ch) dealt(T, h, C.day); const L = h.ch;
+    // Somebody here needs looking after, or no longer does; animals came, or the last one went.
+    { const c = cared(T, h), r = L[CARE]; if (c ? !r || r[0] !== c.id : r) L[CARE] = c ? [c.id, C.day, c.why.caring] : null; }
+    if (!h.an.length) L[FEED] = null; else if (!L[FEED]) give(h, FEED, taker(T, h, FEED, rnd()), -1);
+    // Whoever had it can't any more.
+    for (let k = 0; k < CARE; k++) { const r = L[k]; if (!r) { if (k !== FEED) { const p = taker(T, h, k, 0.5); if (p) give(h, k, p, -1); } continue; } const q = P(r[0]); if (!can(T, h, q, k)) give(h, k, taker(T, h, k, rnd(), q), offHands(T, h, q)); }
+    // A baby, and a child old enough.
+    for (let i = 0; i < h.m.length; i++) {
+      const p = P(h.m[i]), a = C.day - p.b; if (a < 31 * x3 && okE(T, p.bEv) && P(p.pa[0]) && P(p.pa[0]).hh === h.i) { const u = C.y > 1978 ? rnd() : 1, k = u < 0.18 ? DISH : u < 0.25 ? COOK : -1, m = p.pa[0]; if (k >= 0 && L[k] && L[k][0] === m) { const o = taker(T, h, k, 0.5, P(m)); if (o && age(o) >= 18) give(h, k, o, p.bEv); } }
+      else if (a >= 4383 && a < 4383 + 31 * x3 && ch(0.45)) { const k = p.sex === 'm' ? (ch(0.65) ? YARD : DISH) : ch(0.7) ? DISH : YARD, r = L[k]; if (r && age(P(r[0])) >= 18 && count(h, r[0]) >= 3) give(h, k, p, okE(T, p.bEv) ? p.bEv : -1); }
+    }
+    // Now and then it is just asked again, by the manners of the day.
+    if (ch(0.03 * x3)) { const k = ri(FEED), r = L[k], p = r ? taker(T, h, k, rnd()) : null; if (p && p.id !== r[0]) give(h, k, p, -1); }
+    unfair(T, C, h, x3); dishMonth(T, h);
+  };
+  const LONG = 365, KEEPF = 1500;
+  const unfair = (T, C, h, x3) => {
+    const p = P(h.m[0]), s = p.sp >= 0 && !p.sep ? P(p.sp) : null; let w = null, o = null;
+    if (s && !gone(s) && s.hh === h.i && !gone(p) && !p.ill && !s.ill && works(p) === works(s) && p.st !== 'student' && s.st !== 'student') { const a = count(h, p.id), b = count(h, s.id); if (a > 3 && b < 2) { w = p; o = s; } else if (b > 3 && a < 2) { w = s; o = p; } }
+    const u = h.unf; if (!w) { if (u) ST.kdel(h, 'unf'); return; }
+    if (!u || u[0] !== w.id || u[1] !== o.id) { ST.kset(h, 'unf').unf = [w.id, o.id, C.day, -1]; return; }
+    if (u[3] > 0 && !okE(T, u[3])) u[3] = -1; if (C.day - u[2] < LONG) return;
+    // Hardly ever said when it was how everybody lived; said more the more it is not.
+    const said = 0.012 + 0.03 * clamp((C.y - 1958) / 40, 0, 1), last = u[3] > 0 ? C.day - T.ei[u[3]].d : 9999;
+    if (last < 300 || !ch(said * x3)) return;
+    let r = null; for (let k = 0; k < NC; k++) if (h.ch[k] && h.ch[k][0] === w.id && okE(T, h.ch[k][2]) && (!r || h.ch[k][1] > r[1])) r = h.ch[k];
+    const e = ev('chorefight', [w.id, o.id], { m: 1, p: h.pl, h: 18 + ri(3), c: [r ? r[2] : begun(T, h, w)], x: { n: count(h, w.id), y: Math.floor((C.day - u[2]) / 365) }, f: -1 });
+    u[3] = e; ST.keepTo(e, C.day + KEEPF); ST.clash(w, o, 'the dishes', e); ST.bump(w, o, -5, -3); h.ten = Math.min(100, h.ten + 5);
+    // Some hear it.
+    if (ch(clamp(0.2 + (o.t[TR.kind] - 50) / 150 + (C.y - 1970) / 160, 0.05, 0.6))) { const n = count(h, w.id) > 5 ? 2 : 1; for (let i = 0, k = DISH; k < FEED && i < n; k++) if (h.ch[k] && h.ch[k][0] === w.id && can(T, h, o, k)) { give(h, k, o, e); i++; } }
+  };
+  // How it began, when nothing since changed it: the wedding, what brought them to the house, or their first child.
+  const begun = (T, h, p) => { const s = P(p.sp), w = s && p.ms > 0 ? ST.evOn(T, p.ms, { wedding: 1 }, p.id) : -1; if (okE(T, w)) return w; const c = h.pl >= 0 && T.L[h.pl].k === 'home' ? cameBy(T, h, T.L[h.pl]) : T.foundEv; if (c !== T.foundEv) return c; for (let i = 0; i < p.kids.length; i++) { const k = P(p.kids[i]); if (k && s && k.pa.indexOf(s.id) >= 0 && okE(T, k.bEv)) return k.bEv; } return T.foundEv; };
+  // For sim2.js: how much the split takes off a marriage in a week, and the fight a separation or a divorce can name.
+  ST.choreDrag = (h, p, s) => { const u = h ? h.unf : null; return u && ST.C.day - u[2] > LONG && (u[0] === p.id || u[0] === s.id) && (u[1] === p.id || u[1] === s.id) ? 0.2 : 0; };
+  ST.choreWhy = (h, p, s) => (ST.choreDrag(h, p, s) && h.unf[3] > 0 && okE(ST.T, h.unf[3]) ? h.unf[3] : -1);
+  // Whether a divorce came down to that: it is in what it names (or what the separation named), and nothing worse is.
+  const WORSE = { hardhouse: 1, leftwith: 1, drinking: 1, relapse: 1, binge: 1, affair: 1, confront: 1, jailed: 1, convicted: 1 };
+  ST.choreParted = (cz) => { const T = ST.T; let f = false, bad = false; const look = (L, n) => { for (let i = 0; L && i < L.length; i++) { const c = T.ei[L[i]]; if (!c) continue; if (c.k === 'chorefight') f = true; else if (WORSE[c.k]) bad = true; else if (n && c.k === 'separated') look(c.c, 0); } }; look(cz, 1); return f && !bad; };
+  // Who feeds the animals, a child too (sim15.js: who it grows fond of).
+  ST.feedsThem = (h) => { const r = h.ch ? h.ch[FEED] : null, p = r ? P(r[0]) : null; return p && p.hh === h.i && !gone(p) && !p.out ? p : null; };
+
+  // ---------- What's for supper (D86) ----------
+  // h.dish: up to four dishes this home is known for, [place in D.DISHES, whose it was first, the year it came to this table,
+  // the 'learneddish' that brought it back or 0]. A cook brings one of their own and one from their mother's table; the other
+  // of the couple brings one from theirs. When the cook dies, what nobody else makes stops: T.dsh, [dish, whose, the death, the year, the cook
+  // who had it], 60 at most, till somebody kind who came after them learns it (a roll a year in each such home, 'learneddish').
+  const DN = D.DISHES.length, DMAX = 4, LOSTMAX = 60;
+  const hasD = (L, c, o) => { if (L) for (let i = 0; i < L.length; i++) if (L[i][0] === c && (o == null || L[i][1] === o)) return true; return false; };
+  const mine = (T, p) => Math.floor(ST.hashK(T.seed, p.id, 'dish') * DN) % DN;
+  const addD = (h, c, o, y, e) => { const L = h.dish || (ST.kset(h, 'dish').dish = []); if (L.length >= DMAX || hasD(L, c)) return false; L.push([c, o, y, e || 0]); return true; };
+  const ownDish = (T, h, p) => { if (!h.dish) return; const c = mine(T, p); if (!lostD(T, c, p.id)) addD(h, c, p.id, ST.C.y); };
+  const lostD = (T, c, o) => { const L = T.dsh; if (L) for (let i = 0; i < L.length; i++) if (L[i][0] === c && L[i][1] === o) return true; return false; };
+  // From a mother's table: what her home is known for, an older hand's first; gone or somewhere else, her own, unless it was lost with her.
+  const fromHome = (T, p) => {
+    for (let i = 0; i < 2; i++) { const m = p.pa[i] >= 0 ? P(p.pa[i]) : null; if (!m) continue; const h = !m.d && !m.aw && m.hh >= 0 && m.hh !== p.hh ? T.H[m.hh] : null;
+      if (h && h.dish && h.dish.length) { let b = h.dish[0]; for (let j = 1; j < h.dish.length; j++) if (P(h.dish[j][1]).b < P(b[1]).b) b = h.dish[j]; return [b[0], b[1]]; }
+      if (i === 0 && !lostD(T, mine(T, m), m.id)) return [mine(T, m), m.id]; }
+    return null;
+  };
+  const setTable = (T, h) => {
+    ST.kset(h, 'dish').dish = []; const p = ST.cookOf(h); if (!p) return; const y = Math.max(ST.year(h.since || ST.C.day), ST.year(p.b) + 18), s = p.sp >= 0 && P(p.sp).hh === h.i ? P(p.sp) : null;
+    const a = fromHome(T, p); if (a) addD(h, a[0], a[1], y); if (!lostD(T, mine(T, p), p.id)) addD(h, mine(T, p), p.id, y);
+    const b = s ? fromHome(T, s) : null; if (b) addD(h, b[0], b[1], y);
+  };
+  const dishMonth = (T, h) => { if (!h.dish) setTable(T, h); else if (!h.dish.length) { const p = ST.cookOf(h); if (p) ownDish(T, h, p); } if (T.dsh && T.dsh.length && (ST.C.m + h.i) % 12 === 0) learn(T, ST.C, h); };
+  ST.hook('hh', choreMonth);
+  // The cook dies: what no other table in town makes stops with them.
+  ST.hook('die', (p, e) => {
+    const T = ST.T, h = p.hh >= 0 ? T.H[p.hh] : p.hh0 != null && p.hh0 >= 0 ? T.H[p.hh0] : null, L = h ? h.dish : null; if (!L || !L.length || (h.ch && h.ch[COOK] ? h.ch[COOK][0] !== p.id : h.m.some((i) => age(P(i)) >= 18))) return;
+    for (let i = 0; i < L.length; i++) {
+      const c = L[i][0], o = L[i][1], q = P(o); if ((o !== p.id && !q.d) || lostD(T, c, o)) continue; let other = false;
+      for (let j = 0; j < T.H.length && !other; j++) { const g = T.H[j]; if (g !== h && !g.gone && g.dish && g.m.length) other = hasD(g.dish, c, o); }
+      if (other) continue; const A = T.dsh || (ST.kset(T, 'dsh').dsh = []); A.push([c, o, e, ST.C.y, p.id]); if (A.length > LOSTMAX) A.shift();
+    }
+    h.dish = [];
+  });
+  // Once a year on a home's own day, in a month of its own: whoever cooks there, if they are kind enough to want to and came after
+  // somebody whose dish has stopped, has a go at it, and now and then gets it right.
+  const LEARN = 0.16;
+  const learn = (T, C, h) => {
+    const A = T.dsh, b = ST.cookOf(h); if (!b || !(b.t[TR.kind] > 50) || age(b) < 20) return;
+    for (let i = 0; i < A.length; i++) {
+      const r = A[i], o = r[1], w = r[4]; let kin = false; if (r[3] === C.y || o === b.id) continue;
+      for (let j = 0; j < 2 && !kin; j++) { const q = b.pa[j] >= 0 ? P(b.pa[j]) : null; if (q) kin = q.id === o || q.id === w || (q.pa[0] >= 0 && (q.pa[0] === o || q.pa[0] === w)) || (q.pa[1] >= 0 && (q.pa[1] === o || q.pa[1] === w)); }
+      if (!kin || hasD(h.dish, r[0])) continue; if (!ch(LEARN)) return;
+      const e = X.hold(ev('learneddish', [b.id, o], { m: 1, h: 17 + ri(2), p: h.pl, c: [r[2]], x: { d: r[0], y: C.y - r[3] }, f: 2 }));
+      if (h.dish.length >= DMAX) h.dish.pop(); h.dish.unshift([r[0], o, C.y, e]); A.splice(i, 1); return;
+    }
+  };
+  // Once a year: what a home that is gone had, and dishes nobody has made in seventy years.
+  ST.hook('year', () => {
+    const T = ST.T, C = ST.C; for (let i = 0; i < T.H.length; i++) { const h = T.H[i]; if (h.gone && (h.ch || h.dish || h.unf)) { ST.kdel(h, 'ch'); ST.kdel(h, 'dish'); ST.kdel(h, 'unf'); } }
+    if (T.dsh && T.dsh.length) T.dsh = T.dsh.filter((r) => C.y - r[3] <= 70);
+  });
+  // What the table does to whoever eats at it, in pounds (sim18.js): its dishes, less when there is no money.
+  ST.foodLb = (h) => { const L = h.dish; if (!L) return 0; let n = 0; for (let i = 0; i < L.length; i++) n += D.DISHES[L[i][0]][1]; n = n > 10 ? 10 : n < -10 ? -10 : n; return h.sav < 0 ? n * 0.5 - 4 : n; };
+  // How much a home buys at the grocery next to the same home anywhere (sim4.js, sim16.js): beans in a bad month, a pot roast on
+  // Sunday otherwise; nobody to cook eats out of cans and at the diner. About 1 over the whole town.
+  ST.tableX = (h) => (h.sav < 0 ? 0.9 : ST.cookOf(h) ? 1.02 : 0.86);
+  // The day of the week they do the shopping (display: the errands in close.js). Thursday to Saturday for most. Pure.
+  const GDAYS = [5, 6, 6, 4, 5, 3, 2, 1];
+  ST.groceryDay = (h) => GDAYS[Math.floor(ST.hashK(ST.T.seed, h.i, 'grocery') * 8)];
+  // The yard when whoever keeps it is laid up and nobody else there can: { who, ev }, or null (ST.street, mowMonth above).
+  ST.yardSick = (T, h) => {
+    let w = null; for (let i = 0; i < h.m.length; i++) { const q = P(h.m[i]); if (gone(q)) continue; const a = age(q); if (a >= 12 && a < 75 && !q.ill) return null; if (q.ill && a >= 18 && okE(T, q.ill.ev) && ST.C.day - T.ei[q.ill.ev].d > 21) w = w || q; }
+    return w;
+  };
+  // Old saves (T.v 27): who does what and the family dishes, from who lives there (no dice). Safe to run twice.
+  const v27 = (T) => {
+    const was = ST.C, y = ST.ymd(T.day); ST.C = Object.assign({ day: T.day }, y);
+    try { for (let i = 0; i < T.H.length; i++) { const h = T.H[i]; if (h.gone || !h.m.length) continue; if (!h.ch && shared(h)) dealt(T, h, h.since || T.day); if (!h.dish) setTable(T, h); } } finally { ST.C = was; }
+  };
+  { const s = X.VSTEP[27]; X.VSTEP[27] = (T) => { if (s) s(T); v27(T); }; }
+  }
 
   // ---------- Old saves (T.v 21) ----------
   // Every house gets a year and seven parts from its lot (no dice), worn to about the condition the house was in. What

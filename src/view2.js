@@ -277,7 +277,7 @@
   const oldOrph = TXT.orphans, oldDiv = TXT.divorce, oldLeft = TXT.left, oldRel = TXT.released;
   Object.assign(TXT, {
     orphans: (e, F, T) => (e.x && e.x.par ? list(e.w.slice(0, -1).map(F.f)) + ' went to live with their ' + (P(e.w[e.w.length - 1]).sex === 'm' ? 'father, ' : 'mother, ') + F.p(e.w[e.w.length - 1]) + '.' : oldOrph(e, F, T)),
-    divorce: (e, F, T) => (e.x.k === 'letter' ? F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' divorced by letter' + (e.x.yrs > 0 ? ' after ' + e.x.yrs + (e.x.yrs === 1 ? ' year' : ' years') + ' married' : '') + '.' : oldDiv(e, F, T) + (e.x.k === 'jail' ? ' One of them was in jail.' : '')) + gotPet(e, F),
+    divorce: (e, F, T) => (e.x.k === 'letter' ? F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' divorced by letter' + (e.x.yrs > 0 ? ' after ' + e.x.yrs + (e.x.yrs === 1 ? ' year' : ' years') + ' married' : '') + '.' : oldDiv(e, F, T) + (e.x.k === 'jail' ? ' One of them was in jail.' : e.x.why === 'chores' ? ' One of them had been doing all the work of that house.' : '')) + gotPet(e, F),
     separated: (e, F, T) => oldSep(e, F, T) + gotPet(e, F),
     left: (e, F, T) => oldLeft(e, F, T) + (e.x && e.x.shut && e.w[1] != null ? ' ' + F.f(e.w[1]) + ' would not have ' + him(P(e.w[0])) + ' back.' : ''),
     released: (e, F, T) => (e.x && e.x.to === 'sp' && e.w[1] != null ? F.p(e.w[0]) + ' came home from jail. ' + F.f(e.w[1]) + ' was waiting at the door.' : e.x && e.x.to === 'kin' && e.w[1] != null ? F.p(e.w[0]) + ' got out of jail and moved in with ' + F.p(e.w[1]) + '.' : oldRel(e, F, T))
@@ -845,6 +845,17 @@
     onblocks: (e) => 'The ' + yrMk(e.x) + ' has gone up on blocks behind the ' + e.x.ln + ' place.'
   });
   Object.assign(CAT, { handmedown: 'family', onblocks: 'town' });
+  // What's for supper and who does what (S21-A, D86, D87). ST.dishName: "Grandma Voss’s chili" in a home where she is somebody's
+  // grandmother, "Ruth’s chili" where she lives herself, "Ruth Voss’s chili" anywhere else. h: whose table, or null.
+  ST.dishName = (c, o, h) => {
+    const p = P(o), d = D.DISHES[c][0]; if (!p) return d; const kin = h && h.m.indexOf(o) < 0 && h.m.some((i) => P(i).pa.some((a) => a >= 0 && P(a) && P(a).pa.indexOf(o) >= 0));
+    return (h && h.m.indexOf(o) >= 0 ? p.fn : kin ? (p.sex === 'f' ? 'Grandma ' : 'Grandpa ') + p.ln : ST.full(p)) + '’s ' + d;
+  };
+  Object.assign(TXT, {
+    learneddish: (e, F) => F.p(e.w[0]) + ' finally got ' + F.p(e.w[1]) + '’s ' + D.DISHES[e.x.d][0] + ' right.',
+    chorefight: (e, F) => F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' had it out about the dishes.'
+  });
+  Object.assign(CAT, { learneddish: 'family', chorefight: 'love' });
   // What sold at the estate sale: one row of x.it.
   const ESTW = { tools: 'The tools', table: 'The kitchen table and chairs', bed: 'A bed and a dresser', dishes: 'A box of dishes', rods: 'The fishing rods', mower: 'The mower', sewing: 'The sewing machine', books: 'Three boxes of books', chair: 'The good chair', jars: 'Forty canning jars' };
   ST.estW = (r) => (r[0] === 'th' ? D.THING[r[4]][0].replace(/^./, (c) => c.toUpperCase()) : r[0] === 'truck' ? 'The ’' + String(r[3]).slice(2) + ' ' + ST.truckMk(r[4], r[3]) : ESTW[r[0]]);
@@ -1426,6 +1437,8 @@
     foundpiano: () => 'There’s a piano in the basement. Out of tune. Ours now, I suppose.',
     handmedown: (e, p) => { const g = P(e.w[1]); return e.w[0] === p.id ? (g && g.d ? 'I drive ' + nm1(g.id) + '’s old ' + ST.truckMk(e.x.mk, e.x.y) + ' now. I haven’t moved the seat.' : 'The old ' + ST.truckMk(e.x.mk, e.x.y) + ' is mine now. ' + (g ? nm1(g.id) : 'They') + ' told me three things not to do with it.') : g === p ? 'Gave ' + nm1(e.w[0]) + ' the keys to the old ' + ST.truckMk(e.x.mk, e.x.y) + '. Checked the oil twice first.' : ''; },
     onblocks: () => 'The truck is up on blocks out back. I’ll get to it.',
+    learneddish: (e, p) => (e.w[0] === p.id ? 'I made ' + nm1(e.w[1]) + '’s ' + ST.D.DISHES[e.x.d][0] + ' again, and it came out right. I had to sit down.' : ''),
+    chorefight: (e, p) => (e.w[0] === p.id ? 'I said it out loud about the dishes. It wasn’t about the dishes.' : nm1(e.w[0]) + ' had it out with me over the dishes. ' + ST.pro(P(e.w[0]), 'He') + ' has a point, and I didn’t say so.'),
     estatesale: (e, p) => (e.w[1] === p.id ? 'Stood in the yard all morning selling ' + nm1(e.w[0]) + '’s things a dollar at a time.' : ''),
     toolatesale: (e, p) => (e.w[0] === p.id ? 'It was gone. Sold before I got there. It was the one thing I wanted.' : nm1(e.w[0]) + ' came for one thing, and I’d sold it.'),
     foundstash: (e, p) => (e.w[1] === p.id ? 'There was a coffee can ' + ST.canAt(e.x.g) + '. ' + ST.cash(e.x.n, e.d) + ' in it. I keep thinking about how long that takes.' : nm1(e.w[1]) + ' found the can. I had a reason. It didn’t sound like one out loud.'),
@@ -1445,7 +1458,7 @@
     scammed: (e, p) => (mine(e, p) ? 'I gave a man money on my own front steps because he had a clipboard.' : ''),
     partfail: (e, p) => (!mine(e, p) ? '' : e.x.hl ? 'There’s a hole in the roof I can see the sky through.' : e.x.mt ? 'We’ve had the keys a week and I’ve already found ' + ST.PARTW[e.x.pt].found + '.' : ST.PARTW[e.x.pt].diary),
     leftbroken: (e, p) => (!mine(e, p) ? '' : e.x.ld ? 'Called about the ' + ST.PARTW[e.x.pt].n + ' again. “This week,” they said. They said that last month.' : e.x.sl ? 'I’ll get to the ' + ST.PARTW[e.x.pt].n + '. I said that already, I know.' : 'Added it up three times. We can’t do the ' + ST.PARTW[e.x.pt].n + ' this year.'),
-    mowed: (e, p) => (e.w[1] === p.id ? 'Somebody mowed the yard. I watched from the window. It was ' + nm1(e.w[0]) + '. I couldn’t go out and say it.' : 'Did ' + nm1(e.w[1]) + '’s grass while I had the mower going. Nobody has touched it since the funeral.'),
+    mowed: (e, p) => (e.w[1] === p.id ? 'Somebody mowed the yard. I watched from the window. It was ' + nm1(e.w[0]) + '. I couldn’t go out and say it.' : 'Did ' + nm1(e.w[1]) + '’s grass while I had the mower going. ' + (e.x && e.x.il ? ST.pro(P(e.w[1]), 'He') + ' can’t, not till ' + ST.pro(P(e.w[1]), 'he') + '’s better.' : 'Nobody has touched it since the funeral.')),
     vfdjoin: (e, p) => (mine(e, p) ? 'They gave me a coat with somebody else’s name in the collar. I’m with the fire department now.' : ''),
     coldsnap: () => 'So cold the porch boards cracked like gunshots. Left the taps dripping.',
     soldout: (e, p) => 'Not one ' + ST.goodOf(e.x.g)[2] + ' left by ' + ST.hourW(e.h) + '. People were looking at me like I ate it.',
@@ -2402,6 +2415,7 @@
     // Why it really ended, when it was a hard house, the drink or a child they lost (x.vr, sim14.js).
     if (e.k === 'divorce' && x.vr && s >= 2 && b >= 0) { const tr = e.x.v[e.x.tv]; if (tr[0] === b && x.vr === 'hard') return O + ' wasn’t safe in that house. ' + B + ' was the reason.'; if (tr[0] === b && x.vr === 'drink') return 'It was the drinking. ' + B + ' wouldn’t stop.'; }
     if (e.k === 'divorce' && x.vr === 'grief' && b < 0) return 'They lost a child, and they couldn’t find their way back to each other.';
+    if (e.k === 'divorce' && x.why === 'chores' && b < 0) return 'One of them did everything in that house and the other one sat down. It wore out.';
     if (e.k === 'divorce') return b < 0 ? (x.k === 'jail' ? 'Nobody could wait that long.' : 'They wore each other out. It was nobody’s doing.') : s < 1 ? B + ' had stopped trying.' : s < 2 ? B + ' gave up on ' + O + '.' : B + ' was seeing somebody else.';
     return b < 0 ? 'It ran its course. Nobody did anything.' : s < 1 ? B + ' broke it off.' : s < 2 ? B + ' broke it off, and wouldn’t say why.' : ad ? B + ' had somebody else.' : B + ' was mean about it.';
   };

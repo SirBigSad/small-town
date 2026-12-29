@@ -292,7 +292,8 @@
   X.anStep = step; X.anPeriod = PERIOD;
   const homeness = (p) => (p.st === 'retired' || p.st === 'home' || p.st === 'jobless' ? 2 : age(p) < 18 ? 1 : 0);
   // Whoever feeds them: the grown-up home the most.
-  ST.feeder = (h) => { let b = null, v = -1; for (let i = 0; i < h.m.length; i++) { const p = P(h.m[i]); if (!here(p) || p.out || age(p) < 18) continue; const s = homeness(p); if (s > v) { b = p; v = s; } } return b; };
+  // (S21-A, D87: whoever has that chore, when it is a grown-up; ST.feedsThem in sim17.js also answers with a child.)
+  ST.feeder = (h) => { const q = h.ch ? ST.feedsThem(h) : null; if (q && age(q) >= 18) return q; let b = null, v = -1; for (let i = 0; i < h.m.length; i++) { const p = P(h.m[i]); if (!here(p) || p.out || age(p) < 18) continue; const s = homeness(p); if (s > v) { b = p; v = s; } } return b; };
   // How close it would get to someone in the house in the end (D45): who feeds it, who walks it, who is home, children, and
   // people who like its kind; a chemistry nobody can explain; and it keeps clear of a drinker who yells.
   // (That chemistry never changes, so it is kept on the pair's own row under a symbol: never saved, never read by anything else.)
@@ -309,7 +310,7 @@
   const hits = (h, p) => { const e = h && h.hard != null ? ST.T.ei[h.hard] : null; return !!e && e.w[0] === p.id; };
   const bonds = (a, h) => {
     let k = 1; if (ST.C.far) { if ((ST.C.m + a.i) % 3) return; k = 3; } // (the far past: three months at once)
-    const feed = ST.feeder(h), t0 = top(a), one = t0 ? t0[0] : -1;
+    const feed = (h.ch ? ST.feedsThem(h) : null) || ST.feeder(h), t0 = top(a), one = t0 ? t0[0] : -1;
     for (let i = a.bo.length - 1; i >= 0; i--) { const b = a.bo[i], q = P(b[0]); if (atHome(q, h)) { const t = target(a, q, feed, one, b); b[1] = b[1] < t ? Math.min(t, b[1] + 3 * k) : Math.max(t, b[1] - 3 * k); } else if (b !== t0) { b[1] -= k; if (b[1] < 8 || q.d) a.bo.splice(i, 1); } }
     for (let i = 0; i < h.m.length; i++) {
       const p = P(h.m[i]); if (!atHome(p, h) || age(p) < 2 || a.bo.some((b) => b[0] === p.id)) continue;

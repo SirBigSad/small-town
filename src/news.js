@@ -18,6 +18,8 @@
       { t: 'The kitchen-table month, bill by bill, for the households of people you follow.', try: 'Follow somebody and open their household. Is there a card called The kitchen-table month? Can you read every line without the numbers running into the words?' },
       { t: 'Cars and trucks with a whole life, from new to on blocks.', try: 'Open a household and tap the truck in the driveway. Is there a drawing of it, and a list of everybody who has had it? Tap Back. Are you where you were?' },
       { t: 'Papers: invitations, notices, wills and the Christmas letter that leaves things out.', try: 'Search for “wedding” and open one. Tap Papers. Does a card slide up with the invitation on it, and does it close again?' },
+      { t: 'What’s for supper: family dishes, beans in a bad month, and the chili nobody can make since Grandma died.', try: 'Open a household and look for Family dishes. Tap Supper there a few nights running (skip a day in between). Does the same family dish turn up now and then?' },
+      { t: 'Who does what in the house, and what an unfair split costs.', try: 'Open the household of a married couple. Is there a card called Who does what? Tap a name on it. Does that person’s Now tab have a card called Around the house?' },
       'Not yet tried on a phone.'
     ]
   };

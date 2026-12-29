@@ -230,6 +230,7 @@
     // The search (S8-C, R44): who went out looking.
     if (e.k === 'search' && W.searchers) { const b = W.searchers(e); if (b.cm.length) h += LOOK.label('Who went looking', b.n) + '<div class="fchips scrollx">' + b.cm.map((id) => btn('person', id, 'pchip', face(P(id), 28, { ring: false }) + '<span>' + esc(ST.full(P(id))) + '</span>')).join('') + (b.n > b.cm.length ? '<span class="chip">' + esc(ST.num(b.n - b.cm.length) + ' more') + '</span>' : '') + '</div>'; }
     if (e.k === 'wedding' || e.k === 'funeral') h += UI.ordCard(A, e); // (S19-B, D72)
+    if (e.k === 'funeral' && W.funeralFood) { const fd = W.funeralFood(e); if (fd.length) h += LOOK.label('What people brought', fd.length) + '<div class="list boxed">' + fd.map((x) => LOOK.row({ act: 'person', arg: x.p.id, face: face(x.p, 32), title: esc(x.n), sub: esc(ST.full(x.p)) })).join('') + '</div>'; } // (S21-A, D86)
     if (e.k === 'shortmonth') h += UI.shortCard(A, e); // (S20-A, D90)
     if (e.k === 'estatesale') h += UI.estateCard(A, e); // (S20-B, D93)
     if (e.x && e.x.th && ST.thingOf(e.x.th)) h += btn('thing', e.x.th, 'wide', 'Whose it was, and where it is now'); // (S20-B, D89)

@@ -2043,3 +2043,5 @@ body.lefty .cdeck .dctrl { flex-direction: row; }
 .ctrchips .pchip > span { min-width: 0; overflow-wrap: anywhere; }
 .lostdog .ctext.lostat { margin: 0; padding: var(--s-3) 0; }
 .lostdog .lostat .tag { margin: 0 0 var(--s-2); }
+/* Who does what in the house (S21-A): since when, under the name. */
+.whocard .kv small { display: block; font: 400 13px/18px var(--f-ui); color: var(--ink-3); }

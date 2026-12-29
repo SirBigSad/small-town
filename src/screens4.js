@@ -329,6 +329,20 @@
     return ST.LOOK.label('Money') + '<div class="card pkcard">' + kv('In pocket', esc(o.pk)) + (o.how ? '<p class="ctext">' + esc(o.how) + '.</p>' : '') + (o.short ? '<p class="ctext">Nothing to spare for the usual this week.</p>' : '') + '</div>'
       + (o.can ? '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(o.can.t) + '</p>' + (o.can.sub ? '<p class="ctext">' + esc(o.can.sub) + '</p>' : '') + (o.can.ev > 0 ? btn('event', o.can.ev, 'strainwhy', 'What started it') : '') + '</div>' : '');
   };
+  // Who does what in the house, and the family dishes (S21-A, D86, D87): on a household's page, and a person's Now tab.
+  UI.choresCard = (A, p) => {
+    const o = W.chores(p); if (!o) return '';
+    return ST.LOOK.label('Around the house') + '<div class="card chcard">' + o.rows.map((r) => (ST.T.ei[r.ev] ? btn('event', r.ev, 'strainwhy', esc(r.t)) : '<p class="ctext ink">' + esc(r.t) + '.</p>')).join('') + '</div>'
+      + (o.sec ? '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(o.sec) + '</p></div>' : '');
+  };
+  UI.homeWork = (A, h0) => {
+    const o = W.whoDoes(h0), d = W.dishes(h0), T = ST.T; let h = '';
+    if (o && o.rows.length) h += ST.LOOK.label('Who does what') + '<div class="card whocard">' + o.rows.map((r) => btn('person', r.p.id, 'kv', '<span>' + esc(r.n) + '</span><b>' + esc(r.p.fn) + (r.w ? '<small>since ' + esc(r.w) + '</small>' : r.y ? '<small>since ' + r.y + '</small>' : '') + '</b>')).join('')
+      + (o.un ? '<p class="ctext ink">' + esc(o.un.t) + '</p>' + (o.un.ev > 0 ? btn('event', o.un.ev, 'strainwhy', 'They had it out about the dishes') : '') : '') + '</div>';
+    if (d.rows.length || d.lost.length) h += ST.LOOK.label('Family dishes') + '<div class="card dishcard">' + (d.cook ? '<p class="ctext">' + esc(d.cook.fn) + ' does the cooking.' + (h0.sav < 0 ? ' It’s mostly beans this month.' : '') + '</p>' : '') + d.rows.map((r) => '<p class="ctext ink">' + esc(r.n) + '. <span class="faint">' + esc(r.sub) + '</span></p>' + (r.ev > 0 ? btn('event', r.ev, 'strainwhy', 'The day it came out right') : '')).join('')
+      + d.lost.map((r) => '<p class="ctext ink">' + esc(r.n) + '. <span class="faint">' + esc(r.sub) + '</span></p>' + (T.ei[r.ev] ? btn('event', r.ev, 'strainwhy', 'Why it stopped') : '')).join('') + '</div>';
+    return h;
+  };
   // Things with a past (S20-B, D89): rows for a person or a house, and the page of one thing with everybody who had it.
   UI.thingRows = (L, house) => (L.length ? ST.LOOK.label(house ? 'Things with a past' : 'Things') + '<div class="list boxed">' + L.map((t) => ST.LOOK.row({ act: 'thing', arg: t.i, icon: 'star', title: esc(W.thingName(t)), sub: esc((house ? P(t.own).fn + '’s. ' : '') + W.thingHow(t, t.hist.length - 1)) })).join('') + '</div>' : '');
   UI.thingsCard = (A, p) => {

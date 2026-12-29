@@ -90,7 +90,7 @@
   UI.supperSheet = (A, h0, day) => {
     const T = ST.T, now = A.now(), s = h0 && ST.Z.supper(T, h0, day), W = ST.W; if (!s || s.none) return '<div class="note">There’s nothing to see there.</div>';
     const row = (id, sub) => btn('person', id, 'pchip', ST.LOOK.face(P(id), 28, { ring: false }) + '<span>' + esc(P(id).fn) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>');
-    return '<div class="eye">' + esc(ST.dateStr(day)) + ' · 6 PM</div><h2>Supper at the ' + esc(ST.plural(ST.hhName(h0))) + '’</h2><p class="ctext">' + esc(s.meal) + '.' + (s.hol ? ' The big table was earlier in the day.' : '') + '</p>'
+    return '<div class="eye">' + esc(ST.dateStr(day)) + ' · 6 PM</div><h2>Supper at the ' + esc(ST.plural(ST.hhName(h0))) + '’</h2><p class="ctext">' + esc(s.meal) + '.' + (s.hol ? ' The big table was earlier in the day.' : '') + (s.who ? ' ' + esc(s.who) : '') + '</p>'
       + (s.mev > 0 && T.ei[s.mev] ? btn('event', s.mev, 'strainwhy', 'Who brought it, and why') : '')
       + (s.seats.length ? '<div class="lbl" style="padding-top:6px">At the table</div><div class="chips">' + s.seats.map((id) => row(id)).join('') + '</div>' : '')
       + (s.away.length ? '<div class="lbl" style="padding-top:6px">Not at the table</div><div class="chips">' + s.away.map((x) => row(x.id, x.t.replace(/^./, (c) => c.toUpperCase()) + (x.warm && s.seats.length ? '. A plate in the oven' : ''))).join('') + '</div>' : '')
@@ -107,7 +107,7 @@
     // A teen's first car (S8-B, R39).
     { const v = ST.veh2(h0); if (v && P(h0.truck2.who)) h += btn('vehicle', v.i, 'kv', '<span>' + esc(P(h0.truck2.who).fn) + '’s first car</span><b>' + esc(cap(ST.truckW(v))) + '</b>'); }
     if (pl && (pl.k === 'home' || pl.k === 'farm') && pl.cd != null) h += kv('The house', pl.cd > 75 ? 'Well kept' : pl.cd > 50 ? 'Lived in' : pl.cd >= 35 ? 'Showing its age' : '<span class="tag role" style="margin-left:0">' + (pl.cd > 25 ? 'Needs work' : 'Falling apart') + '</span>') + bar(pl.cd, pl.cd < 30 ? 'var(--trouble)' : 'var(--family)') + (pl.k === 'home' ? kv('Worth about', money(X.value(pl))) + (h0.own ? kv('Property tax', money(Math.round(X.value(pl) * 0.0165 * ST.T.bud.rate)) + ' a year') : '') : '');
-    return h + '</div>' + UI.thingRows(ST.thingsOf(h0), true) + (pl && pl.k === 'home' && UI.inside ? btn('inside', pl.i, 'wide', ST.LOOK.icon('home', 'sm') + 'Step inside') : '') + UI.supperRow(A, h0, now) + UI.xmasRow(A, h0, now) + UI.photoWall(A, 'h' + h0.i);
+    return h + '</div>' + (UI.homeWork ? UI.homeWork(A, h0) : '') + UI.thingRows(ST.thingsOf(h0), true) + (pl && pl.k === 'home' && UI.inside ? btn('inside', pl.i, 'wide', ST.LOOK.icon('home', 'sm') + 'Step inside') : '') + UI.supperRow(A, h0, now) + UI.xmasRow(A, h0, now) + UI.photoWall(A, 'h' + h0.i);
   };
   // The school's crowds, this year's craze and the class lists (S8-B, R38, R39, D42).
   const W8 = () => ST.W;

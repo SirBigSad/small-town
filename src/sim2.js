@@ -101,9 +101,10 @@
   const TOPICS = ['money', 'the kids', 'the fence line', 'the mill', 'the council', 'a loan never paid back', 'something said at church', 'a parking spot', 'the dog', 'an old slight', 'politics', 'who was owed an apology'];
   // The fence line, the dog and a parking spot are fights between neighbours (S1-A); everyone else argues about the rest.
   const NBTOPICS = { 'the fence line': 1, 'a parking spot': 1, 'the dog': 1 }, FAR = TOPICS.filter((t) => !NBTOPICS[t]);
+  const HOMET = FAR.concat(['the dishes', 'the dishes', 'the dishes']); // (under a roof where one of the two does everything: S21-A, D87)
   ST.NBTOPICS = NBTOPICS;
   // Next-door topics only where the two are at one of their homes (an argument at church is about something else).
-  const topics = (p, q, pl) => (ST.isNb(p, q) && (pl == null || pl < 0 || (HH(p) && HH(p).pl === pl) || (HH(q) && HH(q).pl === pl)) ? TOPICS : FAR);
+  const topics = (p, q, pl) => (ST.isNb(p, q) && (pl == null || pl < 0 || (HH(p) && HH(p).pl === pl) || (HH(q) && HH(q).pl === pl)) ? TOPICS : p.hh === q.hh && p.hh >= 0 && HH(p).unf && ST.choreDrag(HH(p), p, q) ? HOMET : FAR);
   // ---------- where a talk happens (S1-C, R1) ----------
   // The simulation reads this. Any change here changes towns: raise ST.SIM.
   // cx is the talk going on now (ST.interact): who with, and the place and hour they were together once it is known.
@@ -911,7 +912,7 @@
     const h = HH(p), aff = ST.aff(p, s);
     if (p.id < s.id) {
       // The marriage itself: money trouble, drink and crowding wear on it; kindness holds it up.
-      let d = (p.t[TR.kind] + s.t[TR.kind] - 84) / 30 + (rnd() - 0.5) * 3 - (h ? h.ten / 55 : 0) - (p.drink + s.drink) * 0.6 + (48 - (aff + ST.aff(s, p)) / 2) / 45 + Math.min(0, p.md + s.md) / 140; // a bad mood wears on it (S2-A, R10)
+      let d = (p.t[TR.kind] + s.t[TR.kind] - 84) / 30 + (rnd() - 0.5) * 3 - (h ? h.ten / 55 : 0) - (p.drink + s.drink) * 0.6 + (48 - (aff + ST.aff(s, p)) / 2) / 45 + Math.min(0, p.md + s.md) / 140 - (h && h.unf ? ST.choreDrag(h, p, s) : 0); // a bad mood wears on it (S2-A, R10), and one of them doing everything in the house (S21-A, D87)
       ST.bump(p, s, d, d > 0 ? 0.5 : -0.5);
       const mo = p.sex === 'f' ? p : s.sex === 'f' ? s : null, fa = mo === p ? s : p;
       if (mo && fa.sex === 'm' && age(mo) < 44.2 && age(mo) >= 18) {
@@ -922,9 +923,9 @@
       const both = ST.aff(p, s) + ST.aff(s, p);
       const cold = ST.X.cold(p, s, h, both); // the day the marriage went cold is written down (sim4.js)
       const gray = a >= 62 ? 0.4 : 1; // (few part after sixty, S10-D)
-      if (both < -24 && ch(ST.TUNE.div.v * ST.WY(C.y).divx * gray) && !p.cf && !s.cf) { const cz = [cold, why(p, 'drinking'), why(s, 'drinking'), h ? why(h, 'broke') : -1, ST.shiftWhy ? ST.shiftWhy(p, s) : -1]; if (ch(Math.min(0.95, 0.55 * ST.WY(C.y).shame.divorce))) separate(p, s, cz); else divorce(p, s, cz, 'apart'); return; }
+      if (both < -24 && ch(ST.TUNE.div.v * ST.WY(C.y).divx * gray) && !p.cf && !s.cf) { const cz = [cold, why(p, 'drinking'), why(s, 'drinking'), h ? why(h, 'broke') : -1, ST.shiftWhy ? ST.shiftWhy(p, s) : -1, h && h.unf ? ST.choreWhy(h, p, s) : -1]; if (ch(Math.min(0.95, 0.55 * ST.WY(C.y).shame.divorce))) separate(p, s, cz); else divorce(p, s, cz, 'apart'); return; }
       // A marriage gone cool, not yet bitter, ends more often in the years when that was done (S1.2-C, D.ERA divx).
-      if (both >= -24 && cold >= 0 && !p.cf && !s.cf && ch(ST.TUNE.divcool.v * ST.WY(C.y).divx * gray)) { const cz = [cold, why(p, 'drinking'), why(s, 'drinking'), h ? why(h, 'broke') : -1, ST.shiftWhy ? ST.shiftWhy(p, s) : -1]; if (ch(Math.min(0.95, 0.55 * ST.WY(C.y).shame.divorce))) separate(p, s, cz); else divorce(p, s, cz, 'apart'); return; }
+      if (both >= -24 && cold >= 0 && !p.cf && !s.cf && ch(ST.TUNE.divcool.v * ST.WY(C.y).divx * gray)) { const cz = [cold, why(p, 'drinking'), why(s, 'drinking'), h ? why(h, 'broke') : -1, ST.shiftWhy ? ST.shiftWhy(p, s) : -1, h && h.unf ? ST.choreWhy(h, p, s) : -1]; if (ch(Math.min(0.95, 0.55 * ST.WY(C.y).shame.divorce))) separate(p, s, cz); else divorce(p, s, cz, 'apart'); return; }
     }
     // An affair needs a cold marriage, someone warm nearby, and a loose conscience.
     if (p.afr == null || p.afr < 0) {
@@ -977,7 +978,7 @@
     { const hh = h && h.hard != null ? h.hard : HH(s) && HH(s).hard != null ? HH(s).hard : null, he = hh != null ? T.ei[hh] : null; if (he && he.w.indexOf(p.id) >= 0 && he.w.indexOf(s.id) >= 0) causes = [hh].concat(causes.filter((c) => c !== hh)); } // (out of a hard house: the divorce says so, S8-C)
     // Two who grieve the same child very differently drift apart (S2-B, R11): the divorce names the death.
     const gg = ST.griefGap(p, s); if (gg > 0) causes = causes.concat([gg]);
-    const e = ev('divorce', [p.id, s.id], { m: 3, c: causes, x: Object.assign({ yrs: Math.round((C.day - (p.ms || C.day)) / 365), k: kind, rc: ST.divorceCost(p, s, kind) }, gg > 0 ? { why: 'grief' } : null), f: -3 });
+    const e = ev('divorce', [p.id, s.id], { m: 3, c: causes, x: Object.assign({ yrs: Math.round((C.day - (p.ms || C.day)) / 365), k: kind, rc: ST.divorceCost(p, s, kind) }, gg > 0 ? { why: 'grief' } : kind !== 'affair' && kind !== 'jail' && ST.choreParted(causes) ? { why: 'chores' } : null), f: -3 });
     T.yr.div++; ST.divorceTalk(p, s, kind, T.ei[e].x.rc); // what it costs them in the town's eyes, by the year (S10-B, R75)
     p.sp = -1; s.sp = -1; p.sep = 0; s.sep = 0; p.ex.push(s.id); s.ex.push(p.id); ST.bump(p, s, -20, -20);
     p.why.divorce = e; s.why.divorce = e;

@@ -536,7 +536,7 @@
     for (let i = 0; i < T.H.length; i++) {
       const h = T.H[i]; if (h.gone || !h.m.length) continue;
       const f = (h.sav < -2500 ? 0.6 : h.sav < 0 ? 0.8 : h.sav > 3000 ? 1.1 : 1) * (0.55 + h.m.length * 0.17); let d = 0.05; for (let j = 0; j < h.m.length; j++) { const p = T.P[h.m[j]]; d += p.drink >= 2 ? 1.6 : p.drink === 1 ? 0.5 : 0; }
-      for (let j = 0; j < SKEYS.length; j++) { const k = SKEYS[j], s = ST.storeOf(T, h, k), v = k === 'bar' ? d : f; if (s === -2) continue; out[k][s] = (out[k][s] || 0) + v; tot[k] += v; }
+      for (let j = 0; j < SKEYS.length; j++) { const k = SKEYS[j], s = ST.storeOf(T, h, k), v = k === 'bar' ? d : k === 'grocery' ? f * ST.tableX(h) : f; if (s === -2) continue; out[k][s] = (out[k][s] || 0) + v; tot[k] += v; }
     }
     for (let j = 0; j < SKEYS.length; j++) { const k = SKEYS[j]; if (tot[k]) for (const l in out[k]) out[k][l] /= tot[k]; }
     return out;

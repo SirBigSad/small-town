@@ -77,7 +77,7 @@
     if (p.st === 'retired' && p.ret && day - p.ret < 1826) push(8, w.retired);
     if (p.drink === 0 && w.sober != null && okE(T, w.sober) && day - T.ei[w.sober].d < 500) push(-22, w.sober); // (off the drink: S16-C)
     if (p.quit !== null && p.quit[3] > 0 && day - p.quit[3] < TURNDAYS) push(9, p.quit[4]); // (off the cigarettes)
-    if (p.sx > 60) A[1] += 5; if (p.low) A[1] += mk[5];
+    if (p.sx > 60) A[1] += 5; if (p.low) A[1] += mk[5]; if (p.hh >= 0 && T.H[p.hh].dish) A[1] += ST.foodLb(T.H[p.hh]); // (what is on the table: S21-A, D86)
     // How far they can walk before they have to sit down.
     let walks6 = 0; // (the six o'clock walk, and the cigarettes: S16-C)
     const walks = p.rt !== null && X.rtHas(p, 'dog') !== null;
@@ -380,7 +380,7 @@
   ST.hook('hh', (h) => {
     const T = ST.T, C = ST.C; if (h.gone || !h.m.length || h.pl < 0 || (h.sav >= 300 && C.m !== 9 && C.m !== 2 && C.m !== 8)) return;
     const p = ST.adults(h)[0]; if (!p || !here(p)) return;
-    if (h.sav < 300 && !(h.lo && C.day - h.lo[0] < 1100)) { const c = okE(T, h.why.broke) ? h.why.broke : h.why.tight; if (okE(T, c) && ch(0.18)) tdAdd(p, 'bill', c, 45); }
+    if (h.sav < 300 && !(h.lo && C.day - h.lo[0] < 1100)) { const c = okE(T, h.why.broke) ? h.why.broke : h.why.tight; if (okE(T, c) && ch(0.18)) tdAdd(ST.choreOf(h, 4) || p, 'bill', c, 45); } // (whoever pays the bills, S21-A, D87)
     if (C.m === 9 && h.own && T.L[h.pl].k === 'home' && T.L[h.pl].pt && (C.day - p.b) / YR < 76 && ch(0.7)) tdAdd(p, 'gutter', ST.cameBy(T, h, T.L[h.pl]), 45);
     if (C.m === 2 && h.own && T.L[h.pl].k === 'home' && ch(0.55)) tdAdd(p, 'taxes', ST.cameBy(T, h, T.L[h.pl]), ST.dnum(C.y, 3, 15) - C.day);
     if (C.m === 8 && h.own && T.L[h.pl].k === 'home' && T.L[h.pl].pt && ch(0.4)) tdAdd(p, 'furnace', ST.cameBy(T, h, T.L[h.pl]), 50);
@@ -538,7 +538,7 @@
   // Every grown-up who lives here gets a body from their age, work and troubles as they stand, and the habits they have (no
   // dice). The lists start empty. Safe to run twice.
   X.VSTEP[22] = (T) => { const L = T.live || []; for (let i = 0; i < L.length; i++) { const p = T.P[L[i]]; if (p && p.bd == null && !p.d && !p.aw && !p.jail && p.st !== 'student' && T.day - p.b >= 6575) { seed(T, p, T.day); if (p.hab == null) habSeed(T, p, T.day); } } };
-  X.VMAX = 26; // (step 23 is in sim14.js: S17; step 24 in sim15.js: S18; step 25 in sim16.js: S19; step 26 in sim17.js: S20)
+  X.VMAX = 27; // (step 23 is in sim14.js: S17; step 24 in sim15.js: S18; step 25 in sim16.js: S19; step 26 in sim17.js: S20; step 27 in sim17.js: S21)
 
   (ST.simLoaded = ST.simLoaded || {}).sim18 = 1;
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

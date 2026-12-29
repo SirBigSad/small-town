@@ -944,8 +944,8 @@
   const DOLLAR = { grocery: 1, hardware: 1, pharmacy: 1, thrift: 1 };
   // Each household's money goes to the shops that exist. What has no shop here goes to Milford.
   X.spend = () => {
-    const T = ST.T, shops = {}; let hhs = 0, drink = 0, nh = 0;
-    T.H.forEach((h) => { if (h.gone || !h.m.length) return; const f = (h.sav < -2500 ? 0.6 : h.sav < 0 ? 0.8 : h.sav > 3000 ? 1.1 : 1) * (0.55 + h.m.length * 0.17); hhs += f; nh++; h.m.forEach((id) => { const p = T.P[id]; if (p.drink >= 2) drink += 1.6; else if (p.drink === 1) drink += 0.5; }); });
+    const T = ST.T, shops = {}; let hhs = 0, drink = 0, nh = 0, table = 0;
+    T.H.forEach((h) => { if (h.gone || !h.m.length) return; const f = (h.sav < -2500 ? 0.6 : h.sav < 0 ? 0.8 : h.sav > 3000 ? 1.1 : 1) * (0.55 + h.m.length * 0.17); hhs += f; table += f * ST.tableX(h); nh++; h.m.forEach((id) => { const p = T.P[id]; if (p.drink >= 2) drink += 1.6; else if (p.drink === 1) drink += 0.5; }); });
     T.L.forEach((l) => { if (l.biz && !l.biz.pub && !l.biz.closed) (shops[l.k] = shops[l.k] || []).push(l); });
     const spent = {}, at = ST.storeShares(T), bo = X.boycott ? X.boycott(T, nh) : null; let leak = 0;
     // Families who signed the Shop Local pledge mostly keep away from the Dollar Barn.
@@ -963,7 +963,7 @@
     };
     // How well-off the average household is, nudged by how big the town is.
     const level = (hhs / Math.max(1, nh)) * clamp(Math.sqrt(nh / 95), 0.8, 1.12);
-    Object.keys(SPEND).forEach((k) => share(k, level));
+    Object.keys(SPEND).forEach((k) => share(k, k === 'grocery' && hhs ? level * table / hhs : level)); // (what is on the table: S21-A, D86)
     share('bar', clamp(drink / Math.max(1, nh) * 5.2, 0.5, 1.4) * level); share('motel', 1);
     leak += ST.awayTrade(T, spent, SPEND, level); // the supercenter in Milford and the parcels in the mail (S10-B, R55)
     T.spent = spent; T.leak = Math.round(leak); ST.kset(T, 'hhs').hhs = hhs; ST.usualTight(); // (regulars in the red, S14-C, sim16.js)
