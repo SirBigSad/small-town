@@ -249,7 +249,11 @@ console.log('All checks passed.');
   if (got.join(',') !== 'Ann,Ann,Bea,Bea,Cy,Cy') bad.push('ST.wpick with fixed rolls gave ' + got.join(','));
   const N = ST.NAMEL, e80 = ST.era(ST.dnum(1985, 5, 1));
   ['m', 'f'].forEach((sx) => { const FY = sx === 'm' ? D.FYM : D.FYF; N[sx].next[e80 + 1].n.forEach((x) => { if (FY[x] > D.NDEC + e80 * 10) bad.push('a ' + (sx === 'm' ? 'boy' : 'girl') + ' of the 1980s could be named ' + x); }); });
-  if (bad.length) { console.log('FAIL names: ' + bad.slice(0, 8).join('; ')); process.exitCode = 1; } else console.log('Names: 14 decades of boys\' and girls\' names with weights, ' + D.L.length + ' surnames, the weighted pick and first decades hold');
+  // Nobody famous (S20 PREP, D.FAMOUS): every name on the list could come up, and 300 rolls for each surname on it never give one.
+  const F = Object.keys(D.FAMOUS), M = new Set([].concat(...D.M)), G = new Set([].concat(...D.F)); if (F.length < 200) bad.push('only ' + F.length + ' famous names');
+  F.forEach((x) => { const w = x.split(' '); if (w.length !== 2 || !U.has(w[1]) || !(M.has(w[0]) || G.has(w[0]))) bad.push(x + ' could never come up anyway'); });
+  { ST.T = ST.unpack(seven); [...new Set(F.map((x) => x.split(' ')[1]))].forEach((ln) => { for (let i = 0; i < 300; i++) { const n = ST.firstName(i & 1 ? 'm' : 'f', ST.dnum(1895 + i % 13 * 10, 5, 1), ln) + ' ' + ln; if (D.FAMOUS[n]) { bad.push('the town named somebody ' + n); break; } } }); }
+  if (bad.length) { console.log('FAIL names: ' + bad.slice(0, 8).join('; ')); process.exitCode = 1; } else console.log('Names: 14 decades of boys\' and girls\' names with weights, ' + D.L.length + ' surnames, the weighted pick and first decades hold; ' + F.length + ' famous names never given');
 }
 // S5-D (Y11): the calendar. D.CONMO and D.DMO each average 1 within 0.001 (so the tables never change a year's totals);
 // ST.wedDay for the same pair and day gives the same day twice and never lands on Christmas Day, Thanksgiving, Easter or

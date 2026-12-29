@@ -275,13 +275,15 @@
     NAMEL[a[0]] = { own: a[1].map((n, e) => nameList(n, a[2][e], () => true)), next: a[1].map((n, e) => nameList(n, a[2][e], (x) => !(a[3][x] > D.NDEC + (e - 1) * 10))) };
   });
   ST.NAMEL = NAMEL;
+  // Free to give: nobody living has it, not the surname twice, and nobody famous (D.FAMOUS).
+  const free = ST.freeName = (fn, ln) => { const n = fn + ' ' + ln; return !ST.T.names[n] && fn !== ln && !D.FAMOUS[n]; };
   ST.firstName = (sex, bday, ln) => {
-    const L = NAMEL[sex === 'm' ? 'm' : 'f'], e = ST.era(bday), T = ST.T, r = rnd(), top = L.own.length - 1;
+    const L = NAMEL[sex === 'm' ? 'm' : 'f'], e = ST.era(bday), r = rnd(), top = L.own.length - 1;
     const list = r < 0.14 && e > 0 ? L.own[e - 1] : r > 0.94 && e < top ? L.next[e + 1] : L.own[e];
     // (Never the surname twice: no Nolan Nolan.)
-    for (let n = 0; n < 12; n++) { const fn = ST.wpick(list); if (!T.names[fn + ' ' + ln] && fn !== ln) return fn; }
+    for (let n = 0; n < 12; n++) { const fn = ST.wpick(list); if (free(fn, ln)) return fn; }
     // A common surname can use up most of the list: take the first name still free before giving up.
-    const k = ri(list.n.length); for (let n = 0; n < list.n.length; n++) { const fn = list.n[(k + n) % list.n.length]; if (!T.names[fn + ' ' + ln] && fn !== ln) return fn; }
+    const k = ri(list.n.length); for (let n = 0; n < list.n.length; n++) { const fn = list.n[(k + n) % list.n.length]; if (free(fn, ln)) return fn; }
     return ST.wpick(list);
   };
   const cohort = (b) => Math.max(0, ST.year(b) - 1950) * 0.15;

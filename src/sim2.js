@@ -892,11 +892,11 @@
     const sibNames = mo.kids.concat(fa ? fa.kids : []).map(P).filter((k) => k && !k.d).map((k) => k.fn);
     let little = false;
     if (o && o.plain) { /* named by the family it goes to */ }
-    else if (ch(0.18)) { const g = ST.grands({ pa: [mo.id, fa ? fa.id : -1] }).map(P).filter((x) => x && x.sex === sex && x.d && sibNames.indexOf(x.fn) < 0 && !T.names[x.fn + ' ' + ln]); if (g.length) { fn = g[0].fn; after = g[0].id; } }
+    else if (ch(0.18)) { const g = ST.grands({ pa: [mo.id, fa ? fa.id : -1] }).map(P).filter((x) => x && x.sex === sex && x.d && sibNames.indexOf(x.fn) < 0 && ST.freeName(x.fn, ln)); if (g.length) { fn = g[0].fn; after = g[0].id; } }
     // Named for a living father ("Glenn Jr."), or for a mother or grandmother still around, so the family calls her
     // "Little Rose". Never a name a living brother or sister already has.
     else if (sex === 'm' && fa && !(o && o.um) && !fa.d && sibNames.indexOf(fa.fn) < 0 && ch(ST.TUNE.junior.v[C.y < 1975 ? 0 : C.y < 2000 ? 1 : 2])) { fn = fa.fn; after = fa.id; }
-    else if (sex === 'f' && ch(0.05)) { const g = [mo].concat(ST.grands({ pa: [mo.id, fa ? fa.id : -1] }).map(P)).filter((x) => x && x.sex === 'f' && !x.d && sibNames.indexOf(x.fn) < 0 && !T.names[x.fn + ' ' + ln]); if (g.length) { fn = g[0].fn; after = g[0].id; little = true; } }
+    else if (sex === 'f' && ch(0.05)) { const g = [mo].concat(ST.grands({ pa: [mo.id, fa ? fa.id : -1] }).map(P)).filter((x) => x && x.sex === 'f' && !x.d && sibNames.indexOf(x.fn) < 0 && ST.freeName(x.fn, ln)); if (g.length) { fn = g[0].fn; after = g[0].id; little = true; } }
     const kid = ST.mkPerson({ sex: sex, ln: ln, b: C.day, pa: [mo.id, fa ? fa.id : -1], nat: 1, fn: fn || babyName(mo, fa, sex, o && o.um), tf: o ? o.tf : -1 });
     if (after >= 0) kid.after = after;
     if (little) kid.nk = 'Little ' + fn;

@@ -719,7 +719,7 @@
     if (!c.length || !okE(T, o.ev)) return false;
     const p = c[ri(c.length)], sex = p.sex === 'f' ? 'm' : 'f'; if (sex !== 'm' && !ST.TEST.stay) return false; // (the road's regulars are men)
     const h = HH(p); if (!h || !(ST.adults(h).length === 1 || ST.vacantHome(p, h.sav))) return false;
-    let ln = '', fn = o.n; const free = D.L.filter((x) => !T.names[fn + ' ' + x] && x !== fn && x !== p.fn); ln = pick(free);
+    let ln = '', fn = o.n; const free = D.L.filter((x) => ST.freeName(fn, x) && x !== p.fn); ln = pick(free);
     const q = ST.mkPerson({ sex: sex, fn: sex === 'm' ? fn : undefined, ln: ln, b: Math.max(C.day - 58 * 365, Math.min(C.day - 23 * 365, p.b - ri(2400))), arr: C.day });
     q.st = 'jobless'; q.jl = C.day; q.edu = 1; q.from = o.from; q.came = 'road'; q.ox = 60 + ri(21);
     p.r[q.id] = [58, 50, C.day, C.day, 0]; q.r[p.id] = [58, 50, C.day, C.day, 0]; ST.rkDirty(p); ST.rkDirty(q);

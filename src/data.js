@@ -80,6 +80,41 @@
     'Massey', 'Mathis', 'Mays', 'McAllister', 'McBride', 'McCann', 'McClure', 'McDaniel', 'McGee', 'McKee', 'McNeil', 'Meador', 'Meyer', 'Middleton', 'Miner', 'Mize', 'Moody', 'Mosley', 'Mullins', 'Murdock', 'Myers', 'Napier', 'Neal', 'Newsome',
     'Nichols', 'Norris', 'Northcutt', 'Nunley', 'Oberle', 'Overton', 'Owensby', 'Pagett', 'Parsons', 'Patton', 'Payne', 'Pearce', 'Pendleton', 'Penrod', 'Perdue', 'Pickett', 'Pierce', 'Platt', 'Plummer', 'Poole', 'Potts', 'Pratt', 'Presley', 'Proctor',
     'Pugh', 'Quinlan', 'Ramsey', 'Ratliff', 'Reddick', 'Reno', 'Rhodes', 'Riddle', 'Rinehart'];
+  // Full names the town never makes (S20 PREP): a first name and a surname from the lists above that together belong to somebody
+  // famous, so that nobody reads "Robert Duvall" and thinks it is him. Each surname with the first names it is not given.
+  // D.FAMOUS is a look-up, 'Robert Duvall': 1. ST.firstName (sim1.js) checks it, and so do the two places that pick a surname
+  // for a first name (a baby named for a grandparent, a regular off Route 9 who stays). A name taken at a wedding is not
+  // checked: people marry whom they marry.
+  D.FAMOUS = {};
+  (
+    'Allred Gloria, Ambrose Stephen Lauren, Applegate Christina, Arnett Peter, Atwood Margaret, Ayers William Roy, Baird John, Barker Travis, ' +
+      'Barlow Gary, Bauer Hank, Beck Glenn, Blackwell Elizabeth, Boggs Wade, Bolling Edith, Boone Daniel Richard, Bosley Tom, Bowen Elizabeth, ' +
+      'Boyer Charles, Brock Louis, Burnett Carol Mark, Caldwell Taylor, Calhoun John, Carney Mark, Carver Raymond George, Cassidy David Jack Eva, ' +
+      'Chaney James, Cline Patsy, Cobb Lee, Combs Sean Luke, Conley Earl, Copley John, Cramer Jim James Floyd, Crane Stephen, Crowe Russell Cameron, ' +
+      'Culp Robert, Dahl Arlene, Darby Kim, Dickey James, Dillard Annie, Dillon Kevin Matthew, Doyle Arthur, Durham John, Duvall Robert, ' +
+      'Dyer Wayne Mary, Dyson James Michael, Ellison Ralph Larry, Ewing Patrick, Fairchild Morgan Barbara, Finch Peter, Franks Tommy, ' +
+      'Frazier Joe Charles, Fuller Margaret Samuel Charles, Fulton Robert, Gardner Ava John Howard Martin, Garrison Jim William, Garvey Marcus Steve, ' +
+      'Gentry Bobbie, Gillespie John, Glover Danny Donald, Gorman Amanda, Greer Jane, Guthrie Arlo Janet Savannah, Hagen Walter Jean, ' +
+      'Hale Barbara Nathan Alan Lucy Tony, Halsey William, Hammond John Darrell, Hampton Fred, Hanna William Kathleen, Hardin John, ' +
+      'Harmon Mark Angie Tom, Hartley Justin, Haskins Don, Hatch Richard, Hatfield Mark Bobby, Haynes Todd Warren Roy, Helms Jesse Richard, ' +
+      'Hendrix James, Hickey William, Hicks Taylor, Hilliard Harriet, Hoffman Dustin Philip Alice, Hoover Herbert Edgar, ' +
+      'Hopper Dennis Edward Grace William, Howell Thomas, Hughes Howard John Sarah Charles, Hurst Fannie, Hutton Betty Lauren Barbara Timothy Jim, ' +
+      'Ingram James Luther, Irwin Steve James, Jeter Derek, Jett Joan, Judd Ashley Naomi Donald, Kaiser Henry, Keane Margaret Walter Roy, ' +
+      'Keller Helen, Kemp Jack Shawn Brian, Kidd Jason William, Kimball Spencer, Kirby Jack, Kline Kevin, Koch Charles David, Lamb Charles, ' +
+      'Lambert Adam Christopher Jack, Lane Nathan Diane Lois, Larkin Philip Barry, Leach Robin, Lehman Herbert Ernest, Lilly Eli Evangeline, ' +
+      'Lockhart June Gene Keith, Lovell James Jim, Lowry Lois, Luce Henry, Lynch David Jane Loretta Peter Kelly, Maddox Lester Rose, Mallory George, ' +
+      'Mann Thomas Michael Anthony Horace Barry, Markham Edwin, Marley Robert, Massey Raymond, Mathis Johnny Samantha, Mays Willie, ' +
+      'McBride James Danny, McClure Doug, McCoy Colt, McDaniel Hattie, Mercer Johnny, Meyer Nicholas, Middleton Catherine Thomas, Mills John Donna, ' +
+      'Monroe James Marilyn Earl, Moody Dwight Rick, Mosley Walter, Myers Mike Michael, Nance Larry Jack, Napier Alan Charles, ' +
+      'Nash John Graham Steve Johnny, Neal Patricia, Nichols Mike Terry, Nolan Christopher Lloyd, Norris Frank George, Novak Kim Robert, Nye Louis, ' +
+      'Olsen Ashley Elizabeth, Orr Bobby, Ott Melvin, Pace Lee, Parsons Jim Alan, Patton George, Payne Liam John Thomas, Peck Gregory, ' +
+      'Pickett George, Pierce Paul David Mary, Platt Oliver, Plummer Christopher Amanda, Poe Edgar, Posey Parker, Potts Annie, Pratt Chris, ' +
+      'Presley Lisa, Proctor John, Quinlan Kathleen Karen, Rader Dennis, Ramsey Gordon, Reese Della, Reno Janet, Rhodes Cecil Cody, Riddle Tom, ' +
+      'Riggs Bobby, Ritter John Thelma Jason, Roth Philip, Rowe Mike, Rudd Paul, Schott Walter, Sears Richard, Shelton Blake, ' +
+      'Slater Christian Helen Kelly, Stahl Leslie, Stover Russell, Stroud Robert, Tate Sharon, Tibbs Virgil, Truitt Anne, Vance James, Vickers Jon, ' +
+      'Wagner Robert Richard Lindsay Jack Natalie, Walsh Joe, Ward Fred Rachel, Webb Jack Jimmy, Whitaker Johnny, Wilkes John, Wolfe Thomas Tom, ' +
+      'Yancey Philip, Yates Richard'
+  ).split(', ').forEach((x) => { const w = x.split(' '); for (let i = 1; i < w.length; i++) D.FAMOUS[w[i] + ' ' + w[0]] = 1; });
   // Animals (S13-A, D43, sim15.js). The simulation reads these: a change here changes towns, raise ST.SIM.
   // Names by kind and by he or she.
   D.PETN = {
