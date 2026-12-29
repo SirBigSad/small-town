@@ -456,7 +456,7 @@
     // Whoever had always lived here has now lived somewhere else.
     mem.forEach((m) => {
       if (m.sh) { const i = m.sh.indexOf('Has never lived anywhere else'); if (i >= 0) m.sh[i] = awayWords(m.awWhy); }
-      if (m.aw) { if (m.off) { m.off = 0; m.arr = C.day; m.jl = C.day; nw.push(m.id); } else { ST.cenAway(m); m.back = C.day; } m.aw = 0; if (m.sj) m.sj = null; m.st = age(m) >= 18 || m.cls ? 'jobless' : age(m) >= 5 ? 'student' : 'child'; if (m.st === 'jobless') m.jl = C.day; } else if (m !== p) nw.push(m.id); // (made just now: married or born while away)
+      if (m.aw) { if (m.off) { m.off = 0; m.arr = C.day; m.jl = C.day; nw.push(m.id); } else { ST.cenAway(m); m.back = C.day; } m.aw = 0; ST.lowOver(m); if (m.sj) m.sj = null; m.st = age(m) >= 18 || m.cls ? 'jobless' : age(m) >= 5 ? 'student' : 'child'; if (m.st === 'jobless') m.jl = C.day; } else if (m !== p) nw.push(m.id); // (made just now: married or born while away)
     });
     let h;
     if (spHere) { h = HH(spHere); mem.forEach((m) => ST.joinHH(m, h)); }
@@ -1405,7 +1405,7 @@
     p.jail = 0;
     const kid = ST.dueAway(p); // a baby born while she was inside comes home with her
     if (home) {
-      ST.cenAway(p); p.aw = 0; ST.joinHH(p, home); if (kid) { kid.aw = 0; kid.arr = ST.C.day; ST.joinHH(kid, home); } p.st = 'jobless'; p.jl = ST.C.day;
+      ST.cenAway(p); p.aw = 0; ST.lowOver(p); ST.joinHH(p, home); if (kid) { kid.aw = 0; kid.arr = ST.C.day; ST.joinHH(kid, home); } p.st = 'jobless'; p.jl = ST.C.day;
       const e = ev('released', [p.id].concat(host ? [host.id] : []), { m: 2, c: [t.ev], x: { to: host ? (host === sp ? 'sp' : 'kin') : 'home' } });
       if (host) { ST.bump(host, p, 8, 4); ST.mem(host, e, 1); }
       ST.X.shift(p, TR.temper, ch(0.5) ? -4 : 6, e); // inside, some cool down and some come out harder (S2-B, R13)

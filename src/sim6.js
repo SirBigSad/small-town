@@ -380,6 +380,8 @@
     ST.setOut(p, C.day + 14 + ST.ri(17), 'hospital'); p.lw = 2; p.lwm = 0; w.lowhelp = e;
     ST.T.ei[e].x.u = p.out[0]; // (the day home again, for who brings the soup, S7-B)
   }
+  // Home again after years away with a low stretch from before they left still on them (S20 PREP): it passed out there, long since.
+  ST.lowOver = (p) => { if (p.low && ST.C.day - p.low > 1095) { p.low = 0; p.lw = 0; p.lwm = 0; delete p.why.lownote; delete p.why.lowhelp; } };
   function lifted(p, T) {
     const w = p.why, cz = okE(T, w.lowhelp) && T.ei[w.lowhelp].d >= p.low ? w.lowhelp : p.job && okE(T, w.job) && T.ei[w.job].d >= p.low ? w.job : w.low;
     if (okE(T, cz)) { const e = ST.ev('lifted', [p.id], { m: ST.coarse ? 1 : 2, c: [cz], f: 2 }); if (p.hh >= 0 && T.H[p.hh].an.length && ST.petBond(p) > 60) w.lifted = X.hold(e); } // (S13-C: kept for a year when an animal helped them through, 'tippedback', sim15.js)
