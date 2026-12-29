@@ -4114,6 +4114,32 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 4).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
   if (ST.pack() !== before0) bad('the checks changed the town');
 }
+// S21-C (D57): the herd, the light in the barn, the dogs that work and the animal for the fair.
+{
+  const bad = (w, t) => { fails++; console.log('FAIL S21-C: ' + w + (t ? ': ' + String(t).slice(0, 700) : '')); }, W = ST.W, Z = ST.Z, X = ST.X, D = ST.D, T0 = ST.T, C0 = ST.C, before0 = ST.pack();
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, txt = (h) => String(h).replace(/<svg.*?<\/svg>/g, ' ').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '), JG = /undefined|NaN|null|\{| \.|,,|\.\.|’s’s/;
+  try {
+    const T1 = ST.unpack(KIDS[7]), HB = DA.harness(ST, T1, { quiet: true }), V = HB.V; T1.min = 14 * 60; W.use(HB.A); const day = T1.day, y = ST.year(day);
+    const l = T1.L.find((q) => q.k === 'farm' && q.biz && !q.biz.closed && q.own >= 0 && !q.corp), o = T1.P[l.own], h = T1.H[o.hh], g = T1.live.map(ST.P).find((r) => r.hh !== o.hh && ST.age(r, day) > 30), fam = l.fam || o.ln;
+    if (T1.L.some((q) => q.k === 'farm' && q.biz && !q.biz.closed && q.biz.cats === undefined)) bad('a farm with no word on its cats');
+    const mk = (k, w, x, c, m, d) => { const i = X.hold(ST.ev(k, w, { m: m || 1, h: 7, p: l.i, c: c, x: x })); if (d) T1.ei[i].d = d; return i; };
+    const cv = mk('calving', [o.id], { fam: fam, hk: 'dairy', n: 30 }, [T1.foundEv]), si = mk('herdsick', [o.id], { fam: fam, hk: 'dairy', n: 24, left: 20, dry: 1 }, [T1.foundEv], 3), sa = mk('herdsale', [o.id], { fam: fam, hk: 'dairy', n: 20, mx: 48 }, [si], 3), sb = mk('herdsale', [o.id], { fam: fam, hk: 'beef', n: 20, mx: 48, end: 1 }, [si], 3), cp = mk('calledpete', [o.id, g.id], {}, [sa]);
+    ST.kset(l.biz, 'hd').hd = { k: 'dairy', n: 20, sick: day, ev: si, mx: 48, ck: 3100, cd: 3000 }; ST.kset(l.biz, 'cats').cats = 11;
+    const dogs = T1.A.filter((a) => !a.d && a.k === 'dog' && a.hh >= 0 && !a.fx.fl), hd = dogs[0], hu = dogs[1]; hd.job = 'herd'; hd.hh = h.i; hd.tr |= 8; hu.job = 'hunt'; hu.tr |= 16; hu.rp = [64, 11, ST.dnum(y - 1, 9, 3)];
+    const kid = T1.live.map(ST.P).find((r) => r.st === 'student' && ST.here(r) && ST.age(r, day) > 10 && ST.age(r, day) < 16);
+    ST.rnd = ST.ri = ST.pick = ST.ch = () => { throw new Error('the dice were rolled'); }; W.cache.clear(); Z.clear(); const pk = ST.pack();
+    [cv, si, sa, sb, cp].forEach((i) => { const e = T1.ei[i], s = [ST.text(e), W.headline(e), W.catchSay({ kind: 'one', e: e, evs: [e], key: 'x' + e.i, head: '' }, HB.A).text, ST.diaryLine ? ST.diaryLine(e, o) || 'x' : 'x']; if (process.env.SHOW) console.log(s.join(' | ')); s.forEach((t) => { if (!t || JG.test(t)) bad('the words of ' + e.k, t); }); if (!ST.CATMAP[e.k]) bad('no category', e.k); HB.draw('s21c', () => HB.UI.event(HB.A), () => { V.arg = i; }); });
+    [[cv, 'Calving season at the ' + fam + ' farm: a light on at three.'], [sa, 'The ' + ST.plural(fam) + ' sold the last of the herd. The barn is empty.'], [cp, ST.full(o) + ' called ' + ST.full(g) + ' at the grocery ' + ST.pro(o, 'himself') + ' so ' + ST.pro(g, 'he') + ' didn’t hear it from somebody else.']].forEach((r) => { if (ST.text(T1.ei[r[0]]) !== r[1]) bad('the words', ST.text(T1.ei[r[0]])); }); if (ST.text(T1.ei[si]).indexOf('Half the ' + fam + ' herd is gone.') !== 0) bad('the words', ST.text(T1.ei[si]));
+    { const t = W.skipSay({ days: 7, e: T1.ei[sa], n: 3 }, 7); if (!/sold the last of the herd\.$/.test(t.text) || t.pose !== 'sad') bad('Roger after a skip', JSON.stringify(t)); const b = W.skipBig(T1, sa - 1, [], { day: day, hour: 14 }); if (!b || b.k !== 'herdsale') bad('a herd sold loses the skip', b && b.k); }
+    { const t = txt(HB.draw('herd', () => HB.UI.place(HB.A), () => { V.arg = l.i; V.tab = null; })); if (!/The herd .*Milking 20 cows The last milk check \$[\d,]+ A hundred pounds of milk \$[\d.]+ The most it ever had 48 Barn cats About 11/.test(t)) bad('the herd card', t.slice(t.indexOf('The herd'), t.indexOf('The herd') + 500)); }
+    { const m = ST.dnum(y, 2, 9); let n = 0; for (let d = 0; d < 12 && !n; d++) { const z = HB.UI.litHomes({ day: m + d, hour: 3, min: 180 }); if ((z[l.i] || []).some((x) => x[1] === 'calving')) n++; } if (!n) bad('no light at the farm in March'); const z = HB.UI.litHomes({ day: ST.dnum(y, 6, 9), hour: 3, min: 180 }); if ((z[l.i] || []).some((x) => x[1] === 'calving')) bad('calving in July'); }
+    { const t = txt(HB.draw('herder', () => HB.UI.animal(HB.A), () => { V.arg = hd.i; V.tab = 'now'; })); if (!/Work Job Brings the cows in Looks after 20 head/.test(t)) bad('the herding dog', t.slice(0, 600)); const u = txt(HB.draw('hound', () => HB.UI.animal(HB.A), () => { V.arg = hu.i; V.tab = 'now'; })); if (!/Coons treed 64 Best night Eleven, .*What another hunter would give \$[\d,]+/.test(u)) bad('the hound', u.slice(0, 700)); }
+    if (kid) { const f0 = kid.fp; kid.fp = { k: 'steer', d: day, ev: T1.foundEv, pl: l.i }; let n = 0; for (let d = 0; d < 30; d++) { const w = ST.whereIs(kid, ST.dnum(y, 6, 1) + d, 19); if (w.act === 'walking the steer' && w.pl === l.i) n++; } if (n < 8) bad('nobody walks the steer', n + ' evenings of 30'); kid.fp = f0; }
+    if (ST.pack() !== pk) bad('looking changed the town');
+    fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x));
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 4).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
+  if (ST.pack() !== before0) bad('the checks changed the town');
+}
 // S20-C (D88, D91): cars and trucks with a whole life, and the paper trail.
 {
   const bad = (w, t) => { fails++; console.log('FAIL S20-C: ' + w + (t ? ': ' + String(t).slice(0, 700) : '')); }, W = ST.W, Z = ST.Z, X = ST.X, D = ST.D, T0 = ST.T, C0 = ST.C, before0 = ST.pack();

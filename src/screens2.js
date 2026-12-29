@@ -137,7 +137,8 @@
       (T.lost || []).forEach((x) => { if (x[0] === 'post' && ST.postAt(T) === l) L.push([x[1], l.i === T.flags.post ? 'The post office counter has been here since ' + x[2] + '.' : 'The post office counter is here now.']); if (x[0] === 'doctor' && l.k === 'clinic') L.push([x[1], 'A doctor only on Tuesdays since ' + x[2] + '.']); });
       const cm = l.k === 'hall' ? ST.W.commissioner() : null; if (cm) L.push([cm.ev, ST.full(cm.p) + ' has been the county commissioner since ' + cm.since + ', at the courthouse in ' + T.seat.name + ' on weekdays.']);
       if (L.length) h += '<div class="card outside">' + L.map((x) => T.ei[x[0]] ? btn('event', x[0], 'strainwhy', esc(x[1])) : '<div class="ctext">' + esc(x[1]) + '</div>').join('') + '</div>'; }
-    if (l.k === 'farm') { const f = ST.W.farmCard(l); if (f) h += shead('The land') + '<div class="card"><div class="ctitle">' + esc(f.title) + '</div>' + f.rows.map((x) => kv(x[0], esc(x[1]))).join('') + '</div>'; }
+    if (l.k === 'farm') { const f = ST.W.farmCard(l); if (f) h += shead('The land') + '<div class="card"><div class="ctitle">' + esc(f.title) + '</div>' + f.rows.map((x) => kv(x[0], esc(x[1]))).join('') + '</div>';
+      const c = ST.W.herdCard(l); if (c) h += shead('The herd') + '<div class="card">' + (c.ev ? btn('event', c.ev, 'strainwhy', esc(c.t)) : '<div class="ctext">' + esc(c.t) + '</div>') + c.rows.map((x) => kv(x[0], esc(x[1]))).join('') + '</div>'; } // (S21-C, D57)
     return h + placeMore2(A, l);
   };
   // The mill hands' union, above the staff list (S9-C, R54).

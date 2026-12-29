@@ -450,6 +450,7 @@
       tv: [[1966, .1], [1980, .9]], cable: [[1980, 0], [1995, .7]], pc: [[1985, 0], [2005, .8]], net: [[1995, 0], [2010, .9]], cell: [[1998, 0], [2012, .95]], smart: [[2008, 0], [2018, .9]], party: [[1966, .5], [1980, 0]],
       bigbox: [[1988, 0], [1996, 1]], chain: [[1995, 0], [2010, 1]], online: [[2005, 0], [2022, 1]],
       sunday: [[1966, .1], [2000, .7]], // how likely a shop opens on Sundays (S14-A, D67)
+      milk: [[1966, 1.4], [1973, 1.45], [1975, 1.55], [1980, 1.5], [1985, 1.13], [1990, 1], [1995, .8], [2000, .69], [2005, .78], [2009, .58], [2010, .71], [2014, .98], [2015, .69], [2020, .68], [2022, .83], [2026, .61]], // what a farm is paid for milk, in the dollars of 1990 (1: $13.68 a hundred pounds; S21-C, D57)
       ins: [[1966, .55], [1980, .68], [1995, .8], [2010, .85], [2026, .7]], // how many houses are insured against a storm (S15-B, D96)
       lottery: [[1984, 0], [1985, 1]], pills: [[1995, 0], [2000, 1], [2020, .6]], meth: [[1996, 0], [1997, 1], [2015, 1], [2016, 0]],
       consol: [[1980, 0], [2010, 1]], hosp: [[1960, 0], [1975, 1]], amb: [[1966, .6], [1975, .8], [1990, 1], [2010, 1.2]], road: [[1966, 1]],
@@ -610,7 +611,7 @@
       sport: 'title gtitle titlerun season gteam gseason rivalry injured champion offer coachfired buck bigbuck firstdeer countyrace llseason',
       council: 'vote election announce countyrace budget cuts cutback serviceloss petition recall bypassprop bypassbuilt named honored newstreet staked repaved boughtout pancake jubilee capsule',
       work: 'layoffs millnotice millclosed millreopen millreprieve shortweeks fullweeks strike unionvote nplant nplantopen millshift recession recovery promoted retired lastshift passedover walkedoff opened closed tookover handover lastpayment expand dollaropen sideshop farmback fired',
-      money: 'tornout boughthome builthome sold foreclosed evicted boughtrent farmauction auction farmsold landsold gasprices bankbought pricewar chainbuy bigbox soldtruck benefit fundraiser estatesale',
+      money: 'tornout boughthome builthome sold foreclosed evicted boughtrent farmauction auction farmsold landsold herdsick herdsale gasprices bankbought pricewar chainbuy bigbox soldtruck benefit fundraiser estatesale',
       death: 'death funeral lastwitness',
       health: 'crash hurt fell wander search found millaccident',
       split: 'divorce separated breakup calledoff reunited',

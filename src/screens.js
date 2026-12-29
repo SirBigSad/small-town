@@ -659,10 +659,10 @@
   };
   // ---------- a building, at a glance (a sheet on the map) ----------
   // Who is up at this hour in each house (S4-B, D2): { lot: [[person, why]] }, from 11 at night to 5 in the morning.
-  const ATHOMEW = { baby: 1, grief: 1, strain: 1, worry: 1 };
+  const ATHOMEW = { baby: 1, grief: 1, strain: 1, worry: 1 }; // (and the barn, for calving: S21-C)
   UI.litHomes = (now) => {
     const T = ST.T, out = {}; if (!ST.awake || !(now.hour >= 23 || now.hour < 6)) return out;
-    ST.awake(T, now.day, now.hour).forEach((x) => { const p = P(x[0]), h = p && ST.HH(p); if (!h || h.pl < 0 || !ATHOMEW[x[1]]) return; (out[h.pl] = out[h.pl] || []).push(x); });
+    ST.awake(T, now.day, now.hour).forEach((x) => { const p = P(x[0]), h = p && ST.HH(p); if (x[1] === 'calving') { if (p && p.job) (out[p.job.pl] = out[p.job.pl] || []).push(x); return; } if (!h || h.pl < 0 || !ATHOMEW[x[1]]) return; (out[h.pl] = out[h.pl] || []).push(x); });
     return out;
   };
   UI.placeSheet = (A, l) => {

@@ -965,7 +965,8 @@
   ST.hook('die', (p, e) => {
     const h = p.hh0 != null && p.hh0 >= 0 ? ST.T.H[p.hh0] : null, v = h && h.gone === ST.C.day && !h.m.length ? ST.veh(h) : null; if (!v || v.i === WRECKED) return;
     let b = null, bv = v.c - 15, home = false; for (let i = 0; i < p.kids.length; i++) { const k = P(p.kids[i]), kh = k && here(k) && !k.jail ? HH(k) : null; if (!kh) continue; home = true; if (age(k) < 16 || !ST.drives(k)) continue; const t = ST.veh(kh), c = t ? t.c : -1; if (c < bv) { bv = c; b = k; } }
-    if (!home) return; ST.kset(h, 'truck').truck = null; if (b && v.c >= 8) handDown(v, b, p, e); else vgone(v, v.c < 15 ? 's' : 't'); // (with no child in town it is sold with everything else)
+    if (!home && ST.T.todo.some((t) => t.k === 'estatesale' && t.p === p.id)) return; // (it waits for the estate sale; with no sale coming, a husband or wife living apart, it is sold: S21-C)
+    ST.kset(h, 'truck').truck = null; if (b && v.c >= 8) handDown(v, b, p, e); else vgone(v, v.c < 15 ? 's' : 't'); // (with no child in town it is sold with everything else)
   });
   // A family burned out and taken in by kin keeps its truck in their yard till the house is up (sim3.js).
   ST.carKept = (h) => { const v = ST.veh(h); if (!v) return 0; ST.kset(h, 'truck').truck = null; v.at = ['k', ST.C.day]; return v.i; };
@@ -1281,6 +1282,80 @@
     let q = null; for (let n = 1; n <= 3 && !q; n++) { const o = T.fy[C.y - n], r = o ? o.ribbons.find((x) => x[1] === 'garden' && x[0] !== w.id && C.day - P(x[0]).b > 6574 + n * 366) : null; if (r) q = P(r[0]); } if (!q || !here(q) || q.jail) return;
     ST.bump1(q, w, -6, -3); if (!ST.coarse) ev('moment', [w.id, q.id], { m: 1, h: 12, p: ST.firstLot('park') ? ST.firstLot('park').i : undefined, c: [HH(w) ? ST.hhRoot(T, HH(w), null) : T.foundEv], x: { t: ['{0}’s tomatoes took the ribbon. {1} looked at them for a long time and said they were very red.', '{0} beat {1} for the tomato ribbon at the fair. {1} asked, twice, what {0} feeds them.'][ri(2)], c: 'town' }, f: 1 });
   };
+  }
+
+  // ======================= S21-C: herds (D57) =======================
+  // b.hd, on a farm with animals: { k: 'dairy' or 'beef', n: how many cows, sick: the day half of them went (0 never), ev: that
+  // event or -1, mx: the most it ever had, ck: the last milk check (a beef herd's month), cd: the one before }. null once the last
+  // of the herd is sold; undefined on a farm that only ever grew crops. b.cats: the barn cats, nobody's and everybody's.
+  // About half of a dairy's month is the milk check, a quarter of a beef farm's year the calves sold in October (businesses(), sim3.js).
+  // The simulation reads all of it: any change here changes towns, raise ST.SIM.
+  {
+  const kindOf = (T, l) => { const r = ST.hashK(T.seed, l.i, 'dairy'); return r < 0.55 ? 'dairy' : r < 0.85 ? 'beef' : ''; };
+  // How many cows its barn and its ground carry, more as the years go by. Pure.
+  const room = (T, l, k, y) => { const r = ST.hashK(T.seed, l.i, 'barn'), g = Math.min(70, Math.max(0, y - 1966)); return Math.round(k === 'dairy' ? (22 + r * 22) * (1 + g * 0.012) : (18 + r * 30) * (1 + g * 0.005)); };
+  ST.herdRoom = (T, l) => (l.biz && l.biz.hd ? room(T, l, l.biz.hd.k, ST.year(T.day)) : 0);
+  const herdOf = (T, l, y, f) => { const k = kindOf(T, l); if (!k) return null; const n = Math.max(6, Math.round(room(T, l, k, y) * f)); return { k: k, n: n, sick: 0, ev: -1, mx: n, ck: 0, cd: 0 }; };
+  const cats = (T, l) => 3 + Math.floor(ST.hashK(T.seed, l.i, 'cats') * 8);
+  { const o0 = ST.openBiz; ST.openBiz = (lot, type, owner, cash) => { const l = o0(lot, type, owner, cash); if (type === 'farm') { const T = ST.T, hd = herdOf(T, l, ST.year(T.day), 0.95); if (hd) ST.kset(l.biz, 'hd').hd = hd; ST.kset(l.biz, 'cats').cats = cats(T, l); } return l; }; }
+  // What the milk brings that year next to an ordinary one: the price (D.ERA milk) times what a cow gives, which has nearly
+  // trebled. About 1 over the years; half of a swing is made up by feeding less or milking more.
+  const milkX = (y) => { const v = ST.WY(y).milk * (0.55 + Math.max(0, Math.min(60, y - 1964)) * 0.018); return 0.5 + 0.5 * v; };
+  const SH = { dairy: 0.5, beef: 0.25 }; let part = 0;
+  ST.herdTrade = (T, l, C, s) => {
+    const h = l.biz.hd; part = 0; if (!h) return s; const sh = SH[h.k], full = Math.min(1, h.n / room(T, l, h.k, C.y)), dry = ST.dryY(T) === C.y ? 0.9 : 1;
+    const v = sh * 1.14 * full * dry * (h.k === 'dairy' ? milkX(C.y) : C.m === 9 ? 7 : 5 / 11), f = (1 - sh) * s + v; part = f > 0 ? v / f : 0; return f;
+  };
+  const okEv = (T, i) => i != null && i > 0 && !!T.ei[i];
+  const start = (T, l, o) => { const a = [o ? o.why.biz : -1, l.biz.ev, T.foundEv]; for (let i = 0; i < 3; i++) if (okEv(T, a[i])) return a[i]; return -1; };
+  // The last of the herd goes up the ramp: with the farm itself (end), or because it was too few, or too much work, to go on.
+  // What is left after what was owed on them goes into the farm's till; whoever bought its milk has to look elsewhere (D68).
+  const LEFT = { dairy: 260, beef: 220 };
+  ST.herdSale = (l, causes, end) => {
+    const T = ST.T, b = l.biz, h = b && b.hd; if (!h) return -1; const o = l.own >= 0 ? P(l.own) : null, w = o && here(o) ? [o.id] : [];
+    const c = []; [h.ev].concat(causes || []).forEach((x) => { if (okEv(T, x) && c.indexOf(x) < 0) c.push(x); }); if (!c.length) c.push(start(T, l, o));
+    // (While the shops still know where their milk comes from.)
+    const g = h.k === 'dairy' ? T.L.find((x) => x.k === 'grocery' && x.biz && !x.biz.closed && x.biz.sup && x.biz.sup.some((r) => r[1] === l.i)) : null;
+    const e = X.hold(ev('herdsale', w, { m: 3, h: 10, p: l.i, c: c.slice(0, 3), x: { n: h.n, mx: h.mx, hk: h.k, fam: l.fam || (o ? o.ln : ''), end: end ? 1 : 0 }, f: -2 }));
+    ST.mv('in', null, 'b', l, h.n * LEFT[h.k], 'herdsold'); X.dbAdd(l, 'i', h.n * LEFT[h.k]); if (o && !o.d) ST.mem(o, e, -2);
+    ST.kset(b, 'hd').hd = null; ST.placesChanged(); if (h.k === 'dairy') ST.lostSup(l, e, 'the ' + l.n);
+    const q = g && g.own >= 0 ? P(g.own) : null; if (w.length && q && here(q) && !q.jail && !o.jail && q !== o && q.hh !== o.hh) { X.hold(ev('calledpete', [o.id, q.id], { m: 1, h: 18, p: l.i, c: [e], x: {}, f: 0 })); ST.bump1(q, o, 5, 6); }
+    return e;
+  };
+  { const c0 = ST.closeBiz; ST.closeBiz = (pl, causes, kind, red) => { const e = pl.k === 'farm' && pl.biz && pl.biz.hd ? ST.herdSale(pl, causes, 1) : -1; return c0(pl, e > 0 ? causes.filter((x) => okEv(ST.T, x)).slice(0, 2).concat([e]) : causes, kind, red); }; }
+  // A herd's month, after the farm's own (businesses(), sim3.js): the check is written down; it grows back toward what the barn
+  // holds; about one year in a hundred, oftener in a drought, half of it dies in a few weeks; and some let the last ones go.
+  ST.herdMonth = (l, o, net) => {
+    const T = ST.T, C = ST.C, b = l.biz; if (C.m === 5) ST.kset(b, 'cats').cats = clamp((b.cats || cats(T, l)) + ri(4) - 2 + (b.cats < 4 ? 1 : 0), 2, 13);
+    const h = b.hd; if (!h) { if (o && C.m === 3) restock(T, l, o, C); return; } h.cd = h.ck; h.ck = Math.round(Math.max(0, net) * part);
+    const R = room(T, l, h.k, C.y); if (h.n < R) { if (ch(0.7)) h.n += Math.max(1, Math.round(R * 0.01)); if (h.n > h.mx) h.mx = h.n; } if (!o) return;
+    const dry = ST.dryY(T) === C.y;
+    if (h.n > 9 && (!h.sick || C.day - h.sick > 1800) && ch((dry ? 4 : 1) * (ST.TEST.herdsick || 1) / 1200)) {
+      const from = h.n; h.n = Math.max(4, Math.round(h.n * (0.45 + rnd() * 0.12))); h.sick = C.day;
+      const bad = dry ? ST.dryEv(T) : lately(T, C.day - 150); h.ev = X.hold(ev('herdsick', [o.id], { m: 3, h: 6, p: l.i, c: [bad > 0 ? bad : start(T, l, o)], x: { n: from - h.n, left: h.n, hk: h.k, fam: l.fam || o.ln, dry: dry ? 1 : 0 }, f: -3 })); ST.mem(o, h.ev, -2); o.n[3] = Math.max(0, o.n[3] - 15);
+      const bill = Math.min(1800, Math.max(0, b.cash)); if (bill) { ST.mv('b', l, 'out', null, bill, 'herdvet'); X.dbAdd(l, 'o', bill); } return;
+    }
+    if (h.sick && !okEv(T, h.ev)) h.ev = -1;
+    // Letting them go: after a sickness with little in the till; too old for five in the morning with nobody after them; or years
+    // of milk that brings less than the feed.
+    const sick = h.sick && C.day - h.sick < 900 && b.cash < 9000 ? 0.05 : 0, old = age(o) >= 66 && h.k === 'dairy' ? 0.006 : 0, low = h.k === 'dairy' && (b.red >= 4 || ST.farmDebt(l) > 0.6 * ST.landV(l)) && ST.WY(C.y).milk < 0.9 ? 0.012 : 0, u = (sick + old + low) * (ST.TEST.herdsale || 1);
+    if (u && ch(u)) ST.herdSale(l, [HH(o) ? HH(o).why.land : -1, dry ? ST.dryEv(T) : -1, sick ? -1 : T.econ.rec, sick ? -1 : start(T, l, o)], 0);
+  };
+  // The hard weather of the last months, or -1.
+  const HARD = { blizzard: 1, coldsnap: 1, flood: 1, heatwave: 1, tornado: 1 }, lately = (T, from) => { for (let i = T.E.length - 1; i >= 0 && T.E[i].d > from; i--) if (HARD[T.E[i].k]) return T.E[i].i; return -1; };
+  // A barn that stood empty: a younger farmer with something in the till buys a few head at the sale barn in Milford.
+  const restock = (T, l, o, C) => {
+    if (l.biz.cash < 12000 || age(o) > 55 || ST.dryY(T) === C.y || !ch(0.06)) return; const h = herdOf(T, l, C.y, 0.35); if (!h) return; ST.kset(l.biz, 'hd').hd = h; ST.placesChanged();
+    ST.mv('b', l, 'out', null, h.n * LEFT[h.k], 'herdbought'); X.dbAdd(l, 'o', h.n * LEFT[h.k]); if (!ST.coarse) ev('moment', [o.id], { m: 1, h: 15, p: l.i, c: [start(T, l, o)], x: { t: '{0} came home from the sale barn in Milford with ' + h.n + ' head of cattle and stood looking at them until dark.', c: 'work' }, f: 1 });
+  };
+  // Calving: one night in the first half of March the light in the barn stays on. (ST.awake, sim8.js: who is up.)
+  ST.hook('day', (C) => {
+    if (C.m !== 2 || C.d < 2 || C.d > 15 || ST.coarse) return; const T = ST.T;
+    for (let i = 0; i < T.L.length; i++) { const l = T.L[i], b = l.biz; if (l.k !== 'farm' || !b || b.closed || !b.hd || l.own < 0 || 2 + Math.floor(ST.hashK(T.seed, l.i, 'calf') * 14) !== C.d) continue; const o = P(l.own); if (!here(o) || o.jail) continue; ev('calving', [o.id], { m: 1, h: 3, p: l.i, c: [start(T, l, o)], x: { fam: l.fam || o.ln, hk: b.hd.k, n: Math.max(2, Math.round(b.hd.n * (0.6 + rnd() * 0.3))) }, f: 1 }); }
+  });
+  // Old saves (T.v 27): the farms still running get the herd their barn would hold by now, and their cats (no dice). Safe to run twice.
+  const v27 = (T) => { const y = ST.ymd(T.day).y; T.L.forEach((l) => { const b = l.biz; if (l.k !== 'farm' || !b || b.closed || b.cats !== undefined) return; if (!l.corp) { const h = herdOf(T, l, y, 1); if (h) ST.kset(b, 'hd').hd = h; } ST.kset(b, 'cats').cats = cats(T, l); }); };
+  { const s = X.VSTEP[27]; X.VSTEP[27] = (T) => { if (s) s(T); v27(T); }; }
   }
 
   // ---------- Old saves (T.v 21) ----------

@@ -344,7 +344,7 @@
     T: 'wxn wxd mused mwho hhs coop seatGap vand crime emp ll noTeam lastTor gt gtSince gtEv droughtY droughtEv mapY gtNo war warY lastBliz local mergeEv dr bo cgs say qt pds thg thn V vn dsh deer coy buck'.split(' '),
     H: 'truck hl unw truck2 fd pr pay hens mort hard j2 pg rem remTo blow under tmp ck tech fix lo sup shop pf sm ch dish unf jar'.split(' '),
     L: 'cd wy cap biz db gr ac fam fs fh wall mk dbx ow lord sale ruin lp sold side hold hedge hgl hge corp fl bo bench chain nick hon ppr ag yb kh pt br add sd pe pf mw fence on left blk gdn asp'.split(' '),
-    B: 'pr rin ev mkt size low sh2 shifts so dirt dev pay rz fair vd uv union ct sw rum fought notice laid cev open2 loan stk se dw tn shut short sus st sx sup sig box wl wr tab lv eq sgn hs cut lic dry rules jar shk tcl nol orl lp'.split(' ')
+    B: 'pr rin ev mkt size low sh2 shifts so dirt dev pay rz fair vd uv union ct sw rum fought notice laid cev open2 loan stk se dw tn shut short sus st sx sup sig box wl wr tab lv eq sgn hs cut lic dry rules jar shk tcl nol orl lp hd cats'.split(' ')
   };
   const ORD = Symbol('order'), LATEIN = {}, SHAPE = {};
   for (const n in LATE) { LATEIN[n] = {}; LATE[n].forEach((k) => { LATEIN[n][k] = 1; }); }
@@ -538,7 +538,7 @@
   // ---- founding the town
   // The simulation's version. Raise it whenever a change makes the same seed give a different town:
   // Rewind can then rebuild a town from its seed only if it was founded with the same version.
-  ST.SIM = 25;
+  ST.SIM = 27;
   // The simulation files after sim4.js. Each one marks itself loaded on its last line; a town is never founded or opened
   // without all of them, because a missing file would quietly give a different town. Each stage adds its own file here.
   ST.SIMFILES = ['sim5', 'sim6', 'sim7', 'sim8', 'sim9', 'sim10', 'sim11', 'sim12', 'sim13', 'sim14', 'sim15', 'sim16', 'sim17', 'sim18'];

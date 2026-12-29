@@ -152,7 +152,7 @@
     const T = ST.T, used = {}, fam = {}; if (ma) fam[ma.n] = 1; if (pa) fam[pa.n] = 1; for (let i = 0; i < T.A.length; i++) { const a = T.A[i]; if (!a.d && a.hh >= -1) used[a.n] = 1; if (ma && a.ma === ma.i) fam[a.n] = 1; }
     const L = D.PETN[k][sx], L2 = ma ? L.filter((n) => !fam[n]) : L, free = L2.filter((n) => !used[n]); return pick(free.length ? free : L2.length ? L2 : L);
   };
-  const mk = (T, o) => ({ i: T.ai, uid: 'a' + T.ai++, n: o.n, k: o.k, br: o.br, mx: o.mx, sx: o.sx, b: o.b, d: 0, hh: -1, gd: 0, ma: o.ma, pa: -1, tm: 0, fx: o.fx, sd: o.b, bd: [100, 0, 0], ev: o.ev, w: o.w, by: o.by, g: o.g, f: o.f, hx: [], bo: [], pn: 0, tr: 0, tt: [], in: 0, h2: -1, n2: '', col: -1, fixd: 0, lt: null, ob: null, lost: null, vv: null, sh: null, nn: null, cp: null });
+  const mk = (T, o) => ({ i: T.ai, uid: 'a' + T.ai++, n: o.n, k: o.k, br: o.br, mx: o.mx, sx: o.sx, b: o.b, d: 0, hh: -1, gd: 0, ma: o.ma, pa: -1, tm: 0, fx: o.fx, sd: o.b, bd: [100, 0, 0], ev: o.ev, w: o.w, by: o.by, g: o.g, f: o.f, hx: [], bo: [], pn: 0, tr: 0, tt: [], in: 0, h2: -1, n2: '', col: -1, fixd: 0, lt: null, ob: null, lost: null, vv: null, sh: null, nn: null, cp: null, job: '', rp: null });
   // Its life, set the day it comes: about as long as its kind lives, or cut short by an illness (about one in six).
   const lifeFor = (br, mx, b) => {
     const L = (D.BREEDS[br][3] + (mx ? 0.5 : 0)) * 365.25; let life = b + Math.round(L * (0.82 + (rnd() + rnd()) * 0.19)), il = 0;
@@ -546,6 +546,29 @@
     const bit = L[ri(L.length)]; learn(a, p, bit);
     if (!ST.coarse) ev('moment', [p.id], { m: 1, h: 16 + (C.day % 3), c: [root(a, h)], x: { t: X.taughtW(a, bit), c: 'family', an: a.i, tr: bit } });
   };
+
+  // ---------- dogs that work (S21-C, D57) ----------
+  // a.job: 'herd', a herding dog on a farm with a herd; 'hunt', a hound in a house with somebody who hunts; '' any other. a.rp, a
+  // coonhound's reputation: [how many it has treed, the most in one night, that day]. One roll a Saturday night from October
+  // to January, and one a season in the far past. The simulation reads both. Any change here changes towns: raise ST.SIM.
+  const HERDS = { collie: 1, 'border collie': 1, shepherd: 1, heeler: 1 }, hunter = (h) => { let b = null, v = 25; for (let i = 0; i < h.m.length; i++) { const q = P(h.m[i]); if (q.hb && q.hb.hunt > v && age(q) >= 18 && here(q) && !q.jail) { b = q; v = q.hb.hunt; } } return b; };
+  const works = (a, h, l) => {
+    const br = D.BREEDS[a.br][0]; if (HERDS[br]) { const b = l && l.k === 'farm' && l.biz && !l.biz.closed && l.own >= 0 && P(l.own).hh === h.i ? l.biz : null; a.job = b && b.hd ? 'herd' : ''; if (a.job && !(a.tr & 8)) shows(a, h, P(l.own), 8); return; }
+    if (!TREES[br]) { if (a.job) a.job = ''; return; } const p = hunter(h); a.job = p ? 'hunt' : ''; if (p && !(a.tr & 16)) shows(a, h, p, 16);
+  };
+  // The one it works for shows it how, sooner than any trick.
+  const shows = (a, h, p, bit) => { if (!canLearn(a) || !teaches(p, h) || !could(a, h, p, bit) || !ch(0.15)) return; learn(a, p, bit); if (!ST.coarse) ev('moment', [p.id], { m: 1, h: 16, c: [root(a, h)], x: { t: X.taughtW(a, bit), c: 'family', an: a.i, tr: bit } }); };
+  const NUMW = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen'];
+  ST.NUMC = (n) => NUMW[n] || String(n);
+  const coonNight = (T, a, C, far) => {
+    if (a.d || a.job !== 'hunt' || !(a.tr & 16) || a.fx.fl || a.hh < 0 || a.lost || a.bd[2] > 1) return; const h = T.H[a.hh], p = hunter(h); if (!p || p.ill || p.out) return;
+    const nose = 0.45 + ST.hashK(T.seed, a.uid, 'nose') * 0.55, u = rnd(), n = far ? 2 + Math.floor(nose * 7 * u) : Math.floor(nose * 13 * u * u * u * u); if (!n) return;
+    const r = a.rp || (a.rp = [0, 0, 0]); r[0] += far ? n * 5 : n; if (n <= r[1]) return; r[1] = n; r[2] = C.day; if (n < 7 || C.far) return;
+    const he = a.sx === 'f' ? 'her' : 'him', me = p.sex === 'f' ? 'she' : 'he', e = ev('moment', [p.id], { m: 1, h: 23, c: [root(a, h)], x: { t: a.n + ' treed ' + ST.NUMC(n) + ' coons in one night. ' + (n > 8 ? '{0} says ' + me + ' wouldn’t sell ' + he + ' for a new truck, and ' + me + '’s been offered one.' : '{0} has told it at the feed store twice already.'), c: 'work', an: a.i, coons: n }, f: 1 }); if (n > 8) { p.why.hound = X.hold(e); p.rep = clamp(p.rep + 1, -100, 100); }
+  };
+  ST.hook('day', (C) => { if (C.dow !== 6 || (C.m < 9 && C.m !== 0)) return; if (C.far && (C.m !== 10 || C.d > 7)) return; const T = ST.T; for (let i = 0; i < T.A.length; i++) if (T.A[i].job === 'hunt') coonNight(T, T.A[i], C, C.far); });
+  // What another hunter would give for it, in the dollars of 1990: nothing much until it has treed a few. Pure.
+  ST.houndPrice = (a) => (!a.rp ? 0 : Math.round(Math.min(3500, 120 + a.rp[1] * a.rp[1] * 14 + a.rp[0] * 3) * (a.bd[2] > 0 ? 0.3 : 1) / 25) * 25);
   // The simulation reads this. Any change here changes towns: raise ST.SIM.
   // The one habit no dog ever loses, from the hash and the breed: 'cars', 'howl', 'dig' or 'shoes'. '' for a cat or a horse.
   const HABITS = ['cars', 'howl', 'dig', 'shoes'], LEAN = { beagle: 1, coonhound: 1, setter: 1, terrier: 2, dachshund: 2, lab: 3, 'golden retriever': 3, collie: 0, 'border collie': 0, heeler: 0, shepherd: 0 };
@@ -723,7 +746,7 @@
       }
       if (C.day >= a.fx.life) { lastDay(a, h); continue; }
       if (a.fx.lit && C.day >= a.fx.lit) litter(a, h); if (a.lt && a.lt[a.lt.length - 1][3] > 0) homes(a, h); if (a.ob) goBack(a, h);
-      if (a.k === 'dog') { if (chase(a, h, l)) continue; tricks(a, h); if (l) { bites(a, h, l); barks(a, h, l); } } else if (a.k === 'cat') { if (snatched(a, h)) continue; roams(a, h); }
+      if (a.k === 'dog') { if (chase(a, h, l)) continue; works(a, h, l); tricks(a, h); if (l) { bites(a, h, l); barks(a, h, l); } } else if (a.k === 'cat') { if (snatched(a, h)) continue; roams(a, h); }
       if (a.k === 'dog' && (gate(a, h))) continue; if (a.k === 'cat' && ch(0.003)) { const f = P(T.live[ri(T.live.length)]); if (f.hh !== h.i && age(f) > 8) { ev('pet', [h.m[0], f.id], { m: 1, h: 17, c: [root(a, h)], x: { k: 'found', n: a.n, a: a.k, an: a.i, sx: a.sx } }); h.m.map(P).forEach((p) => ST.bump(p, f, 8, 8)); } }
     }
     if (h.hens) { hensHit(h); henhouse(h); } cans(h); // (coyotes and raccoons: S21-B, D58)
@@ -955,7 +978,7 @@
     });
   };
   // Deer, coyotes and no big buck yet in an older town (T.v 27, S21-B). No dice; safe to run twice.
-  X.VSTEP[27] = (T) => { if (T.deer === undefined) { ST.kset(T, 'deer').deer = HERD; ST.kset(T, 'coy').coy = 6; ST.kset(T, 'buck').buck = null; } };
+  X.VSTEP[27] = (T) => { if (T.deer === undefined) { ST.kset(T, 'deer').deer = HERD; ST.kset(T, 'coy').coy = 6; ST.kset(T, 'buck').buck = null; } (T.A || []).forEach((a) => { if (a.job === undefined) { a.job = ''; a.rp = null; } }); }; // (S21-C: no dog has a job on record yet; the next month sets it)
   X.VMAX = 19;
 
   (ST.simLoaded = ST.simLoaded || {}).sim15 = 1;

@@ -1364,7 +1364,7 @@
       h.m = h.m.filter((x) => x !== p.id); p.hh1 = h.i; p.hh = -1; ST.hhSince(h);
       // The family stays, and the town talks about them too: a little, so the police do not start looking their way.
       h.m.forEach((id) => { const o = P(id); ST.mem(o, e, -3); if (age(o) >= 12 && o.rep > -10) o.rep = clamp(o.rep - 1, -100, 100); });
-      if (!h.m.length) ST.dissolve(h, 'jail'); else if (!h.m.some((id) => age(P(id)) >= 18)) orphans(h.m.map(P), h, e);
+      if (!h.m.length) ST.dissolve(h, 'jail'); else if (!h.m.some((id) => age(P(id)) >= 18)) { orphans(h.m.map(P), h, e); if (h.gone && h.truck) ST.carsLeft(h, 'jail'); } // (nobody left to drive it, and no estate sale is coming: S21-C)
     }
     if (t.mo < 200) ST.todo(ST.C.day + t.mo * 30, 'release', { p: p.id, ev: e });
     ST.relive();

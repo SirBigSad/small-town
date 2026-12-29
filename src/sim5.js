@@ -242,6 +242,7 @@
   const youngKid = (p, day) => { const k = p.kids, T = ST.T; for (let i = 0; i < k.length; i++) { const q = T.P[k[i]]; if (ageAt(q, day) < 12 && here(q)) return true; } return false; };
   // Places out of doors, given up on a day of storms, deep snow, ice, bitter cold or heat (S4-A); places that stay open
   // when the town is snowed shut.
+  const FAIRAN = { steer: 'walking the steer', hog: 'walking the hog', sheep: 'walking the lamb' }; // (S21-C, D57)
   const OUTK = { park: 1 }, SHUTOK = { police: 1, clinic: 1, farm: 1, hall: 1 };
     const NOHRS = [0, 0];
   // whereCore gives the place and leaves the words in wAct (and the circle in wG, a usual in wRt): no object is made, so
@@ -340,6 +341,8 @@
       if (c.m === 9 && hour >= 7 && hour < 18 && !wx.bad) { const fl = ST.cropOut(T, p, day, c, a); if (fl >= 0) return ret(fl, 'bringing in the crop'); }
       if (!wk && !summer && hour >= 8 && hour < 15) return T.flags.schoolClosed ? ret(-2, 'at school in Milford') : retAt(lotOf(T, look, 'school'), 'in class', home);
       if (hour >= 15 && hour < 18 || (summer || wk) && hour >= 10 && hour < 18) { if (fall && p.sex === 'm' && a >= 14.4 && !wk && hour < 17 && !wx.gbad) return retAt(lotOf(T, look, 'school'), 'at practice', home); return r < 0.4 ? (p.mem && ST.fearOf(p, 'water') || wx.bad ? ret(home, 'at home') : retAt(lotOf(T, look, 'park'), 'at the park', home)) : r < 0.5 && a > 12 ? retAt(lotOf(T, look, 'pizza') >= 0 ? lotOf(T, look, 'pizza') : lotOf(T, look, 'diner'), 'hanging around', home) : ret(home, 'at home'); }
+      // The animal for the fair (S21-C, D57): an hour's walk on a halter every summer evening, until the fair has it.
+      if (p.fp && hour === 19 && c.m >= 5 && c.m <= 7 && p.fp.pl >= 0 && !wx.bad && FAIRAN[p.fp.k] && day < ST.fairSat(c.y) - 2) return ret(p.fp.pl, FAIRAN[p.fp.k]);
       return ret(home, hour >= 21 ? 'asleep' : 'at home');
     }
     // The county commissioner at the courthouse in Cedar Ridge, weekdays nine to four; the doctor, once the county cut the

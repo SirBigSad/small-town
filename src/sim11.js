@@ -311,7 +311,9 @@
   ST.fairBook = (T, y) => T.fy[y] || (T.fy[y] = { pie: -1, champ: -1, ck: '', queen: -1, ribbons: [] });
   const farmHome = (T, p) => { const h = HH(p); return !!h && ((h.pl >= 0 && T.L[h.pl].k === 'farm') || h.m.some((id) => { const q = P(id); return q.job && (T.L[q.job.pl].k === 'farm' || T.L[q.job.pl].k === 'feed'); })); };
   const kidOk = (p, day) => { const a = ageAt(p, day); return a >= 9 && a < 17.6 && here(p) && p.hh >= 0 && !p.jail && !p.ill && !p.preg; };
-  const begin = (p, k) => { const T = ST.T, C = ST.C, e = ev('project', [p.id], { m: 1, h: 16, p: HH(p).pl >= 0 ? HH(p).pl : undefined, c: [p.bEv], x: { k: k } }); T.ei[e].keep = ST.dnum(C.y, 7, 20); p.fp = { k: k, d: C.day, ev: e }; };
+  const begin = (p, k) => { const T = ST.T, C = ST.C, e = ev('project', [p.id], { m: 1, h: 16, p: HH(p).pl >= 0 ? HH(p).pl : undefined, c: [p.bEv], x: { k: k } }); T.ei[e].keep = ST.dnum(C.y, 7, 20); p.fp = { k: k, d: C.day, ev: e, pl: LIVE[k] ? barnFor(T, p) : -1 }; };
+  // Whose barn a child's animal is kept in (S21-C, D57): the family's own farm, the one a parent works at, the first farm there is, or home.
+  const barnFor = (T, p) => { const h = HH(p); if (h.pl >= 0 && T.L[h.pl].k === 'farm') return h.pl; for (let i = 0; i < h.m.length; i++) { const q = P(h.m[i]); if (q.job && T.L[q.job.pl].k === 'farm') return q.job.pl; } let b = -1; for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.k === 'farm' && l.biz && !l.biz.closed && !l.corp && (b < 0 || (l.biz.hd && !T.L[b].biz.hd))) b = l.i; } return b >= 0 ? b : h.pl; };
   // The past keeps only its last ten fairs in full (as with college turn-downs, S3-B); the winners stay in T.fy.
   const oldFair = () => ST.coarse && ST.C.day < ST.T.start - 3653;
   const animal = (p) => ST.pick(ageAt(p, ST.C.day) < 12 ? ['sheep', 'hog', 'sheep'] : ['steer', 'steer', 'hog', 'sheep']);
@@ -357,6 +359,15 @@
     const e = ev('auction', [w.id, o.id], { m: oldFair() ? 1 : 2, h: 14, p: fairPl(), c: [ce], x: { amt: amt, k: b.ck, by: y[0] > y[1] ? 'owes' : y[1] > 20 ? 'friend' : 'name', biz: l.i, par: par.id }, f: 2 });
     o.rep = clamp(o.rep + 5, -100, 100); X.owe(o, par, e); ST.bump1(par, o, 8, 5);
   };
+  // The other animals go to the sale barn man the same afternoon, by the pound: into the child's own savings at the bank (kept with the
+  // family's), and nobody who walked one every evening since June forgets the walk back with only the halter (S21-C, D57).
+  const SELLS = { steer: 700, hog: 130, sheep: 90 }, SOLD = { steer: ['{0} led the steer into the ring on Friday and came back with the halter.', '{0} sold the steer at the fair and cried in the truck, and nobody in the truck mentioned it.'], hog: ['{0} sold the hog at the fair and would not eat bacon for a month.', '{0} sold the hog and asked the man where it was going. He told the truth.'], sheep: ['{0} sold the lamb at the fair and kept its ribbon and its bell.', '{0} handed over the lamb and walked around behind the barn for a while.'] };
+  const sellRest = (C) => {
+    const T = ST.T, b = T.fy[C.y], ch0 = b ? b.champ : -1; for (let i = 0; i < T.live.length; i++) {
+      const p = T.P[T.live[i]]; if (!p.fp || !LIVE[p.fp.k] || p.id === ch0 || !HH(p) || !here(p)) continue; ST.mv('in', null, 'h', HH(p), SELLS[p.fp.k], 'fairsale'); if (C.far) continue;
+      const e = ev('moment', [p.id], { m: 1, h: 15, p: fairPl(), c: [T.ei[p.fp.ev] ? p.fp.ev : p.bEv], x: { t: SOLD[p.fp.k][ri(2)], c: 'family', fs: p.fp.k }, f: -1 }); ST.mem(p, e, -1); ST.keepTo(e, C.day + 3650); /* (ten years, while they are young) */
+    }
+  };
   // Friday night: the queen, a girl going into her last year or just out of school, whoever the town likes best.
   const queen = (C) => {
     const T = ST.T, was = {}; for (const y in T.fy) if (T.fy[y].queen >= 0) was[T.fy[y].queen] = 1; // (nobody is queen twice)
@@ -375,7 +386,7 @@
     if (C.m === 0) { if (C.d > 2) project(C); return; }
     if (C.m !== 7 || C.d < 6 || C.d > 16) return;
     const s = ST.fairSat(C.y);
-    if (C.day === s - 2) judging(C); else if (C.day === s - 1) { auction(C); queen(C); } else if (C.day === s) derby(C);
+    if (C.day === s - 2) judging(C); else if (C.day === s - 1) { auction(C); sellRest(C); queen(C); } else if (C.day === s) derby(C);
     else if (C.day === s + 2) { const T = ST.T; for (let i = 0; i < T.live.length; i++) if (T.P[T.live[i]].fp) T.P[T.live[i]].fp = null; }
   });
   ST.hook('ev', (e) => { if (e.k === 'fair' && ST.T.fy) ST.fairBook(ST.T, ST.C.y).pie = e.w[0]; });
@@ -542,7 +553,7 @@
     const C = ST.C, was = l.fam, since = l.fs, own = l.own >= 0 ? P(l.own) : null, oh = own ? HH(own) : null;
     if (own) { ST.unhire(own); own.st = ageAt(own, C.day) >= 65 ? 'retired' : 'jobless'; if (own.st === 'jobless') { own.jl = C.day; own.why.jobless = e; } else ST.retire(own); }
     const c = l.biz.cash; if (c > 0 && oh) ST.mv('b', l, 'h', oh, c, 'closed'); else if (c) ST.mv('b', l, 'out', null, c, 'closed'); ST.mv('in', null, 'b', l, 9000, 'newshop');
-    l.own = -1; ST.kset(l, 'corp').corp = 1; l.was.push(l.n); ST.kset(l, 'fam').fam = ''; ST.kset(l, 'fs').fs = C.day; ST.kset(l, 'fh').fh = -1; l.biz.red = 0; ST.kset(l.biz, 'loan').loan = 0;
+    l.own = -1; ST.kset(l, 'corp').corp = 1; l.was.push(l.n); ST.kset(l, 'fam').fam = ''; ST.kset(l, 'fs').fs = C.day; ST.kset(l, 'fh').fh = -1; l.biz.red = 0; ST.kset(l.biz, 'loan').loan = 0; if (l.biz.cats) ST.kset(l.biz, 'cats').cats = 0;
     const used = T.L.filter((x) => x.corp).map((x) => x.n), free = CORPN.filter((n) => used.indexOf(n) < 0), ns = free.length ? free : CORPN; l.n = ns[Math.floor(ST.hashK(T.seed, l.i, C.y, 'corp') * ns.length)];
     ST.placesChanged();
     if (o && here(o)) ev('moment', [o.id], { m: 1, h: 17, p: l.i, c: [e], x: { t: '{0} unscrewed the family name from the mailbox on the county road.' + (since > 0 ? ' It had been there since ' + ST.year(since) + '.' : ''), c: 'family', mb: was } });
@@ -565,6 +576,7 @@
       if (mgr) { ST.bump1(o, mgr, -40, -30); o.why['grudge' + mgr.id] = e; } ST.mem(o, pe, 3); return;
     }
     ST.adults(h).forEach((q) => { if (mgr) { ST.bump1(q, mgr, -35, -25); q.why['grudge' + mgr.id] = e; } });
+    ST.herdSale(l, [e], 1); // (the herd goes first: S21-C, D57)
     const c = l.biz.cash; if (c > 0) ST.mv('b', l, 'out', null, Math.min(c, h.fd), 'landpay');
     ST.kset(h, 'fd').fd = 0; delete h.why.land;
     if (ch(ST.WY(C.y).consol)) corpTake(T, l, o, e);
@@ -583,7 +595,8 @@
     // (Someone who leaves town gives no cause of their own here: the last thing on record of them, the leaving itself when a
     // family goes, S12-A.)
     if (!(cause > 0 && T.ei[cause])) for (let i = T.E.length - 1; i >= 0; i--) { const x = T.E[i]; if ((x.m >= 2 || x.keep) && !x.fo && x.w.indexOf(old.id) >= 0) { cause = x.i; break; } }
-    const ac = l.ac, e = X.hold(ev('landsold', w, { m: 3, h: 11, p: l.i, c: [cause], x: { fam: l.fam, ac: ac, y: l.fs > 0 ? ST.year(l.fs) : 0, co: co ? 1 : 0, by: b ? P(b.own).id : -1 }, f: -1 }));
+    const hs = ST.herdSale(l, [cause, fd > 0 && T.H[l.fh] ? T.H[l.fh].why.land : -1], 1); // the last of the herd (S21-C, D57)
+    const ac = l.ac, e = X.hold(ev('landsold', w, { m: 3, h: 11, p: l.i, c: hs > 0 ? [hs, cause] : [cause], x: { fam: l.fam, ac: ac, y: l.fs > 0 ? ST.year(l.fs) : 0, co: co ? 1 : 0, by: b ? P(b.own).id : -1 }, f: -1 }));
     if (l.fh >= 0 && T.H[l.fh]) { clear(T.H[l.fh]); } ST.kset(l, 'fh').fh = -1;
     let left = Math.round(net * 0.8); // (a fifth to the lawyers and the state)
     if (b) { const bh = HH(P(b.own)), put = addLand(T, b, l, V), own = Math.min(put, left); if (kin.length) { ST.mv('h', bh, 'h', kin[0], own, 'landsale'); left -= own; if (put > own) ST.mv('h', bh, 'out', null, put - own, 'landbought'); } else ST.mv('h', bh, 'out', null, put, 'landbought'); }

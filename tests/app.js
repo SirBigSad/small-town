@@ -1090,7 +1090,8 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
     const fb = await ez((k) => { const o = ST.APP.kept(), n = 'smalltown.keep.first-' + k.replace(/[^0-9A-Za-z-]/g, '_'); return { aside: localStorage.getItem(n), f: !!o.f[k], id: (o.towns.find((e) => e.k === k) || {}).id, now: localStorage.getItem('smalltown.first') }; }, fa.k);
     ok(fb.f && fb.aside === fa.v && fb.now !== fa.v && /^gz2:/.test(fb.now), 'keeping a town and founding another puts its gzipped first day aside');
     await az('towngo2', fb.id); await pz.waitForFunction((k) => ST.APP.firstKey() === k && !ST.APP.V.busy, fa.k, { timeout: 30000 }); await settle();
-    ok(await ez((f) => ST.APP.S.first === f.k && localStorage.getItem('smalltown.first') === f.v, fa), 'and switching back to it brings that copy back for Rewind');
+    // (The copy comes back a moment after the town does: wait for it, up to 30 seconds.)
+    ok(await pz.waitForFunction((f) => ST.APP.S.first === f.k && localStorage.getItem('smalltown.first') === f.v, fa, { timeout: 30000 }).then(() => true, () => false), 'and switching back to it brings that copy back for Rewind');
     await pz.close();
   }
   ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));

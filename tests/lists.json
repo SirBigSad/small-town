@@ -113,6 +113,7 @@
   "T.dsh[][]": { "fixed": 5, "why": "[the dish, whose, the death, the year, the cook who had it]" },
   "T.L[].gdn[]": { "fixed": 6, "why": "S21-B (D94): a garden: [who keeps it, how big, since what year, last planted, what got at it, the frost that did]" },
   "T.L[].asp[]": { "fixed": 2, "why": "S21-B: the asparagus bed of a gardener who is gone: [who, since what year]" },
+  "T.A[].rp[]": { "fixed": 3, "why": "S21-C (D57): a coonhound's reputation: [how many treed, the most in one night, that day]" },
   "T.buck[]": { "fixed": 6, "why": "S21-B (D58): the big buck: [his name, the year he was born, how often seen, the day he died, his event, who got him]" },
   "T.V[]": { "cap": 250, "why": "S20-C (D88): every car and truck, 250 in all; what has been gone twenty years (five, with nothing to tell) is let go each January" },
   "T.V[].own[]": { "cap": 6, "why": "S20-C: whose it was, the first and the last five" },

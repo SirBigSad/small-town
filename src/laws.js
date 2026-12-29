@@ -591,6 +591,7 @@
   law('p-cars', 'p', 'Every car and truck in a driveway is one of the town’s, in one driveway', 26, 'state', (T) => {
     const out = [], n = {}, by = {}; if (!T.V) return out; T.V.forEach((v) => { by[v.i] = v; });
     T.H.forEach((h) => { if (h.gone) return; [h.truck, h.truck2].forEach((t) => { if (!t) return; const v = by[t.v], w = 'the ' + ST.yrMk(v || { mk: 0, y: 1990 }), at = ' at the ' + ST.hhName(h) + ' place'; n[t.v] = (n[t.v] || 0) + 1; if (!v) out.push({ who: [], what: 'a truck nobody has on record' + at }); else if (v.at) out.push({ who: [], what: w + at + ' was gone already' }); else if (n[t.v] > 1) out.push({ who: [], what: w + at + ' is in two driveways' }); }); });
+    (T.todo || []).forEach((t) => { const h = t.k === 'estatesale' ? T.H[t.h] : null; if (h && h.truck) n[h.truck.v] = 1; }); // (it stands behind the empty house until the sale)
     T.V.forEach((v) => { if (!v.at && !n[v.i]) out.push({ who: [], what: 'the ' + ST.yrMk(v) + ' is in nobody’s driveway' }); });
     return out;
   });

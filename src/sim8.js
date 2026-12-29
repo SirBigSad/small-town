@@ -400,7 +400,7 @@
   // ---------- Who is awake at 3 am (D2) ----------
   // Worked out, never saved: the night hands at work, one parent of a baby under one (by a hash of the night), the deeply
   // grieving most nights, someone under a lot of strain or with something on their mind some nights, the bartender until
-  // half past two, one deputy on nights, farmers in calving season (February and March). [person, why] for an hour
+  // half past two, one deputy on nights, farmers with a herd in calving season (February and March; S21-C). [person, why] for an hour
   // from 11 at night to 5 in the morning; the night is the one that began the evening before (hour < 6: day - 1).
   const WAKEW = ST.WAKEW = { layoff: 1, sick: 1, secret: 1, money: 1, work: 1, shop: 1, payroll: 1, marriage: 1, child: 1, untold: 1 };
   ST.AWAKEWHY = ['shift', 'baby', 'grief', 'strain', 'worry', 'bar', 'police', 'calving', 'out'];
@@ -421,7 +421,7 @@
         if (l.k === 'mill' && p.job.sh === 2 && !p.stk && ST.nightOn(c.dow, hour) && !p.ill && !(p.cg !== null && ST.abed(p, day)) && !ST.homeBound(p, day, T) && !millNightOff(hour < 6 ? day - 1 : day)) { put(p, 'shift'); continue; } // as whereIs: not ill, not kept home, not a mill holiday or shutdown week (S5)
         if (l.k === 'bar' && (hour < 3 || hour >= 23) && ST.hasHours(l) && (ST.rosterOf(T, l, p, ngt) >> 6) > 24) { put(p, 'bar'); continue; }
         if (l.k === 'police' && p.job.role === 'deputy') { const st = l.biz.staff.filter((id) => T.P[id] && T.P[id].job.role === 'deputy'); if (st.length && st[Math.floor(ST.hashK(T.seed, l.i, night, 'cop') * st.length)] === p.id) { put(p, 'police'); continue; } }
-        if (l.k === 'farm' && cal && hour >= 1 && hour < 5 && hk('calf') < 0.5) { put(p, 'calving'); continue; }
+        if (l.k === 'farm' && cal && l.biz.hd && hour >= 1 && hour < 5 && hk('calf') < 0.5) { put(p, 'calving'); continue; }
       }
       if (p.kids.length) { const k = T.P[p.kids[p.kids.length - 1]]; if (k && !k.d && k.hh === p.hh && day - k.b >= 0 && day - k.b < 365) { const o = k.pa[0] === p.id ? k.pa[1] : k.pa[0], other = o >= 0 ? T.P[o] : null, two = other && other.hh === p.hh && !other.d; if (!two || (ST.hashK(T.seed, k.id, night, 'baby') < 0.5) === (k.pa[0] === p.id)) { put(p, 'baby'); continue; } } }
       if (p.gl && ST.griefMax(p) > 100 && hk('grief') < 0.7) { put(p, 'grief'); continue; }

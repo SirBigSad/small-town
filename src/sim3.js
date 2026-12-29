@@ -272,7 +272,7 @@
       let f = (pl.k === 'farm' ? 1.07 * T.econ.x : KTRADE * ST.X.trade(pl)) * (0.86 + 0.28 * b.q / 100) * (0.9 + rnd() * 0.2);
       if (pl.k !== 'farm' && b.staff.length) { let js = 0; b.staff.forEach((id) => { js += P(id).js || 40; }); f *= 0.94 + (js / b.staff.length) / 800; }
       if (owner) f *= 0.97 + owner.rep / 800 - owner.drink * 0.04;
-      if (pl.k === 'farm') f *= (C.m >= 8 && C.m <= 10 ? 1.7 : C.m <= 1 || C.m === 11 ? 0.6 : 0.95) * ST.dryFarm(T, C);
+      if (pl.k === 'farm') f *= ST.herdTrade(T, pl, C, (C.m >= 8 && C.m <= 10 ? 1.7 : C.m <= 1 || C.m === 11 ? 0.6 : 0.95) * ST.dryFarm(T, C)); // (the crops by the season, the herd by its own: S21-C, D57, sim17.js)
       if (pl.k === 'trades') f *= 0.9; // (its jobs in town come on top, b.rin: S15-B, D82, sim17.js)
       f *= ST.eqX(pl); // its machines, the score in its window, a bar with no license (S19-B, D69, D70, sim16.js)
       f *= ST.menuX(pl); // the dish a cook is known for, or the one from a box (S14-B, D64, sim16.js)
@@ -319,7 +319,7 @@
         else if (owner && HH(owner) && (b.loan || 0) + ST.shopOwed(HH(owner)) < 16000 && b.q > 35 && owner.rep > -30 && ST.shopLoan(owner, pl, 8000, hardCause(pl).concat([b.ev, owner.why.biz]).find((x) => x != null && x > 0 && T.ei[x]) || -1, true)) { /* carried */ }
         else ST.closeBiz(pl, hurt(), 'broke');
       } else if (profit > 0 && b.cash > 14000 && b.red === 0 && b.cap < def.cap + 2 && ch(0.07)) b.cap++;
-      if (pl.k === 'farm' && owner && !b.closed && pl.own === owner.id) ST.farmMonth(pl, owner); // what is owed on the land (S9-C, R52)
+      if (pl.k === 'farm' && owner && !b.closed && pl.own === owner.id) { ST.farmMonth(pl, owner); if (!b.closed) ST.herdMonth(pl, pl.own === owner.id ? owner : null, net); } // what is owed on the land (S9-C, R52); the herd (S21-C, D57)
       if (owner && !b.closed && pl.k !== 'farm' && b.staff.length) ST.drawerMonth(pl, owner); // small amounts out of the drawer (S14-A, D67, sim16.js)
       if (!b.closed && pl.k !== 'farm') ST.eqMonth(pl, owner); // its machines, the inspector, and a payroll it can't meet (S19-B, D69, D70, D75, sim16.js)
       if (!owner && b.short) { ST.kdel(b, 'short'); if (b.sus) ST.kdel(b, 'sus'); } // (run by a company now: nobody counts the drawer)
@@ -935,8 +935,8 @@
     T.hang = T.L.filter((l) => !l.bo && ['diner', 'bar', 'church', 'park', 'grocery', 'alley', 'cafe', 'pizza', 'salon', 'library'].indexOf(l.k) >= 0 && !(l.biz && l.biz.closed)).map((l) => l.i);
     // forget the small stuff
     const cut = C.day - 21, E0 = T.E; let lo = T.eid, n = 0;
-    // (Somebody's flu that something later cites is kept for good, so the season it came with is too: S17-A.)
-    for (let i = 0; i < E0.length; i++) { const e = E0[i]; if (e.i < lo) lo = e.i; if (e.keep === 1 && e.c && (e.k === 'caught' || e.k === 'quitsmoking')) { const c = T.ei[e.c[0]]; if (c && c.keep > 2) c.keep = 1; } }
+    // (Somebody's flu that something later cites is kept for good, so the season it came with is too: S17-A. The same for a late frost and for an animal raised for the fair, S21.)
+    for (let i = 0; i < E0.length; i++) { const e = E0[i]; if (e.i < lo) lo = e.i; if (e.keep === 1 && e.c && (e.k === 'caught' || e.k === 'quitsmoking' || e.k === 'frostkill' || (e.k === 'moment' && e.x.fs))) { const c = T.ei[e.c[0]]; if (c && c.keep > 2) c.keep = 1; } }
     const off = new Uint8Array(T.eid - lo);
     for (let i = 0; i < T.E.length; i++) { const e = T.E[i]; if (e.m === 1 && e.d < cut && (!e.keep || (e.keep > 2 && e.keep < C.day))) { delete T.ei[e.i]; off[e.i - lo] = 1; n++; } } // (keep over 2: kept until that day, S7 review's soups)
     if (n) { T.E = T.E.filter((e) => !off[e.i - lo]); ST.memPrune(T, off, lo); }

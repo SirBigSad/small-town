@@ -856,6 +856,14 @@
     bigbuck: (e, F) => (e.x.e === 'shot' ? F.p(e.w[0]) + ' got ' + bkN(e.x.n) + ', the big buck everybody’s been after' + (e.x.y > 0 ? ' for ' + (e.x.y === 1 ? 'a year' : nWord(e.x.y).toLowerCase() + ' years') : '') + '.' : e.x.e === 'died' ? (e.w.length ? F.p(e.w[0]) + ' found ' : 'Somebody found ') + bkN(e.x.n) + ', the big buck, dead of old age up on the ridge. Nobody ever got him.' : 'Everybody’s seen the big buck on the ridge. Nobody’s got him. They call him ' + bkN(e.x.n) + '.')
   });
   Object.assign(CAT, { frost: 'weather', frostkill: 'weather', coyote: 'loss', bigbuck: 'town' });
+  // Herds (S21-C, D57, sim17.js). x.hk: 'dairy' or 'beef'; x.end: sold with the farm itself.
+  Object.assign(TXT, {
+    calving: (e) => 'Calving season at the ' + e.x.fam + ' farm: a light on at three.',
+    herdsick: (e) => 'Half the ' + e.x.fam + ' herd is gone.' + (e.x.dry ? ' The drought got into the well, and then into them.' : ' A sickness went through the barn in two weeks.') + ' ' + nWord(e.x.left) + ' ' + (e.x.left === 1 ? 'cow is' : 'cows are') + ' left.',
+    herdsale: (e) => 'The ' + ST.plural(e.x.fam) + ' sold the last of the herd' + (e.x.end ? ', and the farm goes next.' : '. The barn is empty.'),
+    calledpete: (e, F) => F.p(e.w[0]) + ' called ' + F.p(e.w[1]) + ' at the grocery ' + ST.pro(P(e.w[0]), 'himself') + ' so ' + ST.pro(P(e.w[1]), 'he') + ' didn’t hear it from somebody else.'
+  });
+  Object.assign(CAT, { calving: 'work', herdsick: 'work', herdsale: 'work', calledpete: 'work' });
   shortDid.jars = (e, F) => F.p(e.w[0]) + ' fed the family out of the jars on the shelf';
   ST.dishName = (c, o, h) => {
     const p = P(o), d = D.DISHES[c][0]; if (!p) return d; const kin = h && h.m.indexOf(o) < 0 && h.m.some((i) => P(i).pa.some((a) => a >= 0 && P(a) && P(a).pa.indexOf(o) >= 0));
@@ -1421,6 +1429,10 @@
     harvestbee: (e, p) => (mine(e, p) ? 'Headlights all the way up the county road before it was light. They brought in every row. I thanked each one by name and still didn’t say it right.' : 'Took the truck out to the ' + P(e.w[0]).ln + ' place at five this morning. We were done by dark. Nobody made a speech.'),
     farmsplit: (e, p) => (mine(e, p) ? (e.x.buy ? 'Paid the others for their share. The land stays in one piece. I’m not sure we do.' : 'They drew a line across the bottom field on a piece of paper. That was that.') : e.x.buy ? 'Got a check for my part of the farm. It isn’t the money.' : 'My part of the land is sold. ' + nm1(e.w[0]) + ' got the house.'),
     landsold: (e, p) => (e.x.by === p.id ? 'Bought the ' + e.x.fam + ' land. I kept my hat off the whole time.' : 'The land is sold. I drove past it and kept driving.'),
+    calving: () => 'Up at three with a heifer. Both of them are standing. I’m not.',
+    herdsick: (e, p) => (mine(e, p) ? 'Counted them again this morning. It’s still ' + e.x.left + '.' : ''),
+    herdsale: (e, p) => (mine(e, p) ? 'The trucks came at ten. I went out to the barn at five anyway, and stood there.' : ''),
+    calledpete: (e, p) => (mine(e, p) ? 'Called ' + nm1(e.w[1]) + ' at the store and told ' + ST.pro(P(e.w[1]), 'him') + ' about the milk. Better from me.' : nm1(e.w[0]) + ' called about the milk. ' + ST.pro(P(e.w[0]), 'He') + ' didn’t have to do that. I didn’t know what to say, so I asked about the weather.'),
     farmauction: (e, p) => (mine(e, p) ? 'They sold the farm in my own yard. Strangers looked in the barn.' : 'Had to foreclose on the ' + e.x.fam + ' place. The papers were all in order. That’s all I can say for it.'),
     pennyauction: (e, p) => (mine(e, p) ? 'One penny. Nobody bid over it. They just stood there with their hands in their pockets, looking at the ground, and gave me my farm back.' : 'Stood in the ' + e.x.fam + ' yard today and kept my mouth shut. Everybody did. One penny.'),
     unionvote: (e, p) => (e.x.won ? 'We won it, ' + e.x.n + ' to ' + e.x.no + '. I know who the ' + e.x.no + ' are.' : 'We lost the vote. I still think I was right.'),

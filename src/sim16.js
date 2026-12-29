@@ -288,7 +288,7 @@
   // number, ST.driverOf)]. Each month the shop's goods money for a row goes into the seller's till; the seller pays for its
   // own goods out of it, and the owner's share counts it like any sale (b.rin). What nobody in town sells comes from Milford
   // at a tenth more when somebody in town could have made it.
-  ST.dairy = (T, l) => l.k === 'farm' && !l.corp && ST.hashK(T.seed, l.i, 'dairy') < 0.55;
+  ST.dairy = (T, l) => l.k === 'farm' && !l.corp && !!l.biz && !!l.biz.hd && l.biz.hd.k === 'dairy'; // (a farm that still milks: S21-C, D57, sim17.js)
   const sells = (T, s, kind, pl) => !!s && s !== pl && !!s.biz && !s.biz.closed && !s.biz.pub && !s.ruin && (kind === 'dairy' ? ST.dairy(T, s) : s.k === kind && !s.corp);
   const seller = (T, pl, kind) => { let b = -1, bv = -1; if (kind) for (let i = 0; i < T.L.length; i++) if (sells(T, T.L[i], kind, pl)) { const v = ST.hashK(T.seed, pl.i, i, 'sup'); if (v > bv) { bv = v; b = i; } } return b; };
   const supOf = (T, pl) => { const S = D.SUPPLY[pl.k]; if (!S || !S.length) return null; const b = pl.biz; if (!b.sup || b.sup.length !== S.length) ST.kset(b, 'sup').sup = S.map((r) => [r[0], seller(T, pl, r[2]), Math.floor(ST.hashK(T.seed, pl.i, r[0], 'drv') * 997)]); return b.sup; };

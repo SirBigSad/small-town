@@ -709,7 +709,9 @@ function seamWords(r) {
     (r.jump != null && isFinite(r.jump) ? ' (' + (r.jump >= 0 ? 'up ' : 'down ') + Math.round(Math.abs(r.jump) * 100) + '%)' : '') + (r.why ? ' (' + r.why + ')' : '');
 }
 // The first-week burst: a kind with at least 5 in the first 7 played days over all towns and more than 4 times its
-// usual week (days 30 to 364) fired on everyone at once.
+// usual week (days 30 to 364) fired on everyone at once. From S21-C chance is asked too, as in every other row: some 300 kinds
+// are looked at, so 5 of something that comes once a week turns up in a kind or two by luck (askedmoney, leftstore and misheard
+// did; the first weeks of 64 other towns had 0, 1 and 2 of them). One person's two count once, and it has to be rarer than one in a thousand.
 function burstJudge(tabs) {
   const first = {}, mid = {}, who = {}, nxt = {};
   tabs.forEach((t) => { Object.keys(t.first).forEach((k) => { first[k] = (first[k] || 0) + t.first[k]; (who[k] = who[k] || []).push.apply(who[k], t.firstWho[k] || []); }); Object.keys(t.mid).forEach((k) => { mid[k] = (mid[k] || 0) + t.mid[k]; }); Object.keys(t.nxt || {}).forEach((k) => { nxt[k] = (nxt[k] || 0) + t.nxt[k] / (t.nxn || 1); }); });
@@ -717,7 +719,8 @@ function burstJudge(tabs) {
   Object.keys(first).forEach((k) => {
     if (k === 'anniv') return; // (the date of one death: a family at the grave together, the week it comes round)
     const week = SEASONAL[k] ? (nxt[k] || 0) / 3 : (mid[k] || 0) / (335 / 7);
-    if (first[k] >= 5 && first[k] > 4 * week) out.push({ k: k, verdict: 'FAIL', first: first[k], week: week, who: (who[k] || []).slice(0, 5) });
+    const w = who[k] || [], n = first[k] - (w.length - new Set(w).size);
+    if (n >= 5 && n > 4 * week && poisGE(n, week) < 0.001) out.push({ k: k, verdict: 'FAIL', first: first[k], week: week, who: (who[k] || []).slice(0, 5) });
   });
   return out;
 }
@@ -777,6 +780,7 @@ function self() {
   // The first week: 30 fights in the first 7 days against 2 a week later fails, and names who.
   const bt = burstJudge([{ first: { fight: 30, birth: 2 }, firstWho: { fight: ['A B (town 1)'] }, mid: { fight: 96, birth: 100 } }]);
   want('a first-week burst', bt.length === 1 && bt[0].k === 'fight' && bt[0].who.length === 1, true);
+  want('a burst of a rare kind, and one that is only chance', burstJudge([{ first: { a: 5, b: 8 }, firstWho: {}, mid: { a: 48, b: 48 } }]).map((b) => b.k).join(), 'b');
   // The calendar (S5-D): a town with every birth in March fails the peak month; 40% of people's news on January 1 fails
   // jan1; every wedding on a Saturday fails wsat; a flat-enough week passes dow-flat.
   {

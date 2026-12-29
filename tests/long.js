@@ -319,8 +319,8 @@ function selfTest() {
   if (!yearTables({ OLD: [[1990, { a: 1 }], [2000, { a: 2 }]] }).length) no('a year table without after passed');
   if (!yearTables({ OLD: Object.assign([[1990, { a: 1, b: 2 }], [2000, { a: 2 }]], { after: { a: 'hold' } }) }).length) no('a year table with a column missing from after passed');
   const tb = yearTables(ST.D); if (tb.length) no(tb.join('; '));
-  // (The year curves added since, S1.2-C's divx, wedx, birthx, leavex and wedage and S13-C's catin, S14-A's sunday S16-A's lb and S16-B's pox and measles, S16-C's smoke, S18-A's fix, tied and bed, are left out: the hash is of the columns before them.)
-  const wy = []; for (let y = 1900; y <= 2300; y++) { const o = Object.assign({}, ST.WY(y)); ['ins', 'divx', 'wedx', 'birthx', 'leavex', 'wedage', 'catin', 'sunday', 'lb', 'pox', 'measles', 'smoke', 'fix', 'tied', 'bed'].forEach((k) => delete o[k]); wy.push(o); }
+  // (The year curves added since, S1.2-C's divx, wedx, birthx, leavex and wedage and S13-C's catin, S14-A's sunday S16-A's lb and S16-B's pox and measles, S16-C's smoke, S18-A's fix, tied and bed and S21-C's milk, are left out: the hash is of the columns before them.)
+  const wy = []; for (let y = 1900; y <= 2300; y++) { const o = Object.assign({}, ST.WY(y)); ['ins', 'divx', 'wedx', 'birthx', 'leavex', 'wedage', 'catin', 'sunday', 'lb', 'pox', 'measles', 'smoke', 'fix', 'tied', 'bed', 'milk'].forEach((k) => delete o[k]); wy.push(o); }
   if (require('crypto').createHash('sha256').update(JSON.stringify(wy)).digest('hex').slice(0, 16) !== '4d9727526584afd4') no('ST.WY gives different answers for 1900-2300 than before after was written');
   // The old saves: their lists may be missing, never unruled.
   ['old-save-build4.json.gz', 'old-save-build14.json.gz', 'old-save-prev.json.gz'].forEach((f) => {
