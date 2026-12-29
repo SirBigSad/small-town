@@ -796,6 +796,21 @@
     leftstore: (e, F, T) => 'The ' + famsW(e) + ' stopped going to ' + ST.pnEv(e, T) + '.' + toW(e, T)
   });
   Object.assign(CAT, { onbook: 'money', tabcalled: 'money', tornout: 'money', leftstore: 'town' });
+  // The machines and the inspector (S19-B, D69, D70, sim16.js).
+  const EQN = { walkin: 'walk-in' }, eqn = ST.eqName = (k) => EQN[k] || (D.EQ[k] || ['machine'])[0], ofHeat = (e, T) => { const c = T.ei[(e.c || [])[0]]; return c && c.k === 'heatwave' ? ' in the heat' : c && (c.k === 'tstorm' || c.k === 'hailstorm' || c.k === 'tornado') ? ' in the storm' : ''; };
+  const EQDO = { 'new': (k) => ' There’s a new one now.', fix: (k) => ' It was patched up for now.', no: (k) => ' There was no money to fix it.' }, plur = { taps: 1, dryers: 1, tubs: 1 };
+  // What brought a score down, in the county's few words. y: a machine's code, 'dates', 'cats', 'kitchen' or '' for nothing much.
+  ST.inspW = (y, n) => (y === 'dates' ? 'The dates on the milk had been changed' : y === 'cats' ? 'Cats at the back door' : y === 'kitchen' ? 'The kitchen could be cleaner' : D.EQ[y] ? 'The ' + D.EQ[y][0] + (plur[y] ? ' are' : ' is') + ' past ' + (plur[y] ? 'their' : 'its') + ' time' : n >= 94 ? 'Clean from front to back' : 'A few small things');
+  Object.assign(TXT, {
+    eqfail: (e, F, T) => {
+      const x = e.x, k = x.it, at = ST.pnEv(e, T);
+      if (k === 'sign') return 'The “' + x.lt + '” in the neon sign at ' + at + ' went dark.' + (x.do === 'new' ? ' ' + (P(e.w[0]) ? F.f(e.w[0]) : 'The owner') + ' had the whole sign done over.' : ' Nobody has climbed up to fix it.');
+      if (k === 'roof') return 'The roof at ' + at + ' let the rain in' + ofHeat(e, T) + '.' + (x.do === 'new' ? ' The whole roof was done again.' : x.do === 'fix' ? ' They tarred the worst of it.' : ' There are buckets under it. There was no money to fix it.');
+      return 'The ' + eqn(k) + ' at ' + at + ' quit at ' + ST.hourW(e.h) + ofHeat(e, T) + '.' + (x.ch ? ' They had the ' + (T.L[e.p] && T.L[e.p].k === 'bakery' ? 'butter and eggs' : 'meat') + ' in the church freezer by ' + ST.hourW(e.h + 2) + '.' : EQDO[x.do](k).replace('There’s a new one now', plur[k] ? 'There are new ones now' : 'There’s a new one now').replace('It was', plur[k] ? 'They were' : 'It was').replace('fix it', plur[k] ? 'fix them' : 'fix it'));
+    },
+    inspected: (e, F, T) => 'The county gave ' + ST.pnEv(e, T) + ' ' + (/^8/.test(e.x.n) ? 'an ' : 'a ') + e.x.n + '. ' + ST.inspW(e.x.y, e.x.n) + '.'
+  });
+  Object.assign(CAT, { eqfail: 'work', inspected: 'town' });
   Object.assign(TXT, {
     injured: (e, F) => F.p(e.w[0]) + ' blew out a knee against ' + e.x.opp + '.',
     offer: (e, F) => 'A state college wrote to ' + F.p(e.w[0]) + '. They want ' + ST.pro(P(e.w[0]), 'him') + ' to play football.',
@@ -1350,6 +1365,8 @@
     onbook: (e, p) => (e.w[0] === p.id ? 'Put the ' + (e.x.k === 'bar' ? 'drinks' : e.x.k === 'pharmacy' ? 'pills' : e.x.k === 'feed' ? 'feed' : e.x.k === 'hardware' ? 'nails and paint' : 'groceries') + ' on the book. ' + (P(e.w[1]) ? P(e.w[1]).fn : 'They') + ' just wrote it down and asked about ' + (p.kids.length ? 'the kids' : 'my back') + '.' : e.w[1] === p.id ? 'Wrote the ' + ST.plural(e.x.ln) + ' in the book. They’ll be good for it.' : ''),
     tabcalled: (e, p) => (e.w[0] === p.id ? 'They want the whole ' + ST.cash(e.x.n, e.d) + ' at ' + ST.pnEv(e, ST.T) + '. Asked me for it at the counter.' : e.w[1] === p.id ? 'Asked the ' + ST.plural(e.x.ln) + ' for the money today. I have bills too.' : ''),
     tornout: (e, p) => (e.w[1] === p.id ? 'Tore out the pages with ' + (P(e.w[0]) ? P(e.w[0]).fn : 'the') + '’s name on them. They burned fast.' : ''),
+    eqfail: (e, p) => (e.w[0] !== p.id ? (e.w[1] === p.id ? 'Half the meat from ' + ST.pnEv(e, ST.T) + ' is in the church freezer tonight. I made room.' : '') : e.x.it === 'sign' ? 'The “' + e.x.lt + '” went out on the sign. ' + (e.x.do === 'new' ? 'I had it all done over.' : 'I looked at it from across the street. You can still read it.') : e.x.it === 'roof' ? 'Rain came through the roof at the shop. Buckets all night.' : 'The ' + ST.eqName(e.x.it) + ' quit on me today.' + (e.x.do === 'no' ? ' I can’t pay for it this month.' : ' There goes the money I had put by.')),
+    inspected: (e, p) => (e.w[0] === p.id ? 'The county man came. ' + e.x.n + (e.x.n < 75 ? '. It goes in the window where everybody can read it.' : e.x.n > 93 ? '. I put it up straight.' : '. I’ve had worse.') : ''),
     leftstore: (e, p) => (e.w[0] === p.id ? 'We don’t go to ' + ST.pnEv(e, ST.T) + ' anymore. ' + (e.x.y === 'p' ? 'The other place is cheaper. I keep my eyes on the road when I drive by.' : 'I won’t give them another dollar.') : ''),
     tooknothing: (e, p) => 'Paid everybody at ' + ST.pnEv(e, ST.T) + ' and there was nothing left for me. Not one dollar.',
     drawershort: (e, p) => 'Counted the drawer three times. Short' + (e.x.ag ? ' again' : '') + '. I know who was on. I don’t want to know.',
@@ -1754,7 +1771,7 @@
     const c0 = T.council, hall = T.L.find((l) => l.k === 'hall'), sch = T.L.find((l) => l.k === 'school'), church = T.L.find((l) => l.k === 'church');
     for (let d = now.day; d <= end; d++) {
       const c = ST.ymd(d);
-      if (c.dow === 1 && c.d <= 7) { const is = c0.issues.find((i) => i.next <= d); add(d, 19, 'The council meets at 7' + (is && c0.seats.length >= 3 ? ' and votes on ' + ST.issueW(is) : '') + '.', { pl: hall ? hall.i : -1, ev: is && is.ev > 0 ? is.ev : undefined }); }
+      if (c.dow === 1 && c.d <= 7) { const is = c0.issues.find((i) => i.next <= d && !(i.ev > 0 && T.ei[i.ev] && !ST.visible(T.ei[i.ev], now))); /* (what raised it may be later today) */ add(d, 19, 'The council meets at 7' + (is && c0.seats.length >= 3 ? ' and votes on ' + ST.issueW(is) : '') + '.', { pl: hall ? hall.i : -1, ev: is && is.ev > 0 ? is.ev : undefined }); }
       if (c.y % 2 === 0 && c.m === 8 && c.d === 2) add(d, 9, 'The candidates for council and mayor announce.', { pl: hall ? hall.i : -1 });
       if (c.y % 2 === 0 && c.m === 10 && c.dow === 2 && c.d >= 2 && c.d <= 8) { const r = c0.race, ms = r ? r.m.filter(ok).filter((i) => here(P(i))) : []; add(d, 21, 'Election day.' + (ms.length >= 2 ? ' ' + F.p(ms[0]) + ' and ' + F.p(ms[1]) + ' are running for mayor.' : ms.length ? ' ' + F.p(ms[0]) + ' is running for mayor.' : ''), { pl: hall ? hall.i : -1, race: 1 }); }
       if (!T.flags.schoolClosed && sch && (c.m === 8 || c.m === 9) && c.dow === 5 && c.d > 3 && T.noTeam !== c.y && (!T.team[c.y] || !T.team[c.y].sched || ST.gameLine(T, d))) add(d, 19, footW(T, d), { pl: sch.i, cat: 'school' });
@@ -1882,6 +1899,7 @@
       case 'siren': return [[6, 'safety first', ''], [rem('tornado') ? 40 : 0, 'remembers the tornado', '']];
       case 'merge': return [[2, 'keep our school', ''], [kidsSchool ? 34 : 0, 'has kids in school', ''], [p.nat ? 10 : 0, 'born here', ''], [(trad - 50) / 4, OLD, NEW], [p.st === 'retired' ? -8 : 0, '', 'retired'], [B.cash < 30000 ? -26 : B.cash < 90000 ? -12 : 0, '', 'the town can’t afford it']];
       case 'fireworks': return [[14, 'loves the Fourth', ''], [broke ? -12 : 0, '', 'money is tight'], [(t[TR.soc] - 50) / 3, 'outgoing', 'keeps to ' + ST.pro(p, 'himself')]];
+      case 'licence': return [[(50 - t[TR.faith]) * 0.5, 'not a churchgoer', 'devout'], [(50 - trad) * 0.25, NEW, OLD], [rem('fight') ? -14 : 0, '', 'remembers a fight there'], [job && job.k === 'bar' ? 60 : 0, 'works at the bar', ''], [p.drink ? 8 : 0, 'likes a drink', '']];
       case 'leash': return [[(t[TR.nerve] - 50) / 2, 'a worrier', 'easygoing'], [h && ST.hasPet(h, 'dog') ? -22 : 8, 'no dog of ' + his(p) + ' own', 'has a dog']];
       case 'trucks': return [[8, 'tired of the trucks', ''], [owner && job && job.z === 'main' ? -30 : 0, '', 'owns a shop on Main'], [(trad - 50) / 3, OLD, NEW]];
       case 'chickens': return [[(50 - trad) / 2, NEW, OLD], [home && home.st === 'Creek Rd' ? 15 : -4, 'lives on Creek Rd', 'lives in town']];
@@ -2336,10 +2354,10 @@
   const TOASTT = {
     girl: (g, o) => 'It was mostly about ' + o + ', who ' + g + ' used to go with.', dui: (g) => 'He told everyone about the night ' + g + ' was arrested.', debt: (g) => 'He told everyone what ' + g + ' owes, and to whom.',
     ex: (g, o) => 'He called the bride ' + o + '. That was the first wife.', dad: (g, o) => 'He told everyone what ' + o + ' really thinks of ' + g + '.', slip: (g) => 'He told the story ' + g + ' had asked him not to tell.', work: (g) => 'He got onto ' + g + ' and jobs, and how many of them there have been.',
-    fight: (g) => 'He acted out the fight ' + g + ' was in, both parts.', truck: (g) => 'He told everyone how ' + g + ' wrecked, with his hands for the headlights.', home: (g) => 'He said ' + g + '’s mother would be sorry to lose the rent.', first: (g, o) => 'He told ' + g + ' he hoped it would go better than it did with ' + o + '.',
-    dream: (g, o, dk) => 'He reminded everyone that ' + g + ' was going to ' + (DREAMT[dk] || 'do big things') + ' by now.', smoke: (g) => 'He asked who had bet on ' + g + ' staying off cigarettes.', wait: (g) => 'He said he had told ' + g + ' to wait a year.', school: (g) => 'He read out ' + g + '’s old report card. He had brought it.', drink: (g) => 'He toasted ' + g + ' and the bar tab, in that order.', long: () => 'He wouldn’t sit down.'
+    fight: (g) => 'He acted out the fight ' + g + ' was in, both parts.', truck: (g) => 'He told everyone how ' + g + ' wrecked, with his hands for the headlights.', home: (g) => 'He said ' + g + '’s mother would be sorry to lose the rent.', first: (g, o) => 'He told ' + g + ' to hope it goes better than it did with ' + o + '.',
+    dream: (g, o, dk) => 'He reminded everyone that ' + g + ' was going to ' + (DREAMT[dk] || 'do big things') + ' by now.', smoke: (g) => 'He asked who had bet on ' + g + ' staying off cigarettes.', wait: (g) => 'He said ' + g + ' should have waited a year.', school: (g) => 'He read out ' + g + '’s old report card. He had brought it.', drink: (g) => 'He toasted ' + g + ' and the bar tab, in that order.', long: () => 'He wouldn’t sit down.'
   };
-  const TOASTW = (e, F) => { const x = e.x || {}, dr = P(e.w[1]).dr, k = TOASTT[x.k] && (x.to == null || P(x.to)) ? x.k : 'long'; return TOASTT[k](F.f(e.w[1]), x.to != null && P(x.to) ? F.p(x.to) : 'somebody else', dr ? dr.k : ''); };
+  const TOASTW = (e, F) => { const x = e.x || {}, dr = P(e.w[1]).dr, k = TOASTT[x.k] && (x.to == null || P(x.to)) ? x.k : 'long'; return TOASTT[k](F.f(e.w[1]), x.to != null && P(x.to) ? F.p(x.to) : 'somebody else', dr ? dr.k : '').replace(/(^|\. )He /g, (m, a) => a + ST.pro(P(e.w[0]), 'He') + ' '); };
   const shopW = ST.shopW = (l, d) => (l.k === 'farm' ? 'the ' : '') + ST.plWord(l, d);
   // The same, for the wedding's own page (e.x.tt, e.x.to), in plain names.
   ST.toastW = (w) => { const T = ST.T, g = P(w.w[0]).sex === 'm' || P(w.w[1]).sex !== 'm' ? 0 : 1, f = (i) => P(i).fn; return TOASTW({ w: [w.x.bm, w.w[g], w.w[1 - g]], x: { k: w.x.tt, to: w.x.to } }, { f: f, p: (i) => ST.full(P(i)) }); };

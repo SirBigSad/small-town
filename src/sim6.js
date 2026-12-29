@@ -624,7 +624,7 @@
   // own), crush (a teenager seeing someone), parent (a parent past 75), and the bills for anyone over 40 who owns a house
   // with a mortgage. Pure (banner, PLAN 1.13 rule 8): kept per person for the week beside the town, never saved.
   // Until S6 (R20) and S12 the simulation does not read it; from then on it does, and any change here changes towns.
-  const WORRYK = ['layoff', 'sick', 'grief', 'secret', 'money', 'strain', 'work', 'shop', 'marriage', 'child', 'health', 'crush', 'parent', 'mortgage', 'bills', 'staff', 'alone'];
+  const WORRYK = ['layoff', 'sick', 'grief', 'secret', 'money', 'strain', 'work', 'shop', 'marriage', 'child', 'health', 'crush', 'parent', 'mortgage', 'bills', 'staff', 'alone', 'payroll'];
   ST.WORRYK = WORRYK;
   const millWorry = (T, fresh) => {
     const K = ST.K(T), wk = (T.day / 7) | 0; if (!fresh && K.worM && K.worM[0] === wk) return K.worM[1];
@@ -665,7 +665,7 @@
     if (p.st === 'jobless' && ok(T, w.jobless) > 0 && a >= 18) put('work', 64, w.jobless);
     const head = !!h && a >= 18 && (ST.adults(h)[0] === p || (p.sp >= 0 && !p.sep && ST.adults(h)[0] === T.P[p.sp]));
     if (head && h.sav < 0) { const e = ok(T, h.why.broke) > 0 ? h.why.broke : ok(T, h.why.tight); if (e > 0) put('money', 58 + Math.min(10, -h.sav / 1000), e); }
-    if (p.job && p.job.role === 'owner') { const l = T.L[p.job.pl], b = l && l.biz; if (b && !b.closed && b.red >= 2) put('shop', 54 + b.red, ok(T, w.biz)); }
+    if (p.job && p.job.role === 'owner') { const l = T.L[p.job.pl], b = l && l.biz; if (b && !b.closed) { if (b.red >= 2) put('shop', 54 + b.red, ok(T, w.biz)); if (ST.payShort(l)) put('payroll', 63, ok(T, w.biz)); } } // (payroll: this Friday's is more than the till holds, S19-B, D75, sim16.js)
     if (p.sp >= 0 && !p.sep) { const s = T.P[p.sp]; if (s && !s.d && s.r[p.id] && s.r[p.id][0] < 15 && p.r[s.id] && p.r[s.id][0] > 25) put('marriage', 48, ok(T, w.strain) > 0 ? w.strain : -1, s.id); }
     for (let i = 0; i < p.kids.length; i++) {
       const k = T.P[p.kids[i]]; if (!k || k.d || k.aw || T.day - k.b < 6574) continue;

@@ -289,9 +289,25 @@
     return o + (tab === 'books' ? booksTab(A, l) : tab === 'shelves' ? UI.menuCard(A, l) + UI.shelvesCard(A, l) + UI.fromCard(A, l) : tab === 'regs' ? regsTab(A, l) : tab === 'staff' ? staffTab(A, l) : tab === 'story' ? storyTab(A, l) : dayTab(A, l));
   };
   const booksTab = (A, l) => { const b = UI.booksCard(A, l); return (b || '<div class="note">Nothing in the books yet. The month is written up once a month.</div>') + UI.tabCard(A, l) + UI.PL.business(A, l); };
-  const storyTab = (A, l) => { const s = UI.PL.wall(l) + UI.placeMore(A, l) + UI.PL.happened(A, l); return (s || '<div class="note">Nothing much has happened here yet.</div>') + btn('history', l.i, 'wide', ST.LOOK.icon('clock', 'sm') + 'The whole story of this place'); };
+  const storyTab = (A, l) => { const s = UI.yearCard(A, l, ST.ymd(A.now().day).y - 1) + UI.buildingCard(A, l) + UI.PL.wall(l) + UI.placeMore(A, l) + UI.PL.happened(A, l); return (s || '<div class="note">Nothing much has happened here yet.</div>') + btn('history', l.i, 'wide', ST.LOOK.icon('clock', 'sm') + 'The whole story of this place'); };
   // The board by the door (S11-B) hangs at the grocery and the feed store.
-  const dayTab = (A, l) => UI.PL.now(A, l) + UI.waitCard(A, l) + UI.hoursCard(A, l) + UI.tillCard(A, l) + (l.k === 'grocery' || l.k === 'feed' ? UI.board(A, l) : '') + (UI.wantedCard ? UI.wantedCard(A, l.i) : '');
+  const dayTab = (A, l) => UI.PL.now(A, l) + UI.payCard(A, l) + UI.waitCard(A, l) + UI.hoursCard(A, l) + UI.windowCard(A, l) + UI.tillCard(A, l) + (l.k === 'grocery' || l.k === 'feed' ? UI.board(A, l) : '') + (UI.wantedCard ? UI.wantedCard(A, l.i) : '');
+  // The building, the score in the window, what is on the owner's mind, and the year in the owner's words (S19-B, D69, D70, D75).
+  UI.buildingCard = (A, l) => {
+    const L = W.building(l), s = W.signOf(l); if (!L.length) return ''; return ST.LOOK.label('The building') + '<div class="card">' + (s ? '<div class="ctitle neon">' + esc(s.a) + '<i>' + esc(s.x) + '</i>' + esc(s.b) + '</div><p class="ctext">' + esc('The sign has read “' + s.t + '” since ' + s.since + '.') + '</p>' : '') + L.map((x) => (x.ev >= 0 ? btn('event', x.ev, 'kv', '<span>' + esc(x.n) + '</span><b>' + esc(x.t) + '</b>', x.n + ': what happened') : kv(esc(x.n), esc(x.t)))).join('') + '</div>';
+  };
+  UI.windowCard = (A, l) => {
+    const T = ST.T, b = l.biz, h = b && b.hs, li = l.k === 'bar' && b.lic; let o = ''; if (!b || b.closed) return '';
+    if (h) { const f = ST.inspector(ST.year(h[1])), low = h[0] < 75 && T.day - h[1] < 92; o += '<div class="ctitle">In the window: ' + h[0] + ' (' + esc(ST.D.EQ[h[2]] ? ST.D.EQ[h[2]][0] : ST.inspW(h[2], h[0]).replace(/^./, (c) => c.toLowerCase())) + ')</div>' + kv('Inspected', esc(ST.dateStr(h[1])) + '<br><span class="muted">by ' + esc(f.fn + ' ' + f.ln) + ', from the county</span>') + (low ? '<p class="hint" style="padding:0">Fewer people come in until about ' + ST.dateStr(h[1] + 92) + '.</p>' : ''); }
+    if (li) { const e = li[1] > 0 ? T.ei[li[1]] : null, t = b.dry && T.day < b.dry ? 'Lost until ' + ST.dateStr(b.dry) : T.council.issues.some((i) => i.k === 'licence' && i.pl === l.i) ? 'Up for a vote' : 'Renewed in ' + li[0]; o += e ? btn('event', e.i, 'kv', '<span>Liquor license</span><b>' + esc(t) + '</b>', 'Liquor license: the vote') : kv('Liquor license', esc(t)); }
+    return o ? ST.LOOK.label('In the window') + '<div class="card">' + o + '</div>' : '';
+  };
+  UI.payCard = (A, l) => { const y = ST.payroll(l), o = l.own >= 0 ? P(l.own) : null; return y && o ? '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc('On ' + o.fn + '’s mind: ' + W.payLine(y).replace(/^P/, 'p')) + '</p>' + (l.biz.cut ? '<p class="ctext">Everybody has a day less a week until the money is back.</p>' : '') + '</div>' : l.biz.cut && !l.biz.closed ? '<div class="card"><p class="ctext">Everybody here has worked a day less a week since ' + esc(ST.dateStr(l.biz.cut)) + '.</p></div>' : ''; };
+  UI.yearCard = (A, l, y) => { const o = ST.Z.storeYear(l, y); return o ? ST.LOOK.label('The year at ' + ST.plName(l)) + '<div class="card yrcard"><div class="ctitle">' + o.y + '</div>' + o.t.map((x) => '<p class="ctext">' + esc(x) + '</p>').join('') + '<p class="ctext">' + btn('person', o.id, 'nm', esc(ST.full(P(o.id)))) + '</p></div>' : ''; };
+  // In the first two weeks of January, the shops you follow (Today).
+  UI.storeYears = (A) => { const c = ST.ymd(A.now().day); return c.m === 0 && c.d >= 2 && c.d <= 14 ? W.folShops().map((l) => UI.yearCard(A, l, c.y - 1)).join('') : ''; };
+  // What a wedding or a funeral ordered in town (D72).
+  UI.ordCard = (A, e) => { const L = (e.x && e.x.ord) || []; return L.length ? ST.LOOK.label('Ordered in town') + '<div class="card">' + L.map((r) => btn('place', r[0], 'kv', '<span>' + esc(W.ordLine(e, r)) + '<br><span class="muted">' + esc(cap(ST.plName(ST.T.L[r[0]], e.d))) + (P(r[3]) ? ', by ' + esc(P(r[3]).fn) : '') + '</span></span><b>' + ST.cash(r[2], e.d) + '</b>')).join('') + '</div>' : ''; };
   // The till tape: the lines of ST.Z.till, the newest first today and in order on a day gone by. Today it stops at this hour.
   const minOf = (x, day) => 5 * Math.floor((x.k === 'reg' ? ST.hashK(ST.T.seed, x.id, 'usualmin') : ST.hashK(ST.T.seed, x.id, x.h, day, 'tillmin')) * 12);
   UI.tillCard = (A, l) => {
@@ -300,7 +316,7 @@
     if (o.shut) return h + '<div class="note">' + (today ? 'Closed today' : 'Closed that day') + '. Nothing on the tape.</div>' + (o.lines.length ? '<div class="list">' + o.lines.filter((x) => !today || x.h * 60 <= at).map((x) => UI.erow(T.ei[x.ev], now)).join('') + '</div>' : '');
     // (Today: the part of the day that is going on counts as far as it has got.)
     const lines = !today ? o.lines : o.lines.map((x) => { if (x.k !== 'rest' || x.h * 60 >= at || x.to * 60 - 1 <= at) return x; const f = (at - x.h * 60) / ((x.to - x.h) * 60), n = Math.floor(x.n * f + 0.35); return n < 1 ? null : Object.assign({}, x, { v: Math.round(x.v / x.n * n * 100) / 100, n: n, now: 1 }); }).filter(Boolean);
-    const out = o.out.filter((x) => !today || x[1] <= now.hour).map((x) => x[0]), L = lines.map((x) => ({ x: x, m: x.now ? at : x.k === 'rest' ? x.to * 60 - 1 : x.h * 60 + (x.k === 'ev' || x.k === 'del' || x.k === 'to' ? 0 : minOf(x, day)) })).filter((r) => !today || r.m <= at).sort((a, b) => a.m - b.m);
+    const out = o.out.filter((x) => !today || x[1] <= now.hour).map((x) => x[0]), L = lines.map((x) => ({ x: x, m: x.now ? at : x.k === 'rest' ? x.to * 60 - 1 : x.h * 60 + (x.k === 'ev' || x.k === 'del' || x.k === 'to' || x.k === 'ord' ? 0 : minOf(x, day)) })).filter((r) => !today || r.m <= at).sort((a, b) => a.m - b.m);
     const sum = L.reduce((a, r) => a + r.x.v, 0), n = L.reduce((a, r) => a + (r.x.k === 'rest' ? r.x.n : r.x.id >= 0 && r.x.k !== 'del' ? 1 : 0), 0); if (today) L.reverse();
     const who = o.behind.filter((x) => P(x.id));
     h += '<div class="card"><div class="ctitle">' + (sum > 0 ? $(sum) + (today ? ' so far' : '') : 'Nothing yet') + '</div>' + kv(today ? 'Come through so far' : 'Came through', n ? ST.num(n) + (n === 1 ? ' customer' : ' customers') : 'Nobody') + (who.length ? kv('Behind the counter', who.map((x) => btn('person', x.id, 'nm', esc(P(x.id).fn))).join(', ')) : '') + (out.length ? kv('Out of', esc(cap(ST.list(out)))) : '')
@@ -310,6 +326,7 @@
       if (x.k === 'ev') return UI.erow(T.ei[x.ev], now);
       if (x.k === 'rest') return kv(esc(cap(String(W.numw(x.n)).toLowerCase())) + (x.n === 1 ? ' more customer' : ' more customers') + '<br><span class="muted">' + ST.clock(x.h) + ' to ' + (x.now ? 'now' : x.to === 24 ? 'midnight' : ST.clock(x.to % 24)) + '</span>', $(x.v));
       if (x.k === 'del') return kv(esc(cap(x.t)) + ' came in<br><span class="muted">' + t + ', ' + (x.from >= 0 ? 'from ' + esc(ST.plName(T.L[x.from])) : 'on the truck from Milford') + (x.by ? ', with ' + esc(x.by) : '') + '</span>', '');
+      if (x.k === 'ord') return btn('event', x.ev, 'kv', '<span>' + esc(x.t) + '<br><span class="muted">' + t + (P(x.by) ? ', ' + esc(P(x.by).fn) : '') + '</span></span><b>' + $(x.v) + '</b>');
       if (x.k === 'to') return btn('place', x.pl, 'kv', '<span>' + esc(cap(ST.plName(T.L[x.pl]))) + '<br><span class="muted">' + t + ', ' + esc(x.t) + '</span></span><b>' + $(x.v) + '</b>');
       const p = P(x.id); return btn('person', x.id, 'kv', '<span>' + esc(ST.full(p)) + (x.k === 'reg' ? ' <span class="tag">the usual</span>' : '') + '<br><span class="muted">' + t + ', ' + esc(x.t) + '</span></span><b>' + (x.v > 0 ? $(x.v) : '') + '</b>');
     };

@@ -403,7 +403,7 @@
   // grieving most nights, someone under a lot of strain or with something on their mind some nights, the bartender until
   // half past two, one deputy on nights, farmers in calving season (February and March). [person, why] for an hour
   // from 11 at night to 5 in the morning; the night is the one that began the evening before (hour < 6: day - 1).
-  const WAKEW = ST.WAKEW = { layoff: 1, sick: 1, secret: 1, money: 1, work: 1, shop: 1, marriage: 1, child: 1, untold: 1 };
+  const WAKEW = ST.WAKEW = { layoff: 1, sick: 1, secret: 1, money: 1, work: 1, shop: 1, payroll: 1, marriage: 1, child: 1, untold: 1 };
   ST.AWAKEWHY = ['shift', 'baby', 'grief', 'strain', 'worry', 'bar', 'police', 'calving', 'out'];
   ST.awake = (T, day, hour) => {
     T = T || ST.T; const out = []; if (!(hour >= 23 || hour < 6)) return out;

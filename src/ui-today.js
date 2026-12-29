@@ -252,6 +252,7 @@
     { const an = W.folAnimals(); if (an.length) h += label('Your animals', an.length) + '<div class="list boxed">' + an.map((a) => UI.animalRow(a, null, W.animalAt(a, now, true))).join('') + '</div>'; }
     // Your shops (S14-C, D61): open or shut, and how many are in there.
     { const sh = W.folShops(); if (sh.length) h += label('Your shops', sh.length) + '<div class="list boxed">' + sh.map((l) => UI.shopRow(l, now)).join('') + '</div>'; }
+    h += UI.storeYears(A); // (S19-B, D75: the first weeks of January)
     h += UI.storiesCard(A) + UI.pinCard(A) + UI.meetRow(A);
     if (c.dow === 0 && (T.follow || []).length) h += '<div class="list boxed">' + LOOK.row({ act: 'go', arg: 'recap', icon: 'star', iconCls: 'gold', title: 'Your Sunday recap is ready', sub: 'The week for your ' + T.follow.length + (T.follow.length === 1 ? ' person' : ' people') + '.' }) + '</div>';
     // right now around town: the almanac, then who is up to something, then today in numbers

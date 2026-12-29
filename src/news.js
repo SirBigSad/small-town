@@ -20,6 +20,8 @@
       { t: 'The town dog with five names, the shelter, and the officer the kids don’t like.', try: 'On the Town tab, tap the line called Animals. Does it say how many dogs and cats there are, who is at the shelter, and what people call the town dog?' },
       { t: 'On the book: shops carry families through hard months, and a tab forgiven at a death is remembered for generations.', try: 'Open the grocery and tap The books. Does it say how many families are on the book, with their names for you alone? Tap one. Does the household’s page say what it owes?' },
       { t: 'Where you shop says who you are: cousins, grudges and price wars.', try: 'Open a shop and tap Regulars. Does it say how many homes shop there? If the town has two of the same shop, tap the button that colors the Map. Can you tell the colors apart?' },
+      { t: 'Payroll on Friday, a cooler that quits in July, and the score in the window.', try: 'Open the diner. Is there a card called In the window with a score? Tap The story. Does The building list the machines and how old they are?' },
+      { t: 'Weddings and funerals ring the till at the bakery, the florist and the salon.', try: 'Open a wedding or a funeral from this year. Does it list what was ordered in town, and what it cost?' },
       'Not yet tried on a phone.'
     ]
   };

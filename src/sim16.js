@@ -1,7 +1,8 @@
 // Small Town: shops (PLAN-REAL S14). S14-A: the shop's real books and the owner's share (D60), opening hours, who opens and
 // who closes, a note on the door, and the drawer that comes up short (D67). S14-B: what is on the shelves (D62), who it comes
 // from and the truck that brings it (D68), the menu, the day's special and the dish one cook is known for (D64). S14-C: what
-// each regular always has, and who knows it (D63).
+// each regular always has, and who knows it (D63). S19-A: on the book, and where a family shops. S19-B: the machines, the
+// inspector, the owner's worries, and what weddings and funerals order.
 // The simulation reads this. Any change here changes towns: raise ST.SIM.
 (function (ST) {
   'use strict';
@@ -65,7 +66,8 @@
   };
   const NONE = [];
   // One week: by[id] = 14 numbers, from and to for each weekday (0 and 0 when off).
-  const build = (T, l, days) => {
+  // cut (b.cut, S19-B, D75): one more day off each, and the owner minds the place.
+  const build = (T, l, days, cut) => {
     const H = D.HOURS[l.k], o = H[0], c = H[1], long = c - o > 9, by = {}, crew = [], h = Math.floor(ST.hashK(T.seed, l.i, 'ros') * 7), open = [];
     for (let i = 0; i < l.biz.staff.length; i++) { const p = T.P[l.biz.staff[i]]; if (p && p.job && p.id !== l.own) crew.push(p); }
     crew.sort((a, b) => a.job.since - b.job.since || a.id - b.id);
@@ -75,7 +77,7 @@
     open.forEach((d) => {
       const on = [];
       // Five days a week each: two off in a row at a place open every day, one weekday at a place open six.
-      crew.forEach((p, i) => { const off = open.length === 7 ? (h + i * 2) % 7 === d || (h + i * 2 + 1) % 7 === d : open.length === 6 ? wk[(h + i) % wk.length] === d : false; if (!off) on.push([p.id, (i + h) % 2]); });
+      crew.forEach((p, i) => { const off = open.length === 7 ? (h + i * 2) % 7 === d || (h + i * 2 + 1) % 7 === d || (cut && (h + i * 2 + 2) % 7 === d) : open.length === 6 ? wk[(h + i) % wk.length] === d || (cut && wk[(h + i + 1) % wk.length] === d) : cut && wk[(h + i) % wk.length] === d; if (!off) on.push([p.id, (i + h) % 2]); });
       // The owner is there every day it is open, but for Sundays with somebody to mind the place.
       if (own >= 0 && !(d === 0 && on.length)) on.push([own, on.length ? 1 - on[0][1] : 0]);
       if (!on.length) on.push([crew.length ? crew[0].id : -1, 0]);
@@ -90,11 +92,11 @@
   };
   const rosterWk = (T, l) => {
     const K = ST.K(T), m = K.ros || (K.ros = {}), b = l.biz; let r = m[l.i];
-    if (r && r.staff === b.staff && r.n === b.staff.length && r.own === l.own && r.k === l.k) { if (r.day === T.day) return r; const d = ST.shopDays(T, l); if (d === r.days) { r.day = T.day; return r; } }
+    if (r && r.staff === b.staff && r.n === b.staff.length && r.own === l.own && r.k === l.k && r.cut === !!b.cut) { if (r.day === T.day) return r; const d = ST.shopDays(T, l); if (d === r.days) { r.day = T.day; return r; } }
     const days = ST.shopDays(T, l);
-    return (m[l.i] = { staff: b.staff, n: b.staff.length, own: l.own, k: l.k, day: T.day, days: days, by: build(T, l, days) });
+    return (m[l.i] = { staff: b.staff, n: b.staff.length, own: l.own, k: l.k, cut: !!b.cut, day: T.day, days: days, by: build(T, l, days, !!b.cut) });
   };
-  ST.KCHK.push((T) => { const m = ST.K(T).ros; for (const i in m) { const l = T.L[i], r = m[i]; if (!l.biz || l.biz.closed || !D.HOURS[l.k] || r.staff !== l.biz.staff || r.n !== l.biz.staff.length || r.own !== l.own || r.k !== l.k) continue; if (JSON.stringify(r.by) !== JSON.stringify(build(T, l, r.days))) return 'the kept roster of ' + ST.plName(l) + ' differs from a rebuild'; } return null; });
+  ST.KCHK.push((T) => { const m = ST.K(T).ros; for (const i in m) { const l = T.L[i], r = m[i]; if (!l.biz || l.biz.closed || !D.HOURS[l.k] || r.staff !== l.biz.staff || r.n !== l.biz.staff.length || r.own !== l.own || r.k !== l.k || r.cut !== !!l.biz.cut) continue; if (JSON.stringify(r.by) !== JSON.stringify(build(T, l, r.days, r.cut))) return 'the kept roster of ' + ST.plName(l) + ' differs from a rebuild'; } return null; });
   // A shop with hours and a roster (not the farms, the mill or the town's own places).
   ST.hasHours = (l) => !!(l && D.HOURS[l.k] && l.biz && !l.biz.closed && !l.biz.pub);
   // p's shift at their shop on this day of the week: from + to * 64, or 0 when off.
@@ -381,7 +383,7 @@
     const T = ST.T, H = (x) => ST.hashK(T.seed, p.id, k, x, 'order'), M = D.MENU[k], hr = hour == null ? SERVES[k] : hour, a = (ST.C.day - p.b) / 365.25;
     const eg = ST.lt(p, 'eggs'), hrt = eg === 'egg whites', tight = !plain && ST.tight(p); let d, dp, f = '', fp = 0, why = null;
     const menu = (i) => { fp = M[i][1]; f = M[i][0].replace(/^./, (c) => c.toLowerCase()); };
-    if (k === 'bar') { const no = a < 21 || !p.drink; d = no ? 'cola' : H('drink') < 0.25 ? 'whiskey' : 'draft beer'; dp = no ? 0.75 : d === 'whiskey' ? 1.75 : 1.25; if (!hrt && H('food') < 0.35) { f = 'a pickled egg'; fp = 0.5; } }
+    if (k === 'bar') { const no = a < 21 || !p.drink || (l.biz && l.biz.dry > ST.C.day); d = no ? 'cola' : H('drink') < 0.25 ? 'whiskey' : 'draft beer'; dp = no ? 0.75 : d === 'whiskey' ? 1.75 : 1.25; if (!hrt && H('food') < 0.35) { f = 'a pickled egg'; fp = 0.5; } }
     else if (k === 'pizza' || k === 'alley') { d = a < 16 ? ST.lt(p, 'coffee') : H('drink') < 0.6 ? 'cola' : 'root beer'; dp = 0.75; if (k === 'alley') { f = hrt ? 'a pretzel' : 'fries'; fp = 0.95; } else if (hr >= 17 && H('food') < 0.25) menu(2); else { f = (H('two') < 0.4 ? 'two slices' : 'a slice') + ' of ' + (H('food') < 0.6 || hrt ? 'cheese' : 'sausage') + ' pizza'; fp = H('two') < 0.4 ? 2.5 : 1.25; } }
     else {
       d = cup(ST.lt(p, 'coffee')); dp = k === 'cafe' ? 0.8 : 0.75; const r = H('food');
@@ -642,9 +644,195 @@
     for (let i = 0; i < T.live.length; i++) { const w = T.P[T.live[i]].why; for (const k in w) if (k.charCodeAt(0) === 103) use[w[k]] = 1; } // (a grudge over it)
     for (let i = 0; i < L.length; i++) if (!use[L[i].i]) L[i].keep = 0;
   });
+  // ---------- The building and its machines (S19-B, D69) ----------
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  // b.eq = [[code (D.EQ), the year it was bought, the year it was patched up or 0, its 'eqfail' event while it is broken or 0]],
+  // one for each of D.EQUIP[kind]. A cooler past its life goes in a heat wave, a roof in a storm, the rest in any month;
+  // a failure costs a day's trade and a choice (ST.eqFail): a new one, patched for four more years, or left broken, which costs
+  // a little every month until there is money. b.sgn = [which letter of the name is out, since when, the event]: hardly anybody
+  // fixes a letter, and it becomes part of the town.
+  const eqLife = ST.eqLife = (T, l, c, y) => { const q = D.EQ[c]; return q[1] + Math.floor(ST.hashK(T.seed, l.i, c, y, 'eq') * (q[2] - q[1] + 1)); };
+  const eqDue = ST.eqDue = (T, l, it) => (it[2] ? it[2] + 4 : it[1] + eqLife(T, l, it[0], it[1]));
+  // What a shop has, by hash, as if every worn-out machine had been replaced in its time: some of it second-hand the day it opened. Pure.
+  const eqMake = (T, l, y) => {
+    const K = D.EQUIP[l.k]; if (!K) return null; const y0 = Math.min(y, ST.year(l.biz.open)), out = [];
+    for (let i = 0; i < K.length; i++) {
+      const c = K[i]; if (y < D.EQ[c][5]) continue; let b = Math.max(D.EQ[c][5], y0 - Math.floor(ST.hashK(T.seed, l.i, c, l.biz.open, 'eq0') * D.EQ[c][1] * 0.7));
+      for (let n = 0; n < 40; n++) { const z = b + eqLife(T, l, c, b) + 1 + Math.floor(ST.hashK(T.seed, l.i, c, b, 'late') * 3); if (z > y) break; b = z; }
+      out.push([c, b, 0, 0]);
+    }
+    return out;
+  };
+  const eqOf = (T, l) => { const b = l.biz; if (!b.eq && D.EQUIP[l.k]) ST.kset(b, 'eq').eq = eqMake(T, l, ST.year(T.day)); return b.eq || NONE; };
+  // An ordinary day's sales, from the last month in the book. Pure.
+  const daySales = (l) => { const m = l.db && l.db.m; return m && m.length ? Math.min(900, m[m.length - 1][3] / 26) : 90; };
+  // Whether this Friday's pay (two weeks of it) is more than there is for it (D75): ST.payroll gives both numbers, or null. After a
+  // month without a living in it the suppliers want their money first, six weeks of goods; till then they wait. Pure.
+  const goodsDue = (l) => { const m = l.db && l.db.m, r = m && m.length && l.biz.red >= 1 && D.DB[l.db.c] ? m[m.length - 1] : null, k = r ? D.DB[l.db.c].indexOf('g') + 1 : 0; return k ? Math.round(1.5 * (r[k] || 0)) : 0; };
+  ST.payDue = (l) => { const T = ST.T, S = l.biz.staff; let n = 0; for (let i = 0; i < S.length; i++) if (S[i] !== l.own) n += ST.wage(T.P[S[i]]); return Math.round(n * 12 / 26); };
+  ST.payShort = (l) => { const b = l.biz; return !!b && !b.closed && !b.pub && l.own >= 0 && l.k !== 'mill' && l.k !== 'farm' && (b.red >= 1 || b.cash < 6000) && b.staff.length > 0 && ST.payDue(l) > Math.max(0, b.cash - goodsDue(l)); };
+  ST.payroll = (l) => (ST.payShort(l) ? { need: ST.payDue(l), cash: Math.max(0, Math.round(l.biz.cash - goodsDue(l))), sup: goodsDue(l) > 0 ? 1 : 0 } : null);
+  const eqDone = (T, it) => { const e = T.ei[it[3]]; if (e && e.keep === 2) e.keep = 0; it[3] = 0; };
+  // A new one or a repair, paid out of the till; what a plumber does goes to the town's own shop when there is one.
+  const HEATK = { walkin: 1, cooler: 1, icer: 1, roof: 1, boiler: 1, furnace: 1 };
+  const eqPay = (T, pl, c, amt) => {
+    const s = HEATK[c] && pl.k !== 'trades' ? ST.tradesShop(T) : null, v = s ? Math.round(amt * 0.45) : 0;
+    ST.mv('b', pl, 'out', null, amt - v, 'machine'); if (v) { ST.mv('b', pl, 'b', s, v, 'machine'); X.shopIn(s, v); ST.kset(s.biz, 'rin').rin = (s.biz.rin || 0) + v; }
+    X.dbAdd(pl, 'o', amt);
+  };
+  const eqNew = (T, pl, it, amt) => { eqPay(T, pl, it[0], amt); it[1] = ST.C.y; it[2] = 0; if (it[3]) eqDone(T, it); if (it[0] === 'sign' && pl.biz.sgn) ST.kdel(pl.biz, 'sgn'); };
+  // Something gives out: c what finished it off (a heat wave, a storm), or nothing but age.
+  const MEAT = { walkin: 1, cooler: 1 }, FOODK = { diner: 1, grocery: 1, bar: 1, pizza: 1, cafe: 1, bakery: 1 };
+  ST.eqFail = (pl, it, c, hr) => {
+    const T = ST.T, C = ST.C, b = pl.biz, o = pl.own >= 0 ? T.P[pl.own] : null, k = it[0], cost = Math.round(D.EQ[k][3] * (0.9 + rnd() * 0.2) / 10) * 10, x = { it: k, y: it[1], n: C.y - it[1] };
+    const short = ST.payShort(pl), amb = o ? o.t[TR.amb] : 40; let w = o ? [o.id] : [];
+    if (k === 'sign') { const L = []; for (let i = 0; i < pl.n.length; i++) if (/[A-Za-z]/.test(pl.n[i])) L.push(i); const at = L[ri(L.length)]; x.lt = pl.n[at].toUpperCase(); x.do = !short && amb > 68 && b.cash > 6000 ? 'new' : 'no'; if (x.do === 'no') ST.kset(b, 'sgn').sgn = [at, C.day, 0]; }
+    else {
+      const lost = daySales(pl); ST.kset(b, 'sx').sx = (b.sx || 0) - Math.round(lost);
+      x.do = short || b.cash < cost * 0.5 ? 'no' : b.cash > cost * 2.5 && (it[2] || amb + rnd() * 70 > (cost > 1200 ? 95 : 85)) ? 'new' : 'fix'; // (patched once already: a new one)
+      // The meat goes into the freezer in the church basement, and the owner owes the pastor one.
+      if (MEAT[k] && FOODK[pl.k]) { const ch0 = ST.firstLot('church'), pa = ch0 && ch0.biz && !ch0.biz.closed ? ch0.biz.staff.map(P).find((p) => p.job && p.job.role === 'pastor' && here(p)) : null; if (pa && o && pa !== o) { x.ch = 1; w = [o.id, pa.id]; } }
+    }
+    const e = ev('eqfail', w, { m: 1, p: pl.i, h: hr, c: [c], x: x, f: -1 });
+    if (x.ch) { X.owe(T.P[w[1]], o, e); ST.bump1(o, T.P[w[1]], 5, 5); }
+    if (x.do === 'new') eqNew(T, pl, it, cost);
+    else if (x.do === 'fix') { eqPay(T, pl, k, Math.round(cost * 0.35)); it[2] = C.y; if (it[3]) eqDone(T, it); }
+    else { if (it[3]) eqDone(T, it); it[3] = e; if (T.ei[e] && !T.ei[e].keep) T.ei[e].keep = 2; if (b.sgn && k === 'sign') b.sgn[2] = e; }
+    return e;
+  };
+  // What an old machine came in with: the day the shop opened, or changed hands.
+  const eqRoot = (T, pl) => { const b = pl.biz, o = pl.own >= 0 ? T.P[pl.own] : null; return ok(T, b.ev) ? b.ev : o && ok(T, o.why.biz) ? o.why.biz : T.foundEv; };
+  const lateOf = (pl) => 9 + Math.floor(ST.hashK(ST.T.seed, pl.i, ST.C.day, 'eqh') * 8);
+  ST.hook('day', (C) => { // the first day of a heat wave (sim8.js): the old coolers
+    const T = ST.T, f = T.flags.heat; if (!f || !T.ei[f.ev] || T.ei[f.ev].d !== C.day) return;
+    for (let i = 0; i < T.L.length; i++) { const l = T.L[i], b = l.biz; if (!b || b.closed || !D.EQUIP[l.k]) continue; const E = eqOf(T, l); for (let j = 0; j < E.length; j++) if (D.EQ[E[j][0]][4] === 'heat' && !E[j][3]) { const over = C.y - eqDue(T, l, E[j]); if (over >= 0 && ch(Math.min(1, (0.45 + over * 0.1) * (ST.TEST.eq || 1)))) ST.eqFail(l, E[j], f.ev, 16); } }
+  });
+  { const s0 = ST.storm; ST.storm = () => { // the first day of a storm: the old roofs
+    s0(); const T = ST.T, C = ST.C; let e = -1;
+    for (let i = 0; i < T.L.length; i++) {
+      const l = T.L[i], b = l.biz; if (!b || b.closed || !D.EQUIP[l.k]) continue; const E = eqOf(T, l), it = E.find((r) => r[0] === 'roof'); if (!it || it[3]) continue; const over = C.y - eqDue(T, l, it); if (over < 0 || !ch(Math.min(1, (0.05 + over * 0.02) * (ST.TEST.eq || 1)))) continue;
+      if (e < 0) { for (let n = T.E.length - 1; n >= 0 && T.E[n].d === C.day; n--) if (T.E[n].k === 'hailstorm' || T.E[n].k === 'tornado' || T.E[n].k === 'tstorm') { e = T.E[n].i; break; } if (e < 0 && !ST.coarse) e = ev('tstorm', [], { m: 1, h: 20 }); }
+      ST.eqFail(l, it, e > 0 ? e : eqRoot(T, l), 21); // (in the town's past a storm nobody wrote down stays that way)
+    }
+  }; }
+  // What the machines, the score in the window and a lost license cost a month's trade. (The 1.006: a machine used to be
+  // part of the upkeep and is paid for by itself now, about $30 a month.)
+  ST.eqX = (pl) => {
+    const b = pl.biz, day = ST.C.day; let f = b.eq ? 1.006 : 1; if (b.eq) for (let i = 0; i < b.eq.length; i++) if (b.eq[i][3]) f *= b.eq[i][0] === 'sign' ? 0.995 : 0.965;
+    if (b.hs && b.hs[0] < 75 && day - b.hs[1] < 92) f *= 0.9; if (b.dry && day < b.dry) f *= 0.45; return f;
+  };
+
+  // ---------- The inspector (S19-B, D70) ----------
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  // ST.inspector(y): who the county sends, the same one for about ten years, by a hash of the decade. Pure.
+  ST.inspector = (y) => { const T = ST.T, k = Math.floor((y + 3) / 10), f = ST.hashK(T.seed, k, 'insp') < 0.1 + (y > 1980 ? 0.25 : 0), L = f ? D.F : D.M, N = L[Math.max(0, Math.min(L.length - 1, Math.floor((k * 10 - 48 - D.NDEC) / 10)))]; return { f: f ? 1 : 0, fn: N[Math.floor(ST.hashK(T.seed, k, 'inspf') * Math.min(40, N.length))], ln: D.L[Math.floor(ST.hashK(T.seed, k, 'inspl') * D.L.length)] }; };
+  // One visit: the machines past their time, what the owner tries to hide, the cats out back, whoever cooks. b.hs = [the
+  // score, the day, what cost it most, the event]. Under 75 people read it in the window, and a tenth of the trade is gone for three months.
+  ST.inspect = (pl) => {
+    const T = ST.T, C = ST.C, b = pl.biz, o = pl.own >= 0 ? T.P[pl.own] : null, E = eqOf(T, pl), L = [];
+    for (let i = 0; i < E.length; i++) { const it = E[i]; if (it[0] === 'sign') continue; const over = C.y - eqDue(T, pl, it); L.push([it[3] ? 13 : over >= 0 ? Math.min(11, 4 + over * 1.5) : it[2] ? 3 : 0, it[0], it[3]]); }
+    if (o && o.t[TR.honest] < 50) L.push([(50 - o.t[TR.honest]) / 3, 'dates', 0]);
+    const cats = pl.k === 'diner' ? ST.colony(pl.i).length : 0; if (cats > 1) L.push([Math.min(12, cats * 1.5), 'cats', 0]);
+    let c = null; for (let i = 0; i < b.staff.length; i++) { const p = T.P[b.staff[i]]; if (p.job && COOK[p.job.role] && (!c || p.job.since < c.job.since)) c = p; } c = c || o; if (c && (c.js || 40) < 55) L.push([(55 - (c.js || 40)) / 4, 'kitchen', 0]);
+    let n = 100 - rnd() * rnd() * 22, top = null; for (let i = 0; i < L.length; i++) { n -= L[i][0]; if (L[i][0] >= 3 && (!top || L[i][0] > top[0])) top = L[i]; } n = Math.round(clamp(n, 41, 100));
+    const x = { n: n, y: top ? top[1] : '' }; if (top && top[2] && ok(T, top[2])) x.cw = top[2]; else if (b.hs && ok(T, b.hs[3])) x.cw = b.hs[3];
+    // Only the town's lowest of the year stays on record.
+    let low = null; for (let i = 0; i < T.L.length; i++) { const l = T.L[i], h = l.biz && !l.biz.closed ? l.biz.hs : null; if (l !== pl && h && ST.year(h[1]) === C.y && (!low || h[0] < low[0])) low = h; }
+    const m = !low || n < low[0] ? 2 : 1; if (m === 2 && low && ok(T, low[3])) T.ei[low[3]].m = 1;
+    const e = ev('inspected', o ? [o.id] : [], { m: m, p: pl.i, h: Math.max(10, D.HOURS[pl.k][0] + 1), c: [eqRoot(T, pl)], x: x, f: n < 75 ? -1 : n > 94 ? 1 : 0 });
+    ST.kset(b, 'hs').hs = [n, C.day, x.y, e]; return e;
+  };
+  ST.TODO.inspect = (t) => { const l = ST.T.L[t.pl]; if (l.biz && !l.biz.closed && D.INSPECT[l.k]) ST.inspect(l); };
+
+  // The bar's license (D70): the council renews it every May. Nobody votes on it unless there was a fight there, or somebody drove
+  // home drunk from it, or the county gave it a bad score, in the year before; then it is an issue like any other. Voted down, the bar pours
+  // nothing for two months (b.dry), and then has it back. b.lic = [the year it was last up, the vote or 0, 1 if it was lost].
+  const BADK = { fight: 1, dui: 1, tablefight: 0 };
+  ST.stanceBar = (p) => { const T = ST.T, l = T.council.issues.find((i) => i.k === 'licence'), b = l ? l.pl : -1; return 6 - (p.t[TR.faith] - 50) * 0.5 - (p.t[TR.trad] - 50) * 0.25 - (ST.remembers(p, 'fight') >= 0 ? 14 : 0) + (p.job && T.L[p.job.pl].k === 'bar' ? 60 : 0) + (p.rt && X.rtAt(p, b) ? 25 : p.drink ? 8 : 0); };
+  const licence = (T, C, pl) => {
+    let bad = -1; for (let i = T.E.length - 1; i >= 0 && T.E[i].d > C.day - 365; i--) { const e = T.E[i]; if (BADK[e.k] && (e.p === pl.i || (e.k === 'dui' && X.rtAt(P(e.w[0]), pl.i)))) { bad = e.i; if (e.k === 'fight') break; } }
+    if (bad < 0 && pl.biz.hs && pl.biz.hs[0] < 75 && C.day - pl.biz.hs[1] < 365 && ok(T, pl.biz.hs[3])) bad = pl.biz.hs[3];
+    ST.kset(pl.biz, 'lic').lic = [C.y, 0, 0]; if (bad > 0 && ST.raise('licence', bad)) T.council.issues[T.council.issues.length - 1].pl = pl.i;
+  };
+  ST.licenceDone = (is, e, pass) => {
+    const T = ST.T, l = T.L[is.pl]; if (pass) delete T.flags.licence; if (!l || !l.biz || l.biz.closed) return;
+    ST.kset(l.biz, 'lic').lic = [ST.C.y, X.hold(e), pass ? 0 : 1]; if (!pass) ST.kset(l.biz, 'dry').dry = ST.C.day + 61;
+  };
+
+  // ---------- The owner's worries (S19-B, D75) ----------
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  // When this Friday's pay is more than there is for it the owner does one of four things, by nature: calls in the biggest tab
+  // on the book, sends everybody home a day a week (b.cut = the day: a fifth less pay, and a day less each on the roster, until
+  // a month pays a living again), asks the bank, or waits. A repair waits by itself (ST.eqFail). No event of its own: it shows in what comes of it.
+  { const w1 = ST.wage; ST.wage = (p) => { const w = w1(p); if (!p.job || p.job.role === 'owner') return w; const b = ST.T.L[p.job.pl].biz; return b && b.cut ? w * 0.8 : w; }; }
+  const worried = (T, C, pl, o) => {
+    const b = pl.biz, t = o.t, O = [['wait', 8 + t[TR.trad] / 4]]; if (b.staff.some((i) => i !== pl.own) && !b.cut) O.push(['cut', 18 + (100 - t[TR.kind]) / 5]);
+    let big = -1; if (b.tab) for (const i in b.tab) { const r = b.tab[i], h = T.H[i]; if (r[4] < 2 && r[0] >= 40 && C.day - r[1] > 45 && !h.gone && ST.adults(h).length && (big < 0 || r[0] > b.tab[big][0])) big = +i; } if (big >= 0) O.push(['tab', 18 + (50 - t[TR.kind]) / 3 + t[TR.amb] / 6]);
+    if (HH(o) && (b.loan || 0) + ST.shopOwed(HH(o)) < 12000 && b.q > 35) O.push(['bank', 8 + t[TR.amb] / 4]);
+    const c = X.ranked(O, (x) => x[1], 22)[0][0];
+    if (c === 'cut') ST.kset(b, 'cut').cut = C.day;
+    else if (c === 'tab') { const h = T.H[big]; callIn(T, C, pl, o, h, ST.adults(h)[0], b.tab[big]); if (b.tab[big] && b.tab[big][0] < 1) dropTab(b, big); }
+    else if (c === 'bank') ST.shopLoan(o, pl, 4000, eqRoot(T, pl));
+  };
+  // Once a month a shop, after its month is written down (businesses(), sim3.js).
+  ST.eqMonth = (pl, owner) => {
+    const T = ST.T, C = ST.C, b = pl.biz, E = eqOf(T, pl), short = ST.payShort(pl);
+    for (let i = 0; i < E.length; i++) {
+      const it = E[i], q = D.EQ[it[0]], sign = it[0] === 'sign';
+      if (it[3]) { // broken: until there is money for it (a letter in the sign: hardly ever)
+        if (!short && b.cash > q[3] * 1.6 && ch(sign ? 0.004 : 0.4)) { if (sign || b.cash > q[3] * 3) eqNew(T, pl, it, q[3]); else { eqPay(T, pl, it[0], Math.round(q[3] * 0.35)); it[2] = C.y; eqDone(T, it); } }
+        continue;
+      }
+      const over = C.y - eqDue(T, pl, it); if (over < 0) continue;
+      if (over >= 5 && !sign && b.cash > q[3] * 3) { if (ch(0.1)) eqNew(T, pl, it, q[3]); continue; } // (changed before it could break: no story)
+      if (!q[4] && ch(Math.min(1, (0.05 + over * 0.01) * (ST.TEST.eq || 1)))) ST.eqFail(pl, it, eqRoot(T, pl), lateOf(pl));
+    }
+    const K = D.EQUIP[pl.k]; if (K && E.length < K.length && b.cash > 9000 && ch(0.05)) for (let i = 0; i < K.length; i++) if (C.y >= D.EQ[K[i]][5] && !E.some((r) => r[0] === K[i])) { const it = [K[i], C.y, 0, 0]; E.push(it); eqPay(T, pl, K[i], D.EQ[K[i]][3]); break; } // (the first espresso machine in town)
+    // The county comes once a year, on a weekday.
+    if (D.INSPECT[pl.k] && C.m === Math.floor(ST.hashK(T.seed, pl.i, 'insp') * 12)) { if (C.dow === 0 || C.dow === 6) ST.todo(C.day + (C.dow === 0 ? 1 : 2), 'inspect', { pl: pl.i }); else ST.inspect(pl); }
+    if (pl.k === 'bar' && C.m === 4) licence(T, C, pl); if (b.dry && C.day >= b.dry) ST.kdel(b, 'dry');
+    if (b.cut && (!owner || (!short && b.red === 0))) ST.kdel(b, 'cut');
+    if (owner && short) worried(T, C, pl, owner);
+  };
+
+  // ---------- Weddings and funerals ring the till (S19-B, D72) ----------
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  // What a wedding or a funeral orders from the town's shops: x.ord on its event, [[the lot, what, how much (1990 dollars), who did
+  // it or -1, the day of the week and the year her hair had been done there every week, or 0, 0]]: cake, flowers, hair, rooms (for family who moved away), food. Real money: the family's, or the guests' ('in').
+  const openShop = (T, k) => openOf(T, k)[0] || T.L.find((l) => l.k === k && l.biz && !l.biz.closed && !l.biz.pub) || null;
+  const order = (T, ord, k, what, amt, h, who) => {
+    const l = openShop(T, k); if (!l) return; amt = Math.round(amt); if (h && h.sav < amt + 200) return; // (somebody's aunt does it)
+    if (h) ST.mv('h', h, 'b', l, amt, 'order'); else ST.mv('in', null, 'b', l, amt, 'order'); X.shopIn(l, amt);
+    const g = Math.round(amt * D.BOOKS[k][0]); ST.mv('b', l, 'out', null, g, 'goodscost'); X.dbAdd(l, 'o', g, 'g', g); ST.kset(l.biz, 'rin').rin = (l.biz.rin || 0) + amt - g;
+    ord.push([l.i, what, amt, who >= 0 ? who : -1, 0, 0]);
+  };
+  // Her usual at the salon goes with her the day she dies (sim5.js): the funeral's own to-do carries it, [the lot, the days, since].
+  { const d0 = ST.die; ST.die = function (p) {
+    let s = null; if (p && !p.d && p.rt && p.sex === 'f') for (let i = 0; i < p.rt.length; i++) { const l = ST.T.L[p.rt[i][0]]; if (l && l.k === 'salon') s = [l.i, p.rt[i][1], ST.year(p.rt[i][3])]; }
+    const r = d0.apply(this, arguments); if (s) { const t = ST.T.todo.find((x) => x.k === 'funeral' && x.p === p.id); if (t) t.sal = s; } return r;
+  }; }
+  // Whoever has cut hair there longest. Pure.
+  const stylist = (T) => { const l = openShop(T, 'salon'); let b = l && l.own >= 0 ? T.P[l.own] : null; if (l) for (let i = 0; i < l.biz.staff.length; i++) { const p = T.P[l.biz.staff[i]]; if (p.job && here(p) && (!b || p.job.since < b.job.since)) b = p; } return b ? b.id : -1; };
+  const awayKin = (T, p) => { const L = p.pa.concat(p.kids, ST.sibs(p)); let n = 0; for (let i = 0; i < L.length; i++) { const q = L[i] >= 0 ? T.P[L[i]] : null; if (q && !q.d && q.aw) n++; } return n; };
+  const todays = (T, k, id, n0) => { for (let i = T.E.length - 1; i >= n0; i--) { const e = T.E[i]; if (e.k === k && e.w[0] === id) return e; } return null; };
+  { const w0 = ST.wedding; ST.wedding = (t) => {
+    const T = ST.T, n0 = T.E.length, r = w0(t), e = todays(T, 'wedding', t.a, n0); if (!e) return r;
+    const p = P(t.a), q = P(t.b), br = p.sex === 'f' ? p : q, ord = []; let h = null; for (let i = 0; i < br.pa.length && !h; i++) { const f = br.pa[i] >= 0 ? P(br.pa[i]) : null; if (f && !f.d && here(f) && HH(f) && HH(f).sav > 3000 && br.ex.length === 0) h = HH(f); } h = h || HH(p) || HH(q); if (!h) return r;
+    const big = clamp(h.sav / 12000, 0.6, 2);
+    order(T, ord, 'bakery', 'cake', 55 * big, h); order(T, ord, 'florist', 'flowers', 70 * big, h); if (br.sex === 'f') order(T, ord, 'salon', 'hair', 24, h, stylist(T));
+    const g = Math.min(8, awayKin(T, p) + awayKin(T, q)); if (g) order(T, ord, 'motel', 'rooms', Math.ceil(g / 2) * 56, null); if (ord.length) e.x.ord = ord; return r;
+  }; }
+  { const f0 = ST.funeral; ST.funeral = (t) => {
+    const T = ST.T, n0 = T.E.length, r = f0(t), e = todays(T, 'funeral', t.p, n0); if (!e) return r;
+    const p = P(t.p), ord = [], w = p.wid0 != null && p.wid0 >= 0 ? P(p.wid0) : null, k = w && here(w) ? w : p.kids.map(P).find((c) => here(c) && age(c) >= 21), h = k ? HH(k) : null, n = e.x.n || 0;
+    // (Most of the flowers are from everybody else.)
+    order(T, ord, 'florist', 'flowers', 60 + n * 4, null); if (p.sex === 'f' && (p.d || T.day) - p.b > 40 * 365) { const n1 = ord.length, s = t.sal; order(T, ord, 'salon', 'viewing', 24, h, stylist(T)); if (ord.length > n1 && s && s[0] === ord[n1][0]) { let d = 0; while (d < 6 && !(s[1] & (1 << d))) d++; ord[n1][4] = d; ord[n1][5] = s[2]; } }
+    order(T, ord, openShop(T, 'bakery') ? 'bakery' : 'diner', 'food', 30 + n, h); const g = Math.min(8, awayKin(T, p)); if (g) order(T, ord, 'motel', 'rooms', Math.ceil(g / 2) * 28, null); if (ord.length) e.x.ord = ord; return r;
+  }; }
+
   // Old saves (T.v 25): no family is on the book and every home shops at the store it always did; both start with the next
-  // month. The books of the shops that will carry families get their two new columns, empty. Safe to run twice.
-  X.VSTEP[25] = (T) => { T.L.forEach((l) => { const db = l.db; if (!db || !D.TABK[db.c]) return; const n = D.DB[db.c].length + 1; db.m.concat(db.w).forEach((r) => { while (r.length < n) r.push(0); }); }); };
+  // month. Every open shop gets its machines, their ages by hash (S19-B). The books of the shops that will carry families get their two new columns, empty. Safe to run twice.
+  X.VSTEP[25] = (T) => { T.L.forEach((l) => { const db = l.db; if (!db || !D.TABK[db.c]) return; const n = D.DB[db.c].length + 1; db.m.concat(db.w).forEach((r) => { while (r.length < n) r.push(0); }); }); T.L.forEach((l) => { if (l.biz && !l.biz.closed && !l.biz.pub) eqOf(T, l); }); };
 
   // T.fp: the shops the player follows (S14-C, D61), at most ten. Display only, never read here (ST.PLAYERKEYS).
   const init20 = X.init; X.init = (T) => { init20(T); T.fp = []; };

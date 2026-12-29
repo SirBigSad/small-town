@@ -1043,6 +1043,7 @@
   // What people say for (first) and against (second) a question before the council (D36), by its code.
   const ISSG = [['I’d vote for it tonight.', 'It’s overdue, if you ask me.', 'I don’t see what’s so bad about it.', 'Somebody has to get something done around here.'], ['I’d vote no tonight.', 'I don’t like it. I can’t say it any plainer.', 'Nobody asked me, but no.', 'We got along without it this long.']];
   const ISSL = {
+    licence: [['It’s a bar. Where else would they go?', 'One fight in a year. I’ve seen worse at a church supper.'], ['Somebody’s going to get killed coming home from there.', 'Two dry months. It won’t hurt anybody to try it.']],
     '': [['It’s time we did something about it.', 'I’m for it. I’ve thought about it.'], ['We’ve done fine without it.', 'I’m against it. I’ve thought about it.']],
     stoplight: [['I nearly got hit at Main and Church again. Put the light in.', 'A light costs less than a funeral.'], ['One light, and people will sit there with nobody coming.', 'We have eyes. We can look both ways.']],
     levy: [['The school roof leaks. Pay for it.', 'Those books are older than the teacher. Vote the money.'], ['My taxes went up already. The school can wait.', 'Every year the school needs more. Where does it stop?']],
@@ -1085,6 +1086,7 @@
     work: () => [['I’ve asked everywhere. Nobody’s hiring.', 'Something will turn up.', 'That’s what everybody says.'], ['I don’t know what to do with myself all day.', 'Come by. I’ll find you something.'], ['I put a clean shirt on every morning. For what?', 'For the day somebody calls.'], ['They said they’d keep my name on file.', 'Maybe they will.', 'It’s a drawer. I saw it.']],
     money: () => [['I looked at the bills and put them back in the drawer.', 'How bad is it?', 'Bad enough that I’m telling you.'], ['We’re short again this month.', 'Are you eating?', 'We’re eating.'], ['I let the phone ring now. I know who it is.', 'You can’t hide from them forever.', 'I can hide till Friday.'], ['I put two things back at the register.', 'Everybody’s done it.', 'I never had.']],
     shop: (o, he, him, He, w) => [['The ' + w + '’s losing money. Every month.', 'Does anybody know?', 'You do.'], ['I did the books last night. I wish I hadn’t.', 'Slow year. It’ll turn.', 'It had better.'], ['I haven’t paid myself since I don’t know when.', 'How long can you do that?', 'I’m finding out.'], ['I don’t want to be the one who loses the ' + w + '.', 'You haven’t lost it.', 'Not yet.']],
+    payroll: () => [['Friday’s payday and I don’t have it.', 'All of it?', 'Not by half.'], ['I wrote the checks. I haven’t handed them out.', 'When do you?', 'When the bank opens, if it’s good news.'], ['They have kids. All of them have kids. What do I tell them?', 'The truth. Early.'], ['I counted the drawer twice. It didn’t get any bigger.', 'Who owes you?', 'Half the town.']],
     marriage: (o, he, him, He) => [['Things aren’t right at home.', 'Have you told ' + him + '?', 'I don’t know how to start.'], [He + ' hardly talks to me anymore.', 'Is it something you did?', 'I wish I knew.'], ['We eat supper with the TV on so we don’t have to talk.', 'Turn it off one night.', 'I’m afraid to.'], ['I can’t remember the last time ' + he + ' laughed at something I said.', 'When did you last say something funny?', 'That’s fair.']],
     child: (o, he, him, He) => [['I’m worried about ' + o.fn + '.', o.fn + ' knows where the door is.', 'I hope so.'], ['I don’t know how to help ' + o.fn + '.', 'Maybe you just let ' + him + ' know you’re there.'], ['I talked to ' + o.fn + '. ' + He + ' said everything’s fine.', 'And?', 'I raised ' + him + '. I know fine when I hear it.'], ['I lie there going over it. What I should have done with ' + o.fn + '.', 'You did what you knew.']],
     health: () => [['I haven’t told anybody how tired I get.', 'See the doctor.', 'And hear what?'], ['I’m not what I was. I feel it on the stairs.', 'None of us are.'], ['I have to stop halfway up the hill now. I say I’m looking at the view.', 'It’s a nice view.', 'It’s a parking lot.'], ['I get up in the night and just listen to it. My own heart.', 'What’s it say?', 'It says go back to bed.'], ['I had to sit down putting my boots on.', 'I’ve sat down for that for years.'], ['There’s a box on the counter with the days of the week on it. That’s my pills now.', 'I have the big one. It’s got mornings and nights.']],
@@ -1675,10 +1677,10 @@
   // Why a month of a shop's books looks as it does: the things on record that month at the shop or about it, the ones that
   // hurt first, four at most. ym: the year * 12 + the month. [{ e: the event, bad, t: the words }]. Pure.
   const NEARBY = { layoffs: -1, strike: -1, strikeend: 1, millclosed: -1, millnotice: -1, millreopen: 1, bigbox: -1, dollaropen: -1, blizzard: -1, flood: -1, icestorm: -1, heatwave: -1, lockdown: -1, recession: -1, recovery: 1, gasprices: -1, shortweeks: -1, fullweeks: 1, tornado: -1, drought: -1, bypassbuilt: -1, nplantopen: 1 };
-  const INSIDE = { emptyseat: -1, fire: -1, burglary: -1, theft: -1, embezzle: -1, caughtdrawer: -1, soldout: 1, lostsupplier: -1, notthesame: -1, opened: 0, tookover: 0, expand: 1, closedfor: -1, laidoff: -1, fined: -1 };
+  const INSIDE = { eqfail: -1, emptyseat: -1, fire: -1, burglary: -1, theft: -1, embezzle: -1, caughtdrawer: -1, soldout: 1, lostsupplier: -1, notthesame: -1, opened: 0, tookover: 0, expand: 1, closedfor: -1, laidoff: -1, fined: -1 };
   const rivalOf = (T, l, e) => (e.k === 'opened' || e.k === 'rivalopen') && e.p !== l.i && T.L[e.p] && ((e.x && e.x.type) || T.L[e.p].k) === l.k;
   const FARMK = { drought: 1, recession: 1, recovery: 1, flood: 1, tornado: 1 };
-  const whyFor = (T, l, e) => (rivalOf(T, l, e) ? -1 : e.k === 'hailstorm' ? (l.k === 'trades' || l.k === 'hardware' ? 1 : null) : e.p === l.i && INSIDE[e.k] != null ? INSIDE[e.k] : e.k === 'recordwx' && l.k !== 'farm' ? (e.x.k === 'lo' || e.x.k === 'snow' ? -1 : null) : NEARBY[e.k] != null && (l.k !== 'farm' || FARMK[e.k]) ? NEARBY[e.k] : null);
+  const whyFor = (T, l, e) => (rivalOf(T, l, e) ? -1 : e.k === 'inspected' ? (e.p === l.i && e.x.n < 75 ? -1 : null) : e.k === 'hailstorm' ? (l.k === 'trades' || l.k === 'hardware' ? 1 : null) : e.p === l.i && INSIDE[e.k] != null ? INSIDE[e.k] : e.k === 'recordwx' && l.k !== 'farm' ? (e.x.k === 'lo' || e.x.k === 'snow' ? -1 : null) : NEARBY[e.k] != null && (l.k !== 'farm' || FARMK[e.k]) ? NEARBY[e.k] : null);
   // Money that walked out of a shop in a month (a theft, an embezzlement), which its book counts with what went out.
   const GONE = { theft: 1, embezzle: 1 };
   Z.missing = (l, ym) => { const T = ST.T, y = Math.floor(ym / 12), m = ym % 12, own = (l.i * 11) % 28 + 1; let n = 0; const d0 = ST.dnum(y, m, 1), d1 = m === 11 ? ST.dnum(y + 1, 0, 1) : ST.dnum(y, m + 1, 1); for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= d0; i--) { const e = T.E[i]; if (GONE[e.k] && e.p === l.i && e.d < d1) n += e.x.amt || 0; } return n; };
@@ -1686,6 +1688,7 @@
     const q = T.P[e.w[0]], n = q ? ST.full(q) : '';
     if (rivalOf(T, l, e)) return ST.pnEv(e, T).replace(/^./, (c) => c.toUpperCase()) + ' opened';
     if (e.k === 'hailstorm') return (e.x.w ? 'The wind' : 'The hail') + ', and the roofs after it';
+    if (e.k === 'eqfail') return e.x.it === 'sign' ? 'A letter out on the sign' : e.x.it === 'roof' ? 'The roof leaked' : 'The ' + ST.eqName(e.x.it) + ' quit'; if (e.k === 'inspected') return 'A ' + e.x.n + ' in the window';
     if (e.k === 'emptyseat') return 'Lost ' + n;
     if (e.k === 'closedfor') return 'Shut for ' + (q ? q.fn + '’s' : 'a') + ' funeral';
     if (e.k === 'opened') return 'The first month';
@@ -1739,6 +1742,8 @@
   // then (the year's average once the month is folded away), over the days it opens, more on its busy days and a little up or
   // down by a hash. 0 on a day it is shut; null before the first month is in the book.
   const BUSY = { diner: [1.2, 0.9, 0.9, 0.95, 1, 1.2, 1.35], cafe: [1.1, 1, 1, 1, 1, 1.1, 1.25], bar: [0.8, 0.6, 0.7, 0.8, 1, 1.7, 1.8], pizza: [0.9, 0.7, 0.8, 0.9, 1, 1.7, 1.4], alley: [1, 0.6, 0.7, 0.9, 1, 1.6, 1.6], ord: [0.9, 1, 0.9, 0.95, 1, 1.15, 1.3] };
+  // What that day's weddings and funerals ordered here (S19-B, D72): [[the event, its row of x.ord]]. It comes on top of the share.
+  Z.orders = (T, l, day) => { const o = []; dayEvents(T, day).forEach((e) => { if ((e.k === 'wedding' || e.k === 'funeral') && e.x && e.x.ord) e.x.ord.forEach((r) => { if (r[0] === l.i) o.push([e, r]); }); }); return o; };
   Z.tillShare = (T, l, day) => {
     const b = l.biz; if (!b || b.closed || b.pub || !D.HOURS[l.k]) return null; if (!ST.shopHours(T, l, day) || (ST.shutOn && ST.shutOn(day, T))) return 0;
     const c = ST.ymd(day), own = (l.i * 11) % 28 + 1, db = l.db; let ym = c.y * 12 + c.m - (c.d >= own ? 0 : 1), mo = 0;
@@ -1746,7 +1751,7 @@
     if (!(mo > 0)) { const r = ST.dbYear(l, Math.floor(ym / 12)) || ST.dbYear(l, Math.floor(ym / 12) - 1); if (r && r.i > 0) mo = r.i / (db && db.my === Math.floor(ym / 12) ? Math.max(1, db.m.filter((x) => x[3] > 0).length) : 12); }
     if (!(mo > 0)) return null;
     const W = BUSY[l.k] || BUSY.ord, days = ST.shopDays(T, l); let w = 0; for (let d = 0; d < 7; d++) if (days & (1 << d)) w += W[d];
-    return Math.round(mo * 12 / 365.25 * 7 * W[c.dow] / Math.max(0.1, w) * (0.86 + 0.28 * Z.h('till', l.i, day)) * 100) / 100;
+    return Math.round((mo * 12 / 365.25 * 7 * W[c.dow] / Math.max(0.1, w) * (0.86 + 0.28 * Z.h('till', l.i, day)) + Z.orders(T, l, day).reduce((a, x) => a + x[1][2], 0)) * 100) / 100;
   };
   // What somebody who is no regular pays, and the words for it (1990 dollars): at a place that serves, what they always have.
   const THINGS = { salon: [['a trim', 8], ['a wash and set', 11], ['a haircut', 9], ['a perm', 28]], thrift: [['a shirt', 2], ['a box of paperbacks', 3], ['a lamp', 5], ['two chairs', 14]], florist: [['a bunch of carnations', 6], ['a potted plant', 7], ['a dozen roses', 18]], garage: [['an oil change', 18], ['new brake pads', 55], ['a tune-up', 40], ['a tire and an alignment', 62], ['a radiator hose', 24]], motel: [['a room for the night', 28]], trades: [['a faucet washer and some advice', 4], ['a furnace filter', 9], ['a bundle of shingles', 14], ['a length of pipe', 7]], groomer: [['a bath and a brush', 14], ['a bath and a haircut', 21], ['nails clipped', 5]], vet: [['a rabies shot', 12], ['a look at a sore paw', 24], ['worm pills', 9]] };
@@ -1782,20 +1787,44 @@
     }
     return m;
   };
+  // ---------- the year at a shop (S19-B, D75) ----------
+  // Z.storeYear(l, y): { l, y, id: the owner, r: the year's line in its book (ST.dbYear), left, t: the owner's lines, evs: the
+  // events behind them }, for a year the same owner ran it from end to end, or null. Pure.
+  const MOF = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  Z.storeYear = (l, y) => {
+    const T = ST.T, b = l && l.biz; if (!b || b.closed || b.pub || l.own < 0 || !l.db || !D.BOOKS[l.db.c]) return null; const o = T.P[l.own], r = ST.dbYear(l, y), r0 = ST.dbYear(l, y - 1), d0 = ST.dnum(y, 0, 1), d1 = ST.dnum(y + 1, 0, 1);
+    if (!o || o.d || !r || !(r.i > 0) || T.day < d1 || b.open >= d0 || (o.job && o.job.pl === l.i ? o.job.since : 0) >= d0) return null; const $ = (n) => ST.cash(Math.round(n), d0 + 180), t = [], evs = [], left = r.i - r.o, seen = {}, say = (k, L) => { t.push(L[Math.floor(Z.h('yr', l.i, y, k) * L.length)]); };
+    t.push('We took in ' + $(r.i) + ' and paid out ' + $(r.o) + '. ' + (Math.abs(left) < r.i * 0.004 ? 'It came out even.' : left > 0 ? 'That leaves ' + $(left) + '.' : 'That’s ' + $(-left) + ' the wrong way.'));
+    if (r0 && r0.i > 0 && b.open < ST.dnum(y - 1, 0, 1)) { const q = r.i / r0.i; say('was', q > 1.06 ? ['Better than ' + (y - 1) + '.', 'A better year than the last one.'] : q < 0.94 ? ['Worse than ' + (y - 1) + '.', (y - 1) + ' was better.'] : ['About like ' + (y - 1) + '.', 'Much the same as the year before.']); }
+    if (r.w > 0) t.push('Wages came to ' + $(r.w) + (r.t > 0 ? ', and I took home ' + $(r.t) + '.' : ', and I took home nothing.'));
+    const W1 = { eqfail: (e) => (e.x.it === 'sign' ? 'The sign lost its “' + e.x.lt + '.”' : e.x.it === 'roof' ? 'The roof leaked.' : 'The ' + ST.eqName(e.x.it) + ' quit in ' + MOF[ST.ymd(e.d).m] + '.'), inspected: (e) => 'The county gave us ' + (/^8/.test(e.x.n) ? 'an ' : 'a ') + e.x.n + '.', soldout: (e) => 'We sold out of ' + ST.goodOf(e.x.g)[1] + '.', lostsupplier: () => 'We lost a supplier.', tornout: (e) => 'I tore a page out of the book, and I’d do it again.', caughtdrawer: () => 'Somebody had a hand in the drawer. I don’t want to talk about it.', laidoff: (e) => 'I had to let ' + T.P[e.w[0]].fn + ' go.', emptyseat: (e) => 'We lost ' + T.P[e.w[0]].fn + '.', fire: () => 'We had the fire.', burglary: () => 'Somebody broke in.', closedfor: () => 'We shut for a funeral.' };
+    for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= d0; i--) { const e = T.E[i]; if (e.d >= d1 || e.p !== l.i || !W1[e.k] || seen[e.k] || !T.P[e.w[0]] && (e.k === 'laidoff' || e.k === 'emptyseat')) continue; seen[e.k] = 1; evs.push(e); }
+    evs.sort((a, b2) => b2.m - a.m || a.i - b2.i); evs.length = Math.min(4, evs.length); evs.sort((a, b2) => a.d - b2.d || a.i - b2.i); evs.forEach((e) => t.push(W1[e.k](e)));
+    say('end', left > -r.i * 0.004 ? ['We’ll open Monday, same as always.', 'I’ve had worse years. Thank you for coming in.', 'That’s a living. I’m not complaining.'] : ['I don’t know how many more like that I have in me.', 'We’ll see about next year.', 'The coffee’s still on. Come in.']);
+    return { l: l, y: y, id: o.id, r: r, left: left, t: t.map((x) => (ST.W ? ST.W.adult(x) : x)), evs: evs };
+  };
+  // The year's figures are the ones on its line in the daybook, and everything it tells happened there that year.
+  Z.CHECK.storeYear = (T, o) => {
+    if (!o || o.none) return null; const nm = ST.plName(o.l) + ' in ' + o.y, r = ST.dbYear(o.l, o.y), $ = (n) => ST.cash(Math.round(n), ST.dnum(o.y, 0, 1) + 180); if (!r || r.i !== o.r.i || r.o !== o.r.o || Math.abs(r.i - r.o - o.left) > 0.01) return nm + ' is not the year in its book';
+    if (o.t[0].indexOf($(r.i)) < 0 || o.t[0].indexOf($(r.o)) < 0) return nm + ' says ' + o.t[0]; for (const e of o.evs) if (e.p !== o.l.i || ST.year(e.d) !== o.y) return nm + ' tells of ' + ST.text(e); for (const t of o.t) if (!t || /undefined|null|NaN/.test(t)) return nm + ' reads “' + t + '”'; return null;
+  };
+  Z.LIST.push(['storeYear', (T, s, day) => { const L = Z.shops(T); return (L.length && Z.storeYear(L[(s.id * 3 + day) % L.length], ST.year(day) - 1 - (s.id % 3))) || { none: 1 }; }]);
   // Z.till(l, day): the till tape of a shop's day. { l, day, shut, total (Z.tillShare; null before the first month's books),
   // first (the first month: only the names), behind: ST.roster's shifts, out: the goods with none left [words, the hour each went], lines: [{ h, k, id, t, v }] } with k
   //   'reg'  one of its regulars at their hour, with their usual      'in'  somebody the day strip has there
   //   'er'   an errand (exactly the ones Z.errands sends there)       'to'  what another shop in town buys here (pl)
   //   'del'  the truck, and who drives it (v 0)                       'ev'  something that happened there that day (v 0)
+  //   'ord'  what a wedding or a funeral that day ordered (ev, by: who did it; S19-B)
   //   'rest' everybody else in a part of the day (n of them, to: the hour it ends)
   // The money of the lines comes to the total. Pure: never the dice, never writes.
   Z.till = (l, day) => {
     const T = ST.T; day = day == null ? T.day : day; const c = cache(T), key = 'till:' + l.i + ':' + day; let o = c.get(key); if (o) return o;
-    const b = l.biz, H = b && !b.closed ? ST.shopHours(T, l, day) : null, tot = Z.tillShare(T, l, day), dow = ST.ymd(day).dow, evs = [];
+    const b = l.biz, H = b && !b.closed ? ST.shopHours(T, l, day) : null, share = Z.tillShare(T, l, day), OR = share === 0 ? [] : Z.orders(T, l, day), os = OR.reduce((a, x) => a + x[1][2], 0), tot = share == null ? null : Math.round((share - os) * 100) / 100, dow = ST.ymd(day).dow, evs = [];
     dayEvents(T, day).forEach((e) => { if (e.p === l.i && !(ST.hushed && ST.hushed(e)) && ST.visible(e, { day: day, hour: 23, minute: 59 })) evs.push({ h: e.h, k: 'ev', ev: e.i, v: 0, t: ST.W ? ST.W.headline(e) : ST.text(e) }); });
-    o = { l: l, day: day, shut: !H || tot === 0, total: tot || 0, first: tot == null, behind: H ? ST.roster(T, l, day) : [], out: [], lines: evs };
+    o = { l: l, day: day, shut: !H || share === 0, total: share || 0, first: share == null, behind: H ? ST.roster(T, l, day) : [], out: [], lines: evs };
     c.set(key, o); if (o.shut) return o;
     const pr = (b.pr || 100) / 100, add = (h, k, id, t, v, more) => { const x = { h: h, k: k, id: id, t: t, v: v }; if (more) Object.assign(x, more); o.lines.push(x); return x; }, sold = [];
+    OR.forEach((x) => add(H.o, 'ord', -1, ST.W ? ST.W.ordLine(x[0], x[1]) : x[1][1], x[1][2], { ev: x[0].i, by: x[1][3] }));
     const er = Z.errands(T, day).by, seen = {};
     for (const id in er) er[id].forEach((x) => { if (x[0] !== l.i) return; const p = T.P[id], w = bought(T, l, p, x[1], day, x[2], 0); seen[id + ':' + x[1]] = 1; sold.push(add(x[1], 'er', p.id, x[2] === 'truck' ? w[0] : x[2] === 'part' ? 'something for the ' + ((ST.PARTW[-2 - x[3]] || {}).n || 'house') : x[2] === 'mail' ? 'stamps, for the bills' : SHOPE[x[2]] ? w[0] : Z.erAct(x).replace(/^picking up /, ''), w[1] * pr)); });
     const came = {}; (insideDay(T, day)[l.i] || []).forEach((x, n, all) => {
@@ -1816,7 +1845,7 @@
     // tab (said so, and no money): never a cheaper plate (S14 review).
     // (Prices end in 0 or 5 in the money of the year, as on the menu.)
     const px = ST.WY(ST.year(day)).px; let sum = 0; sold.forEach((x) => { x.v = x.v > 0 ? Math.max(1, Math.round(x.v * px * 20)) / 20 / px : 0; sum += x.v; });
-    if (tot == null) o.total = Math.round(sum * 100) / 100;
+    if (tot == null) o.total = Math.round((sum + os) * 100) / 100;
     else {
       if (sum > tot) {
         const by = (k) => sold.filter((x) => x.k === k && x.v > 0).sort((a, b) => Z.h('tab', l.i, day, a.id) - Z.h('tab', l.i, day, b.id) || a.h - b.h), off = (x) => { sum -= x.v; };
@@ -1829,7 +1858,7 @@
       let left = Math.round((tot - sum) * 100) / 100, owe = 0; const all = left, avg = (AVG[l.k] || 8) * pr;
       ws.forEach((x, i) => { const v0 = i === ws.length - 1 ? left : Math.round(all * x / w * 100) / 100, v = Math.round((v0 + owe) * 100) / 100; left = Math.round((left - v0) * 100) / 100; owe = v > 0.5 || i === ws.length - 1 ? 0 : v; if (!owe && v > 0) add(cuts[i], 'rest', -1, '', v, { to: cuts[i + 1], n: Math.max(1, Math.round(v / avg)) }); });
     }
-    const ord = { ev: 0, del: 1, to: 2, reg: 3, 'in': 4, er: 5, rest: 6 };
+    const ord = { ev: 0, ord: 1, del: 1, to: 2, reg: 3, 'in': 4, er: 5, rest: 6 };
     o.lines.sort((x, y) => x.h - y.h || ord[x.k] - ord[y.k] || (x.id || 0) - (y.id || 0));
     return o;
   };

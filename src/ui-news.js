@@ -229,6 +229,7 @@
     if (e.k === 'capsule' || e.k === 'capsuleopen') h += UI.capCard(A, e);
     // The search (S8-C, R44): who went out looking.
     if (e.k === 'search' && W.searchers) { const b = W.searchers(e); if (b.cm.length) h += LOOK.label('Who went looking', b.n) + '<div class="fchips scrollx">' + b.cm.map((id) => btn('person', id, 'pchip', face(P(id), 28, { ring: false }) + '<span>' + esc(ST.full(P(id))) + '</span>')).join('') + (b.n > b.cm.length ? '<span class="chip">' + esc(ST.num(b.n - b.cm.length) + ' more') + '</span>' : '') + '</div>'; }
+    if (e.k === 'wedding' || e.k === 'funeral') h += UI.ordCard(A, e); // (S19-B, D72)
     h += UI.photoOf(A, e); // (S11-C, R81)
     if (e.k === 'hailstorm') h += UI.hailCard(A, e); // (S15-B, D96)
     if (e.k === 'fire') h += UI.fireCard(A, e); // (S15-A, D95)

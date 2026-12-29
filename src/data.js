@@ -177,6 +177,16 @@
   // Sunday sales in. ST.shopDays and ST.roster (sim16.js) read it; the kinds not here keep ST.OPEN (sim5.js).
   D.HOURS = { diner: [5, 20, 126, 2], bar: [15, 25, 126, 4], grocery: [7, 20, 126, 1], hardware: [8, 17, 126, 1], garage: [8, 17, 126, 0], bakery: [6, 14, 124, 1], salon: [9, 17, 124, 0], alley: [16, 23, 126, 1], pizza: [11, 22, 126, 1],
     florist: [9, 17, 126, 0], thrift: [9, 17, 124, 0], cafe: [6, 15, 126, 1], feed: [8, 17, 126, 0], pharmacy: [9, 18, 126, 1], motel: [8, 20, 126, 3], dollar: [8, 20, 126, 3], trades: [7, 17, 62, 0], groomer: [9, 17, 124, 0], vet: [8, 17, 62, 0] };
+  // The building and its machines (S19-B, D69): D.EQ = code: [name, shortest and longest life in years, what a new one costs (1990
+  // dollars), what finishes an old one off ('heat' a heat wave, 'storm' a storm, '' only age), the first year there was one].
+  // D.EQUIP: what each kind of shop has, five at most; b.eq (sim16.js) holds how old each is.
+  D.EQ = { walkin: ['walk-in cooler', 12, 18, 3200, 'heat', 0], cooler: ['cooler', 10, 16, 1500, 'heat', 0], fryer: ['fryer', 8, 13, 900, '', 0], roof: ['roof', 20, 30, 4200, 'storm', 0], sign: ['neon sign', 14, 26, 700, '', 0], espresso: ['espresso machine', 7, 11, 1100, '', 1995],
+    icer: ['ice machine', 8, 12, 800, '', 0], oven: ['oven', 14, 22, 2600, '', 0], mixer: ['mixer', 14, 24, 700, '', 0], taps: ['beer lines', 7, 12, 600, '', 0], keys: ['key machine', 15, 25, 400, '', 0], tint: ['paint mixer', 12, 18, 900, '', 0], lift: ['car lift', 15, 22, 2400, '', 0], air: ['air compressor', 9, 15, 700, '', 0],
+    dryers: ['hair dryers', 8, 14, 600, '', 0], boiler: ['water heater', 9, 14, 500, '', 0], pins: ['pinsetter', 15, 24, 3000, '', 0], scale: ['feed scale', 18, 30, 800, '', 0], van: ['work van', 9, 14, 3500, '', 0], tubs: ['washing tubs', 10, 16, 700, '', 0], xray: ['X-ray machine', 12, 18, 3600, '', 0], furnace: ['furnace', 16, 24, 1400, '', 0] };
+  D.EQUIP = { diner: ['walkin', 'fryer', 'icer', 'roof', 'sign'], bar: ['cooler', 'taps', 'icer', 'roof', 'sign'], grocery: ['walkin', 'icer', 'furnace', 'roof'], hardware: ['keys', 'tint', 'furnace', 'roof'], garage: ['lift', 'air', 'roof'], bakery: ['oven', 'mixer', 'cooler', 'roof'], salon: ['dryers', 'boiler', 'roof'], alley: ['pins', 'fryer', 'roof', 'sign'],
+    pizza: ['oven', 'cooler', 'roof', 'sign'], florist: ['cooler', 'roof'], thrift: ['furnace', 'roof'], cafe: ['cooler', 'espresso', 'roof'], feed: ['scale', 'roof'], pharmacy: ['cooler', 'furnace', 'roof'], motel: ['boiler', 'icer', 'roof', 'sign'], dollar: ['cooler', 'furnace', 'roof'], trades: ['van', 'roof'], groomer: ['tubs', 'boiler', 'roof'], vet: ['xray', 'cooler', 'roof'] };
+  // The places the county inspects, once a year each (S19-B, D70).
+  D.INSPECT = { diner: 1, cafe: 1, bakery: 1, pizza: 1, grocery: 1, bar: 1, alley: 1 };
   // The parts of a house (S15-A, D81): [name, shortest and longest life in years, what a new one costs (sim dollars), how much
   // of the house's condition hangs on it, the skill that fixes it]. The order is the order of l.pt (sim17.js).
   D.PARTS = [['roof', 20, 25, 2400, 20, 'wood'], ['furnace', 18, 25, 1400, 14, 'engine'], ['wiring', 40, 60, 1800, 14, 'engine'], ['plumbing', 40, 60, 1600, 14, 'engine'],
@@ -310,6 +320,7 @@
     keepit: 'fighting to keep what the town is about to lose', // (S10-B, R74: raised only by the county's notice)
     guardrail: 'a guardrail where people keep getting hurt', // (S11-A, R79: raised only once a bad spot has a name; ST.issueW says which)
     honor: 'naming a place for somebody the town lost', // (S11-A, R79: raised only by a death; ST.issueW says who)
+    licence: 'renewing the bar’s liquor license', // (S19-B, D70: goes through on its own every May, and comes to a vote only after a bad night there)
     police: 'an outside look at how the police treat people' // (S6-B, R29: raised only after an officer lets too many of the right people off)
   };
   // What the editor of the Ledger writes about what is before the council (S11-B, R80): [for, against, for once more, against once more].
@@ -343,13 +354,14 @@
     keepit: ['Don’t let them take it', 'Pick our fights', 'They are counting on us to be quiet', 'We have lost this one before'],
     guardrail: ['Put up the guardrail', 'Slow down instead', 'How many more?', 'A rail won’t drive the car for you'],
     honor: ['A name worth keeping', 'Too many signs', 'Say the name', 'We can remember without a sign'],
+    licence: ['Leave the bar its license', 'One bad night too many', 'It is still only a bar', 'Dry it out this time'],
     police: ['Someone should look into it', 'Let the police do their job', 'We are still asking', 'Let it go']
   };
   // A second headline for the same question, when the first ran not long ago (S11 review): [for, against].
   D.EDALT = {
     guardrail: ['Fifty feet of steel', 'Watch the road'], honor: ['Put it on a sign', 'Not another sign'], keepit: ['Stand up for this one', 'Save our breath'], buyout: ['A fair price to leave', 'Who pays for the creek?'],
     taxup: ['Somebody has to pay for it', 'Hands off our wallets'], taxdown: ['The town has enough', 'Put it away for winter'], cleanup: ['Clean up the creek', 'Careful what we ask for'], eyesore: ['Paint is cheap', 'Mind your own porch'], trucks: ['Main St is not a truck stop', 'Leave the trucks alone'],
-    police: ['We would like some answers', 'Give them a chance'], stoplight: ['Red, yellow, green', 'Look both ways'], levy: ['Books cost money', 'Not this year'], taxbreak: ['The mill is asking nicely', 'Everybody else pays'], curfew: ['Nothing good happens at midnight', 'They are only sitting in a parking lot'],
+    police: ['We would like some answers', 'Give them a chance'], licence: ['A town needs a barstool', 'Close the taps'], stoplight: ['Red, yellow, green', 'Look both ways'], levy: ['Books cost money', 'Not this year'], taxbreak: ['The mill is asking nicely', 'Everybody else pays'], curfew: ['Nothing good happens at midnight', 'They are only sitting in a parking lot'],
     levee: ['Before the next flood', 'Too much dirt, too much money'], dollar: ['A store is a store', 'Shop where you know the name'], park: ['Give the children a slide', 'Mow it first'], deputy: ['One man can’t be everywhere', 'It’s a quiet town'], pool: ['It was ninety-six degrees', 'Who pays the lifeguard?'],
     sundays: ['Let people buy their groceries', 'The store can rest too'], bypass: ['We live off that road', 'Quiet would be nice'], sidewalks: ['Strollers in the street', 'A path has done us fine'], siren: ['One loud noise a year', 'We have ears'], merge: ['A town needs its school', 'Forty desks and nine children'],
     masks: ['For the ones who are sick', 'It should be up to you'], fireworks: ['One night a year', 'Twelve minutes, and it’s gone'], leash: ['Whose dog is that?', 'He has never bitten anybody'], chickens: ['Fresh eggs next door', 'Five in the morning, every morning'], tower: ['Can you hear me now? No', 'Look what it would stand next to'], noise: ['Turn it down', 'It is only Saturday night']

@@ -276,6 +276,7 @@
       if (owner) f *= 0.97 + owner.rep / 800 - owner.drink * 0.04;
       if (pl.k === 'farm') f *= (C.m >= 8 && C.m <= 10 ? 1.7 : C.m <= 1 || C.m === 11 ? 0.6 : 0.95) * ST.dryFarm(T, C);
       if (pl.k === 'trades') f *= 0.9; // (its jobs in town come on top, b.rin: S15-B, D82, sim17.js)
+      f *= ST.eqX(pl); // its machines, the score in its window, a bar with no license (S19-B, D69, D70, sim16.js)
       f *= ST.menuX(pl); // the dish a cook is known for, or the one from a box (S14-B, D64, sim16.js)
       if (ST.summerAt(pl.i)) f *= 1.04; // a student on for the summer (S9-B, R62)
       const net = Math.round(ref * (0.5 + 0.5 * Math.min(1, b.cap ? b.staff.length / b.cap : 1)) * f) + ST.shelfMonth(pl) /* the runs on its shelves (S14-B, D62) */, frt = ST.freight(pl, net), profit = net - need - frt;
@@ -308,9 +309,9 @@
       // (And an owner who drinks: it is in the trade above, f.)
       const hurt = () => hardCause(pl).concat([tn, owner && owner.drink >= 1 ? why(owner, 'drinking') : -1]);
       // Two years of losing money with less than three months of its costs in the till: nobody carries it any longer.
-      // It closes, and the closing says it was the red years (x.ry). Not a farm: its months run with the seasons, so
+      // (Or on short hours all the same: S19-B.) It closes, and the closing says it was the red years (x.ry). Not a farm: its months run with the seasons, so
       // its count of bad months says little.
-      if (pl.k !== 'farm' && b.red >= 24 && b.cash < 3 * need) ST.closeBiz(pl, hurt(), 'red', b.red);
+      if (pl.k !== 'farm' && b.red >= 24 && (b.cash < 3 * need || b.cut)) ST.closeBiz(pl, hurt(), 'red', b.red);
       else if (b.cash < -14000 || (b.red >= 10 && b.cash < -4000) || (pl.k !== 'farm' && b.red >= 9 && ch(Math.min(0.16, 0.04 + (b.red - 9) * 0.012)))) {
         const oh = owner ? HH(owner) : null;
         if (b.cash >= 4000) ST.closeBiz(pl, hurt(), 'broke'); // (money in the till, but no living in it)
@@ -322,7 +323,8 @@
       } else if (profit > 0 && b.cash > 14000 && b.red === 0 && b.cap < def.cap + 2 && ch(0.07)) b.cap++;
       if (pl.k === 'farm' && owner && !b.closed && pl.own === owner.id) ST.farmMonth(pl, owner); // what is owed on the land (S9-C, R52)
       if (owner && !b.closed && pl.k !== 'farm' && b.staff.length) ST.drawerMonth(pl, owner); // small amounts out of the drawer (S14-A, D67, sim16.js)
-      else if (!owner && b.short) { ST.kdel(b, 'short'); if (b.sus) ST.kdel(b, 'sus'); } // (run by a company now: nobody counts the drawer)
+      if (!b.closed && pl.k !== 'farm') ST.eqMonth(pl, owner); // its machines, the inspector, and a payroll it can't meet (S19-B, D69, D70, D75, sim16.js)
+      if (!owner && b.short) { ST.kdel(b, 'short'); if (b.sus) ST.kdel(b, 'sus'); } // (run by a company now: nobody counts the drawer)
     });
   }
   // The last event of a kind within so many days, or -1. (The mill's big turns come a few times in ten years.)
@@ -617,6 +619,7 @@
       case 'siren': return 6 + (ST.remembers(p, 'tornado') >= 0 ? 40 : 0);
       case 'merge': return 2 + (kid(4, 18) ? 34 : 0) + (p.nat ? 10 : 0) + (t[TR.trad] - 50) / 4 - (p.st === 'retired' ? 8 : 0) - (T.bud && T.bud.cash < 30000 ? 26 : T.bud && T.bud.cash < 90000 ? 12 : 0);
       case 'fireworks': return 14 - (h && h.sav < 0 ? 12 : 0) + (t[TR.soc] - 50) / 3;
+      case 'licence': return ST.stanceBar(p); // (S19-B, D70, sim16.js)
       case 'leash': return (t[TR.nerve] - 50) / 2 - (h && ST.hasPet(h, 'dog') ? 22 : -8);
       case 'trucks': return 8 + (ownsMain ? -30 : 0) + (t[TR.trad] - 50) / 3;
       case 'chickens': return (50 - t[TR.trad]) / 2 + (h && T.L[h.pl] && T.L[h.pl].st === 'Creek Rd' ? 15 : -4);
@@ -660,6 +663,7 @@
     ST.crankAt(e, is); // the crank's words in the paper (S6-C, R28)
     ST.angryHall(e, is); // an angry town shouts (S9-A, R64)
     if (pass) { c.issues = c.issues.filter((i) => i !== is); enact(is, e); }
+    else if (is.k === 'licence') { c.issues = c.issues.filter((i) => i !== is); c.lastFail = e; ST.licenceDone(is, e, 0); } // (two dry months, then it is back: S19-B, D70)
     else {
       is.tries++; is.last = e; is.next = C.day + 200 + ri(200); c.lastFail = e;
       // An incident's issue voted down rests five years, whatever happens next (S5-C, R66).
@@ -692,6 +696,7 @@
     else if (is.k === 'dollar') ST.todo(C.day + 240, 'dollaropen', { ev: e });
     else if (is.k === 'keepit') ST.kept(e); // (S10-B, R74, sim12.js)
     else if (is.k === 'buyout') { ST.buyoutGo(e); ST.todo(C.day + 3650, 'unflag', { flag: 'buyout' }); } // (S10-A, R72, sim12.js)
+    else if (is.k === 'licence') ST.licenceDone(is, e, 1); // (S19-B, D70, sim16.js)
     else if (is.k === 'guardrail') ST.railUp(is, e); // (S11-A, R79, sim12.js)
     else if (is.k === 'honor') ST.honorGo(is, e);
     else if (is.k === 'deputy') { const p = find('police'); if (p) p.biz.cap = 3; }
