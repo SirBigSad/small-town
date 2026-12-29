@@ -123,7 +123,8 @@ function drawList(H) {
   if (adult && gone !== adult) { const D0 = T.D, b = T.P[T.live.find((i) => i !== adult.id)], l = T.L.find((x) => x.biz); T.D = (D0 || []).concat([{ a: adult.id, b: b.id, amt: 9000, left: 4000, d: T.day - 400, paid: 0, bad: 0, hs: l.i, ev: -1 }]); [adult, b].forEach((p) => draw('handshake ' + ST.full(p), () => UI.person(A), () => { V.arg = p.id; V.tab = 'mind'; })); T.D = D0; }
   T.follow.forEach((id) => draw('footprint ' + id, () => UI.person(A), () => { V.arg = id; V.tab = 'now'; }));
   [adult, kid].forEach((p) => draw('diary back ' + ST.full(p), () => UI.diary(A), () => { V.arg = p.id + ':' + (T.day - 20); }));
-  T.H.filter((h) => !h.gone && h.hl && h.hl.length).slice(0, 10).forEach((h) => draw('heirlooms ' + h.i, () => UI.hh(A), () => { V.arg = h.i; }));
+  (T.thg || []).slice(0, 60).concat((T.thg || []).filter((t) => t.k === 'bible' || t.at || t.hist.length > 1).slice(0, 40)).forEach((t) => draw('thing ' + t.i, () => UI.thing(A), () => { V.arg = t.i; })); // (S20-B, D89)
+  T.H.filter((h) => !h.gone && ST.thingsOf(h).length).slice(0, 10).forEach((h) => { const f0 = T.follow; T.follow = [h.m[0]]; try { draw('heirlooms ' + h.i, () => UI.hh(A), () => { V.arg = h.i; }); } finally { T.follow = f0; } });
   T.live.slice(0, 40).forEach((id) => { const p = P(id); Object.keys(p.r).slice(0, 2).forEach((k) => draw('tie ' + id + ':' + k, () => UI.tieSheet(A, p, P(+k)))); });
   if (ST.pack() !== before) { H.fails++; console.log('FAIL drawing the new screens changed the town'); }
   return { P: P, HH: HH, live: live, adult: adult, kid: kid, dead: dead, gone: gone };

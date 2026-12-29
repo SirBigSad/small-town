@@ -327,6 +327,29 @@
     return ST.LOOK.label('Money') + '<div class="card pkcard">' + kv('In pocket', esc(o.pk)) + (o.how ? '<p class="ctext">' + esc(o.how) + '.</p>' : '') + (o.short ? '<p class="ctext">Nothing to spare for the usual this week.</p>' : '') + '</div>'
       + (o.can ? '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(o.can.t) + '</p>' + (o.can.sub ? '<p class="ctext">' + esc(o.can.sub) + '</p>' : '') + (o.can.ev > 0 ? btn('event', o.can.ev, 'strainwhy', 'What started it') : '') + '</div>' : '');
   };
+  // Things with a past (S20-B, D89): rows for a person or a house, and the page of one thing with everybody who had it.
+  UI.thingRows = (L, house) => (L.length ? ST.LOOK.label(house ? 'Things with a past' : 'Things') + '<div class="list boxed">' + L.map((t) => ST.LOOK.row({ act: 'thing', arg: t.i, icon: 'star', title: esc(W.thingName(t)), sub: esc((house ? P(t.own).fn + '’s. ' : '') + W.thingHow(t, t.hist.length - 1)) })).join('') + '</div>' : '');
+  UI.thingsCard = (A, p) => {
+    const L = (ST.T.thg || []).filter((t) => t.own === p.id && t.at && t.at[0] === 'p');
+    return UI.thingRows(W.things(p).map((x) => x.t)) + L.map((t) => '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(W.pawnW(t)) + '</p>' + (ST.T.ei[t.at[2]] ? btn('event', t.at[2], 'strainwhy', 'Why') : '') + '</div>').join('');
+  };
+  UI.thing = (A) => {
+    W.use(A); const T = ST.T, LOOK = ST.LOOK, t = ST.thingOf(+A.V.arg); if (!t) return LOOK.topbar({ back: true, eye: 'Things', title: 'Gone' }) + '<div class="note">Nobody has it any more, and nobody remembers where it went.</div>';
+    const pw = t.at && t.at[0] === 'p', now = pw ? 'With ' + ST.full(P(t.own)) : W.thingNow(t), per = (p, sub) => LOOK.row({ act: 'person', arg: p.id, face: LOOK.face(p, 40, { ring: false }), title: esc(ST.full(p)), sub: esc(sub) });
+    let h = LOOK.topbar({ back: true, eye: 'A thing with a past', title: W.thingName(t), small: W.thingName(t).length > 16 }) + '<div class="card"><p class="ctext ink">' + esc(now) + '.</p>' + (t.ev > 0 && T.ei[t.ev] ? btn('event', t.ev, 'strainwhy', 'The day it was given') : '') + '</div>';
+    if (pw) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(W.pawnW(t)) + '</p></div>'; else if (t.at && T.ei[t.at[2]] && !(T.ei[t.at[2]].x && T.ei[t.at[2]].x.s)) h += btn('event', t.at[2], 'wide', 'What happened to it');
+    const old = ST.heirHands(t);
+    h += LOOK.label('Who has had it') + '<div class="list boxed">' + old.map((p) => per(p, 'Most likely, before ' + ST.year(t.hist[0][1]) + ' or so')).join('') + t.hist.map((r, n) => per(P(r[0]), W.thingHow(t, n))).join('') + '</div>';
+    if (t.k === 'bible') { const B = W.bibleBirths(t); if (B.length) h += LOOK.label('Births written inside the cover', B.length) + '<div class="list boxed">' + B.slice(-24).map((p) => per(p, ST.dateStr(p.b))).join('') + '</div>'; }
+    return h;
+  };
+  // What sold at an estate sale, and to whom (S20-B, D93).
+  UI.estateCard = (A, e) => ST.LOOK.label('What sold', e.x.it.length) + '<div class="card">' + e.x.it.map((r) => '<div class="kv"><span>' + (r[0] === 'th' && ST.thingOf(r[3]) ? btn('thing', r[3], 'nm', esc(ST.estW(r))) : esc(ST.estW(r))) + ' <span class="mut">to</span> ' + btn('person', r[1], 'nm', esc(ST.full(P(r[1])))) + '</span><b>' + esc(ST.cash(r[2], e.d)) + '</b></div>').join('') + kv('In all', esc(ST.cash(e.x.n, e.d))) + '</div>';
+  // The kitchen-table month (S20-B, D90): on the page of a household somebody you follow lives in.
+  UI.monthCard = (A, h) => {
+    const T = ST.T, o = ST.Z && ST.Z.month && (T.follow || []).some((i) => P(i) && P(i).hh === h.i) ? ST.Z.month(T, h, T.day) : null; if (!o || o.none) return '';
+    return ST.LOOK.label('The kitchen-table month') + '<div class="card monthcard">' + kv('Coming in, ' + MONTHS[o.m], esc(ST.cash(o.inc, T.day))) + o.lines.map((r) => kv(esc(r[1]), esc(ST.cash(r[2], T.day)))).join('') + '<p class="ctext ink">' + esc(o.left >= 0 ? 'That leaves ' + ST.cash(o.left, T.day) + '.' : 'That is ' + ST.cash(-o.left, T.day) + ' more than came in.') + '</p>' + (o.bill ? '<p class="ctext">' + esc(ST.text(T.ei[o.bill])) + '</p>' : '') + (o.short ? btn('event', o.short, 'strainwhy', 'The month that came up short') : '') + '</div>';
+  };
   // The kitchen table, on a short month's page (D90).
   UI.shortCard = (A, e) => { const o = W.shortRows(e); return ST.LOOK.label('At the kitchen table') + '<div class="card shortcard">' + kv('In the bank', esc(o.bank)) + kv('The month’s bills', esc(o.bills)) + (o.other ? '<p class="ctext">' + esc(o.other) + '</p>' : '') + (o.cost ? '<p class="ctext ink">' + esc(o.cost) + '</p>' : '') + '</div>'; };
   UI.lateCard = (A, l) => { const T = ST.T, lp = l.biz && l.biz.lp, e = lp ? T.ei[lp[0]] : null; return !e || l.biz.closed || T.day - lp[1] > 60 ? '' : '<div class="card"><p class="ctext ink">' + (T.day < lp[2] ? 'Paychecks here are late. The money is promised for ' + esc(ST.dateStr(lp[2])) + '.' : 'Paychecks here came a week late on ' + esc(ST.dateStr(lp[2])) + '.') + '</p>' + btn('event', e.i, 'strainwhy', 'Why') + '</div>'; };

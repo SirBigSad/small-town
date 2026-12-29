@@ -1140,11 +1140,12 @@
   // sells $40 a hunter; a child of 12 to 14 someone taught to hunt gets a first deer (with a grandparent's good rifle,
   // when one who has died left it to the family); about one opener in a hundred someone is shot.
   const wallLot = (T) => { for (const k of ['diner', 'cafe', 'bar']) { const l = T.L.find((x) => x.k === k && x.biz && !x.biz.closed); if (l) return l; } return null; };
+  let RFROM = -1; // (whose rifle it was: set by rifleOf just before it is read)
   const rifleOf = (T, p) => {
     const gps = []; for (let i = 0; i < p.pa.length; i++) { const a = p.pa[i] >= 0 ? T.P[p.pa[i]] : null; if (a) for (let j = 0; j < a.pa.length; j++) if (a.pa[j] >= 0) gps.push(a.pa[j]); }
     if (!gps.length) return null;
     const hs = [HH(p)].concat(p.pa.map((id) => (id >= 0 && T.P[id] && here(T.P[id]) ? HH(T.P[id]) : null)));
-    for (let i = 0; i < hs.length; i++) { const h = hs[i]; if (!h || !h.hl) continue; for (let j = 0; j < h.hl.length; j++) { const t = h.hl[j]; if (t.n === 'the good rifle' && t.from != null && gps.indexOf(t.from) >= 0 && T.P[t.from] && T.P[t.from].d && t.kid == null) return t; } }
+    for (let i = 0; i < hs.length; i++) { const h = hs[i]; if (!h) continue; const L = ST.thingsOf(h); for (let j = 0; j < L.length; j++) { const t = L[j]; if ((t.k !== 'rifle' && t.k !== 'deer') || t.own === p.id) continue; for (let n = t.hist.length - 2; n >= 0; n--) if (gps.indexOf(t.hist[n][0]) >= 0 && T.P[t.hist[n][0]].d) { RFROM = t.hist[n][0]; return t; } } }
     return null;
   };
   // A buck of the past taken down from the wall, and its opener unless a first deer or a shooting cites it.
@@ -1176,12 +1177,12 @@
     // A first deer.
     for (let i = 0; i < kids.length; i++) {
       const p = kids[i]; ST.setOut(p, C.day + 2, 'camp'); if (!ch(0.4 + p.hb.hunt / 200)) continue;
-      const rf = rifleOf(T, p), by = rf ? T.P[rf.from] : T.P[p.hbBy.hunt], te = p.why.huntby != null && T.ei[p.why.huntby] ? p.why.huntby : -1;
+      const rf = rifleOf(T, p), by = rf ? T.P[RFROM] : T.P[p.hbBy.hunt], te = p.why.huntby != null && T.ei[p.why.huntby] ? p.why.huntby : -1;
       if (!by) continue;
       // (The rifle's late owner is named in x.rf, not among those it names: the dead are not in an event, law t-after-death.)
-      const fe = ev('firstdeer', here(by) ? [p.id, by.id] : [p.id], { m: 2, h: 8, c: [te > 0 ? te : e], x: rf ? { rf: rf.from } : {} }); if (te < 0) T.ei[e].x.u = 1;
+      const fe = ev('firstdeer', here(by) ? [p.id, by.id] : [p.id], { m: 2, h: 8, c: [te > 0 ? te : e], x: rf ? { rf: RFROM } : {} }); if (te < 0) T.ei[e].x.u = 1;
       p.why.firstdeer = X.hold(fe); p.hb.hunt = Math.min(100, p.hb.hunt + 10); p.n[3] = Math.min(100, p.n[3] + 20);
-      if (rf) rf.kid = p.id;
+      if (rf) ST.giveThing(rf, p.id, 5); else ST.makeThing('deer', p.id, by.id, fe, 1); // (it is theirs now, or a first rifle of their own: S20-B, D89)
       if (here(by)) ST.bump(p, by, 8, 5);
     }
     if (ST.coarse && !wl && !T.ei[e].x.u) T.ei[e].keep = 0;

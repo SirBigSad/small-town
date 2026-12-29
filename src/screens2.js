@@ -107,8 +107,7 @@
     // A teen's first car (S8-B, R39).
     if (h0.truck2 && P(h0.truck2.who)) h += kv(esc(P(h0.truck2.who).fn) + '’s first car', cap(ST.truckW(h0.truck2)));
     if (pl && (pl.k === 'home' || pl.k === 'farm') && pl.cd != null) h += kv('The house', pl.cd > 75 ? 'Well kept' : pl.cd > 50 ? 'Lived in' : pl.cd >= 35 ? 'Showing its age' : '<span class="tag role" style="margin-left:0">' + (pl.cd > 25 ? 'Needs work' : 'Falling apart') + '</span>') + bar(pl.cd, pl.cd < 30 ? 'var(--trouble)' : 'var(--family)') + (pl.k === 'home' ? kv('Worth about', money(X.value(pl))) + (h0.own ? kv('Property tax', money(Math.round(X.value(pl) * 0.0165 * ST.T.bud.rate)) + ' a year') : '') : '');
-    (h0.hl || []).forEach((t) => { h += UI.heirRow(A, t, h0); });
-    return h + '</div>' + (pl && pl.k === 'home' && UI.inside ? btn('inside', pl.i, 'wide', ST.LOOK.icon('home', 'sm') + 'Step inside') : '') + UI.supperRow(A, h0, now) + UI.photoWall(A, 'h' + h0.i);
+    return h + '</div>' + UI.thingRows(ST.thingsOf(h0), true) + (pl && pl.k === 'home' && UI.inside ? btn('inside', pl.i, 'wide', ST.LOOK.icon('home', 'sm') + 'Step inside') : '') + UI.supperRow(A, h0, now) + UI.photoWall(A, 'h' + h0.i);
   };
   // The school's crowds, this year's craze and the class lists (S8-B, R38, R39, D42).
   const W8 = () => ST.W;
@@ -586,14 +585,10 @@
   };
   UI.footNote = (A, e) => { const f = ST.footprint(e); if (!f) return ''; const who = f.who.map((id) => P(id).fn); return '<div class="note">' + svg('star', 16) + ' <b>Your footprint.</b> This is only on record because you ' + (who.length ? 'follow ' + esc(ST.list(who)) : 'were following someone in it') + '. Unwatched, the town lets a moment this small pass.</div>'; };
 
-  // ---------- shared memories, heirlooms ----------
+  // ---------- shared memories ----------
   UI.sharedCard = (A, a, b) => {
     const sm = ST.sharedMem(a, b).slice(0, 5); if (!sm.length) return '';
     return '<div class="lbl" style="padding-top:6px">What they both still carry</div><div class="list" style="padding:0">' + sm.map((x) => btn('event', x.e.i, 'erow', '<span class="dot" style="background:var(--' + ST.cat(x.e) + ')"></span><span class="ebody"><span class="etext">' + esc(ST.text(x.e)) + '</span><span class="emeta">' + ST.year(x.e.d) + ' · ' + esc(a.fn) + ': ' + feelW(x.fa) + ' · ' + esc(b.fn) + ': ' + feelW(x.fb) + '</span></span>')).join('') + '</div>';
-  };
-  UI.heirRow = (A, t, h0) => {
-    const hands = ST.heirHands(t), head0 = h0.m.length ? P(h0.m[0]) : null;
-    return '<div class="kv"><span>' + esc(cap(t.n)) + '</span><b>' + (t.d ? 'in the family since ' + ST.year(t.d) : 'in the family for years') + '</b></div>' + (hands.length ? '<div class="ctext" style="padding:0 0 8px">' + (hands.length > 1 ? 'Likely passed through ' : 'Passed down from ') + hands.map((o) => nm(o.id) + (o.d ? ' (died ' + ST.year(o.d) + ')' : '')).join(', then ') + (head0 ? ', to ' + nm(head0.id) : '') + '.</div>' : '');
   };
 
   // ---------- time: skipping ahead, the time-lapse, What if?, the almanac, the map's slider ----------

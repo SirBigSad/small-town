@@ -79,6 +79,8 @@ console.log('All checks passed.');
       // The animals of a town from before S18 are fixed or not like any others, and some will have litters (S18-S19 review).
       if (v0 < 24) { const L = U.A.filter((x) => !x.d && x.hh >= 0 && (x.k === 'dog' || x.k === 'cat')), nf = L.filter((x) => x.fixd).length; if (L.length > 12 && (!nf || nf === L.length || L.some((x) => x.fixd === undefined))) { console.log('FAIL ' + f + ': ' + nf + ' of its ' + L.length + ' pets are fixed'); process.exitCode = 1; } }
       for (let v = Math.max(3, v0 + 1); v <= ST.X.VMAX; v++) if (!U.vd || U.vd[v] !== U.day) { console.log('FAIL ' + f + ': the step to data version ' + v + ' left no day in T.vd'); process.exitCode = 1; }
+      // Every family thing a home had (h.hl) is somebody's own now (S20-B, step 26).
+      { const o = JSON.parse(zlib.gunzipSync(fs.readFileSync(file)).toString()), hl = o.H.reduce((n, h) => n + (h.gone || !h.m.length ? 0 : (h.hl || []).length), 0); if (!o.thg && ((U.thg || []).length !== hl || U.H.some((h) => h.hl) || U.thg.some((t) => !U.P[t.own]))) { console.log('FAIL ' + f + ': ' + hl + ' heirlooms became ' + (U.thg || []).length + ' things'); process.exitCode = 1; } }
       ST.unpack(a); const b = ST.pack();
       if (a !== b) { console.log('FAIL ' + f + ': opening the upgraded town again changed it'); process.exitCode = 1; }
       const T = ST.T; for (let i = 0; i < 365; i++) ST.stepDay();

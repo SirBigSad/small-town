@@ -647,13 +647,177 @@
     const T = ST.T, C = ST.C; if (h.sav > mo.out * 1.2 || h.sav < -9000 || (h.sm !== undefined && C.day - h.sm < 720) || (mo.inc - mo.out > mo.out * 0.35 && h.sav > 0) || !ch(0.035 * (ST.TEST.short || 1))) return;
     const c = ST.tightCause(h, mem, ad); if (!c) return;
     let best = null, bv = -1; const can = []; for (let i = 0; i < ST.SHORTWAYS.length; i++) { const w = ST.SHORTWAYS[i], r = w.ok(h, ad, mo); if (!r) continue; const v = r[0] + rnd() * 34; can.push([r[0], w.k]); if (v > bv) { bv = v; best = [w, r[1]]; } }
-    const w = best[0], who = best[1] && best[1].b !== undefined && best[1].hh === h.i ? best[1] : ad[0], kin = w.k === 'kin' ? best[1] : null;
+    const w = best[0], who = best[1] && best[1].hist ? P(best[1].own) : best[1] && best[1].b !== undefined && best[1].hh === h.i ? best[1] : ad[0], kin = w.k === 'kin' ? best[1] : null;
     const x = { k: w.k, y: c[0], sv: Math.round(h.sav), bl: Math.round(mo.out) }, o = can.filter((r) => r[1] !== w.k && r[1] !== 'can').sort((a, b) => b[0] - a[0]).slice(0, 2).map((r) => r[1]); if (o.length) x.o = o;
     const e = X.hold(ev('shortmonth', kin ? [who.id, kin.id] : [who.id], { m: 2, h: 20, p: h.pl, c: [c[1]], x: x, f: -1 }));
     ST.kset(h, 'sm').sm = C.day; w.do(h, ad, mo, best[1], T.ei[e].x, e);
   };
-  // Old saves (T.v 26): pockets and cans start empty and the first day played fills the pockets; nothing to repair.
-  X.VSTEP[26] = () => {};
+  // ======================= S20-B: things with a past (D89), moving day and estate sales (D93) =======================
+  // T.thg: what people care about, { i, k, own, hist, ev, by, at }: k a kind in D.THING, own the person it belongs to (it is in
+  // the house where they live, and goes where they go), hist up to six [person, from day, how they came by it] with the first
+  // kept, ev what it was made for, by who made it or gave it (both only when there is one), at nothing while it is with its owner, else
+  // ['p', day to have it back by, its 'pawned' event, dollars] in the pawn shop, ['s', day, event] stolen, ['l', day, -1, lot] left
+  // behind in a basement (l.left is its number), ['g', day, event, how] gone for good. T.thn: the next number.
+  // How: 0 had it from the start, 1 made for them or earned, 2 a will, 3 an estate sale, 4 a husband or wife who died, 5 given,
+  // 6 bought from a neighbor, 7 found in the basement. At most three a person and 400 in all. The simulation reads all of it.
+  const THMAX = 400, MINE = 3;
+  const things = (T) => T.thg || (ST.kset(T, 'thg').thg = []);
+  ST.thingOf = (i) => { const L = ST.T.thg; if (L) for (let n = 0; n < L.length; n++) if (L[n].i === i) return L[n]; return null; };
+  ST.thingsBy = (id) => { const L = ST.T.thg, o = []; if (L) for (let n = 0; n < L.length; n++) if (L[n].own === id && !L[n].at) o.push(L[n]); return o; };
+  // What a household has: everything that belongs to somebody living in it.
+  ST.thingsOf = (h) => { const T = ST.T, L = T.thg, o = []; if (L && h) for (let n = 0; n < L.length; n++) { const p = T.P[L[n].own]; if (!L[n].at && p.hh === h.i && !p.d) o.push(L[n]); } return o; };
+  const mineN = (T, id) => { const L = T.thg; let n = 0; if (L) for (let i = 0; i < L.length; i++) if (L[i].own === id && (!L[i].at || L[i].at[0] === 'p')) n++; return n; };
+  ST.thingN = (t) => D.THING[t.k][0];
+  // Whose it was before, when that says more than the thing's own name (the words are ST.thingW, view2.js), or undefined.
+  const fromOf = (t) => { const n = t.hist.length; return n > 1 && t.hist[n - 1][1] >= 0 ? t.hist[n - 2][0] : undefined; };
+  const thx = (t, x) => { x = x || {}; x.th = t.i; x.tk = t.k; const f = fromOf(t); if (f !== undefined) x.fr = f; return x; };
+  ST.makeThing = (k, own, by, e, how) => {
+    const T = ST.T, L = things(T); if (mineN(T, own) >= MINE) return null;
+    if (L.length >= THMAX) { let g = -1; for (let i = 0; i < L.length && g < 0; i++) if (L[i].at && L[i].at[0] === 'g') g = i; if (g < 0) return null; L.splice(g, 1); }
+    ST.kset(T, 'thn').thn = (T.thn || 0) + 1; const t = { i: T.thn, k: k, own: own, hist: [[own, ST.C.day, how]] }; if (e > 0) t.ev = X.hold(e); if (by >= 0) t.by = by; L.push(t); return t;
+  };
+  ST.giveThing = (t, id, how) => { t.own = id; t.at = null; t.hist.push([id, ST.C.day, how]); if (t.hist.length > 6) t.hist.splice(1, 1); };
+  const gone = (t, e, how) => { t.at = ['g', ST.C.day, e > 0 ? e : -1, how]; };
+  // What somebody who died left, dealt out one at a time to L, in order: somebody who lives away takes one, nobody ends up with
+  // more than three.
+  ST.thingsDeal = (p, L, how) => {
+    const T = ST.T, A = ST.thingsBy(p.id), had = {}; let n = 0;
+    for (let i = 0; i < A.length; i++) for (let j = 0; j < L.length; j++) { const q = L[(n + j) % L.length]; if (!q || q.d || (q.aw && had[q.id]) || mineN(T, q.id) >= MINE) continue; ST.giveThing(A[i], q.id, how); had[q.id] = 1; n = (n + j + 1) % L.length; break; }
+  };
+  // What no will gave away: the husband or wife, else the children, else whoever else is grown in the house. With nobody left in
+  // the house and no child in town it is sold with everything else (the estate sale), a few Saturdays on.
+  ST.hook('die', (p, e) => {
+    const T = ST.T; let any = false; const G = T.thg; if (G) for (let i = 0; i < G.length && !any; i++) any = G[i].own === p.id;
+    const h = p.hh0 != null && p.hh0 >= 0 ? T.H[p.hh0] : null, last = !p.aw && !!h && h.gone === ST.C.day && !h.m.length && age(p) >= 18, s = p.wid0 != null && P(p.wid0) && !P(p.wid0).d ? P(p.wid0) : null;
+    if (any && s && s.wid === p.id && !(s.aw && !p.aw)) ST.thingsDeal(p, [s], 4);
+    const kids = []; let home = false; for (let i = 0; i < p.kids.length; i++) { const k = P(p.kids[i]); if (!k || k.d) continue; if (here(k) && HH(k)) { home = true; kids.push(k); } else if (p.aw || !last) kids.push(k); }
+    if (any && kids.length) ST.thingsDeal(p, kids, 2);
+    if (any && h && h.m.length) { const L = h.m.map(P).filter((q) => age(q) >= 18); if (L.length) ST.thingsDeal(p, L, 5); }
+    if (last && !home && !(s && here(s))) { let d = ST.C.day + 14 + ri(8); while (ST.ymd(d).dow !== 6 || ST.hol(d)) d++; ST.todo(d, 'estatesale', { p: p.id, h: h.i, pl: homeWas(T, p), ev: e }); return; }
+    if (any) { const A = ST.thingsBy(p.id); for (let i = 0; i < A.length; i++) gone(A[i], e, 'nobody'); }
+  });
+  // The house the last one in it just left empty (its row in l.wy ends today), or -1.
+  const homeWas = (T, p) => { for (let i = 0; i < T.L.length; i++) { const l = T.L[i], w = l.wy; if (w && w.length && !l.hh.length && w[w.length - 1][2] === ST.C.day && w[w.length - 1][0] === p.ln) return l.i; } return -1; };
+  // Pleasant View, or a nursing home by any name, has no room for a cedar chest: what they had goes to the family now.
+  ST.hook('ev', (e) => {
+    if (e.k === 'pleasantview') { const T = ST.T, p = P(e.w[0]), s = p.sp >= 0 ? P(p.sp) : null, L = (s && here(s) ? [s] : []).concat(p.kids.map(P).filter((k) => here(k) && age(k) >= 18)); if (T.thg && L.length) ST.thingsDeal(p, L, 5); }
+    // A quilt for a wedding: made by a mother, a grandmother or an aunt who sews.
+    else if (e.k === 'wedding' && e.w.length > 1 && !ST.T.P[e.w[0]].kids.length && ch(0.3)) { const T = ST.T, w = T.P[e.w[0]].sex === 'f' ? T.P[e.w[0]] : T.P[e.w[1]], m = quilter(T, w) || quilter(T, T.P[w.id === e.w[0] ? e.w[1] : e.w[0]]); if (m) ST.makeThing('quilt', w.id, m.id, e.i, 1); }
+    // Twenty-five years at one place, and a watch for it.
+    else if (e.k === 'lastshift' && e.x.yrs >= 25) ST.makeThing('gwatch', e.w[0], -1, e.i, 1);
+    else if (!ST.coarse && MOVEK[e.k]) moveDay(ST.T, e);
+  });
+  const quilter = (T, p) => {
+    const L = []; for (let i = 0; i < p.pa.length; i++) { const a = p.pa[i] >= 0 ? T.P[p.pa[i]] : null; if (!a) continue; L.push(a); for (let j = 0; j < a.pa.length; j++) if (a.pa[j] >= 0) { const g = T.P[a.pa[j]]; L.push(g); for (let n = 0; n < g.kids.length; n++) if (g.kids[n] !== a.id) L.push(T.P[g.kids[n]]); } }
+    let b = null, bv = 12; for (let i = 0; i < L.length; i++) { const q = L[i]; if (q.sex !== 'f' || !here(q) || age(q) < 38) continue; const v = q.hb && q.hb.quilt ? q.hb.quilt : 0; if (v > bv) { bv = v; b = q; } } return b;
+  };
+
+  // ---------- Pawned, sold, stolen, burned ----------
+  const canPawn = (h) => { const L = ST.thingsOf(h); let b = null; for (let i = 0; i < L.length; i++) if (D.THING[L[i].k][3] && age(P(L[i].own)) >= 18 && (!b || D.THING[L[i].k][2] < D.THING[b.k][2])) b = L[i]; return b; };
+  const PAWNDAYS = 90;
+  // A third of what it is worth, and a day to have it back by. Nobody else is told ("Only you know").
+  const pawn = (t, h, c) => {
+    const T = ST.T, C = ST.C, p = P(t.own), amt = Math.round(D.THING[t.k][2] * (0.3 + rnd() * 0.15) / 5) * 5, due = C.day + PAWNDAYS + ri(100);
+    ST.mv('in', null, 'h', h, amt, 'pawned'); const e = X.hold(ev('pawned', [p.id], { m: 2, h: 11, c: c, x: thx(t, { s: 1, n: amt, due: due }), f: -2 }));
+    t.at = ['p', due, e, amt]; ST.todo(due, 'redeem', { th: t.i, ev: e }); return e;
+  };
+  ST.TODO.redeem = (t0) => {
+    const T = ST.T, t = ST.thingOf(t0.th); if (!t || !t.at || t.at[0] !== 'p' || t.at[2] !== t0.ev) return; const p = P(t.own), h = here(p) && !p.jail ? HH(p) : null, cost = Math.round(t.at[3] * 1.25), pe = T.ei[t0.ev];
+    if (h && (h.sav >= cost + 100 || (p.t[TR.trad] > 50 && h.sav > -3000 && ch(0.5)))) { ST.mv('h', h, 'out', null, cost, 'redeemed'); t.at = null; if (pe) pe.x.ok = ST.C.day; if (!ST.coarse) ev('gotback', [p.id], { m: 1, h: 11, c: [t0.ev], x: thx(t, { s: 1, n: cost }), f: 2 }); return; }
+    const e = ev('lostthing', [p.id], { m: 1, h: 17, c: [t0.ev], x: thx(t, { s: 1 }), f: -2 }); X.hold(e); gone(t, e, 'pawn'); if (pe) pe.x.ok = -1;
+    for (let i = 0; i < p.kids.length; i++) { const k = P(p.kids[i]); if (here(k) && k.t[TR.trad] > 50 && age(k) >= 12) { ST.bump1(k, p, -6, -3); ST.mem(k, e, -1); } }
+  };
+  // Broke, or money going out faster than it comes in (needs(), sim4.js): the pawn shop, else the dealer from Milford for good.
+  ST.tightThing = (p, h, c) => {
+    c = c.filter((i) => okE(ST.T, i)); if (!c.length) return; const w = canPawn(h); if (w) { if (ch(0.4)) pawn(w, h, c.slice(0, 2)); return; } // (mostly it is the kitchen table that decides it)
+    const L = ST.thingsOf(h).filter((t) => D.THING[t.k][2] >= 100); if (!L.length) return; const t = L[0], amt = Math.round(D.THING[t.k][2] * (0.8 + rnd() * 0.6) / 10) * 10; ST.mv('in', null, 'h', h, amt, 'heirloom');
+    const e = ev('soldthing', [p.id], { m: 1, h: 15, c: c.slice(0, 2), x: thx(t, { n: amt }), f: -2 }); gone(t, X.hold(e), 'dealer');
+    p.kids.map(P).forEach((k) => { if (here(k) && k.t[TR.trad] > 50) { ST.bump1(k, p, -6, -3); ST.mem(k, e, -1); } });
+  };
+  // Two more ways through a short month (D90).
+  const buyerFor = (T, h, p, amt) => { let b = null, bv = 5; for (const id in p.r) { const q = T.P[id]; if (!here(q) || q.hh === h.i || q.jail || age(q) < 25) continue; const qh = HH(q); if (!qh || qh.sav < amt * 4 + 1500 || p.r[id][0] <= 5) continue; const v = p.r[id][0] + (q.hb && q.hb.hunt ? 30 : 0); if (v > bv && mineN(T, +id) < MINE) { bv = v; b = q; } } return b; };
+  const toSell = (h) => { const L = ST.thingsOf(h); for (let i = 0; i < L.length; i++) if (D.THING[L[i].k][4] && age(P(L[i].own)) >= 18) return L[i]; return null; };
+  ST.SHORTWAYS.push(
+    { k: 'pawn', ok: (h) => { const t = canPawn(h); return t ? [48 + (50 - P(t.own).t[TR.trad]) / 5, t] : null; }, do: (h, ad, mo, t, x, e) => { x.s = 1; thx(t, x); pawn(t, h, [e]); } },
+    { k: 'sell', ok: (h) => { const t = toSell(h), b = t ? buyerFor(ST.T, h, P(t.own), D.THING[t.k][2]) : null; return b ? [22 + ST.aff(P(t.own), b) / 8, { hist: 1, own: t.own, t: t, b: b }] : null; },
+      do: (h, ad, mo, w, x) => { const t = w.t, amt = Math.round(D.THING[t.k][2] * (0.7 + rnd() * 0.3) / 10) * 10; thx(t, x); x.by = w.b.id; x.n = amt; ST.mv('h', HH(w.b), 'h', h, amt, 'soldthing'); ST.giveThing(t, w.b.id, 6); ST.bump(P(w.own), w.b, 3, 3); } }
+  );
+  // A break-in takes a thing half the time, when there is one worth carrying; the right arrest brings it back.
+  ST.stolenThing = (vh, e) => { const L = ST.thingsOf(vh).filter((t) => D.THING[t.k][5]); if (!L.length || !ch(0.5)) return; const t = L[0], p = P(t.own), E = ST.T.ei[e]; thx(t, E.x); E.x.own = t.own; t.at = ['s', ST.C.day, X.hold(e)]; ST.mem(p, e, -3); p.n[2] = Math.max(0, p.n[2] - 12); };
+  ST.stolenBack = (c) => { const L = ST.T.thg; if (L) for (let i = 0; i < L.length; i++) { const t = L[i]; if (!t.at || t.at[0] !== 's' || t.at[2] !== c.ev) continue; t.at = null; const p = P(t.own); if (!here(p)) return; ev('gotback', [p.id], { m: 1, h: 14, c: [c.ev], x: thx(t, { st: 1 }), f: 3 }); return; } };
+  // A fire or a tornado takes some of what was in the house.
+  ST.thingsLost = (h, e) => { const L = ST.thingsOf(h); for (let i = 0; i < L.length; i++) if (ch(0.3)) gone(L[i], X.hold(e), ST.T.ei[e].k === 'fire' ? 'fire' : 'storm'); };
+  // Once a year (longGone, sim3.js): what belonged to somebody who died far from here without a word goes to their family, and twenty
+  // years after a thing was gone, or was carried off by somebody with nobody left here, the town forgets it.
+  ST.thingsTidy = (T, C) => {
+    if (!T.thg) return; const cut = C.day - 7305;
+    for (let i = 0; i < T.thg.length; i++) { const t = T.thg[i], p = T.P[t.own]; if (!t.at && p.d && C.day - p.d > 60) { const s = p.wid0 != null ? T.P[p.wid0] : p.sp >= 0 ? T.P[p.sp] : null; ST.thingsDeal(p, (s && !s.d ? [s] : []).concat(p.kids.map(P).filter((k) => k && !k.d)), 2); if (T.P[t.own].d) gone(t, -1, 'nobody'); } }
+    T.thg = T.thg.filter((t) => { const p = T.P[t.own]; return !(t.at && t.at[0] !== 'p' && t.at[1] < cut) && !(!t.at && p.aw && p.aw < cut && !p.kids.some((k) => here(T.P[k])) && !p.pa.some((k) => k >= 0 && here(T.P[k]))); });
+  };
+
+  // ---------- Moving day (D93) ----------
+  // While the town is played: friends and family carry the furniture, the ones with a truck first; each is owed a favor for it.
+  const MOVEK = { boughthome: 1, builthome: 1, movedin: 1 };
+  const moveDay = (T, e) => {
+    if (e.x && e.x.rent) return; const p = P(e.w[0]), L = []; if (!p || !here(p)) return; let tr = 0;
+    for (const id in p.r) { const q = T.P[id], r = p.r[id]; if (r[0] < 30 || !here(q) || q.hh === p.hh || q.hh < 0 || q.jail || q.ill || q.out || q.d) continue; const a = age(q); if (a < 16 || a > 68) continue; L.push([r[0] + (HH(q).truck ? 40 : 0), q]); }
+    if (L.length < 3) return; L.sort((a, b) => b[0] - a[0] || a[1].id - b[1].id); L.length = 3; const w = L.map((x) => x[1]), hs = {}; w.forEach((q) => { const h = HH(q); if (h.truck && !hs[h.i]) { hs[h.i] = 1; tr++; } });
+    const m = ev('movehelp', w.map((q) => q.id).concat([p.id]), { m: 1, h: Math.min(20, Math.max(9, e.h + 1)), p: e.p, c: [e.i], x: { ln: p.ln, tr: tr }, f: 1 });
+    w.forEach((q) => { ST.bump(p, q, 3, 3); X.owe(q, p, m); });
+  };
+  // A piano that won't go through the door stays in the basement for whoever comes next (l.left; ST.settle, sim1.js).
+  ST.pianoMove = (h, old, pl) => {
+    const T = ST.T;
+    if (old && old.k === 'home' && old.hh.length <= 1 && !old.left && pl.i !== old.i) { const L = ST.thingsOf(h); for (let i = 0; i < L.length; i++) if (L[i].k === 'piano' && ch(0.4)) { L[i].at = ['l', ST.C.day, -1, old.i]; ST.kset(old, 'left').left = L[i].i; break; } }
+    if (pl.k !== 'home' || !pl.left) return; const t = ST.thingOf(pl.left); ST.kdel(pl, 'left'); if (!t || !t.at || t.at[0] !== 'l') return;
+    const p = ST.adults(h)[0], from = t.own; if (!p || mineN(T, p.id) >= MINE) { gone(t, -1, 'nobody'); return; } if (from === p.id) { t.at = null; return; }
+    ST.giveThing(t, p.id, 7); if (!ST.coarse) ev('foundpiano', [p.id], { m: 1, h: 16, p: pl.i, c: [arrivedBy(T, h)], x: thx(t), f: 2 });
+  };
+  const arrivedBy = (T, h) => { const p = P(h.m[0]); let b = -1; if (p.mem) for (let i = p.mem.length - 1; i >= 0 && b < 0; i--) if (T.ei[p.mem[i][0]]) b = p.mem[i][0]; return b > 0 ? b : T.foundEv; };
+
+  // ---------- The estate sale (D93) ----------
+  // The last one in a house died and no child lives here. Everything is on tables in the yard: their things, the truck, the
+  // tools. x.it: up to six [what, who bought it, dollars, the thing's number]; what is a D.ESTATE code, 'th' or 'truck'. Who buys
+  // goes by how they stood with the dead, what they need, and a hash. The money goes to the children away, or the county.
+  ST.TODO.estatesale = (t) => {
+    const T = ST.T, C = ST.C, p = P(t.p), h = T.H[t.h], A = ST.thingsBy(p.id), H = (a, b) => ST.hashK(T.seed, p.id, a, b, 'sale'), away = p.kids.map(P).filter((k) => k && !k.d && k.aw && !k.jail);
+    const lots = A.map((x) => ['th', D.THING[x.k][2], x.k === 'rifle' || x.k === 'deer' ? ['hunt'] : x.k === 'piano' ? ['piano'] : x.k === 'quilt' ? ['quilt'] : x.k === 'recipe' || x.k === 'skillet' ? ['bake'] : [], x]); if (h.truck) lots.push(['truck', 150 + Math.round(Math.max(0, h.truck.c) * 16), []]);
+    const o = Math.floor(H('goods', 0) * D.ESTATE.length); for (let i = 0; i < 3 && lots.length < 6; i++) lots.push(D.ESTATE[(o + i * 3) % D.ESTATE.length]);
+    // Who comes: fourteen at most, the ones who knew them first.
+    const L = []; for (let i = 0; i < T.live.length; i++) { const q = T.P[T.live[i]]; if (q.hh < 0 || q.jail || q.ill || q.out || C.day - q.b < 7670) continue; const s = T.H[q.hh].sav; if (s < 1500) continue; const r = q.r[p.id]; const v = (r ? r[0] * 0.6 + 12 : 0) + H('who', q.id) * 60; L.push([v, q]); }
+    L.sort((a, b) => b[0] - a[0] || a[1].id - b[1].id); if (L.length > 14) L.length = 14;
+    const it = [], got = {}; let sold = null;
+    lots.forEach((x, n) => {
+      const amt = Math.max(2, Math.round(x[1] * (0.5 + H('amt', n) * 0.6))); let b = null, bv = -1e9;
+      for (let i = 0; i < L.length; i++) { const q = L[i][1], qh = HH(q); if (!qh || qh.sav < amt * 3 + 500 || got[q.id] > 1) continue; let v = L[i][0] * 0.5 + H('want' + n, q.id) * 40 - (got[q.id] ? 25 : 0); for (let j = 0; j < x[2].length; j++) if (q.hb && q.hb[x[2][j]] > 15) v += 35;
+        if (x[0] === 'truck') { if (qh.truck && qh.truck.c > 35) continue; v += qh.truck ? 10 : 60; } if (x[0] === 'th' && mineN(T, q.id) >= MINE) continue; if (v > bv) { bv = v; b = q; } }
+      if (!b) { if (x[0] === 'th') gone(x[3], -1, 'sale'); return; }
+      got[b.id] = (got[b.id] || 0) + 1; ST.mv('h', HH(b), 'out', null, amt, 'estatesale'); it.push(x[0] === 'th' ? ['th', b.id, amt, x[3].i, x[3].k] : [x[0], b.id, amt]);
+      if (x[0] === 'th') { if (!sold) sold = [x[3], b]; ST.giveThing(x[3], b.id, 3); } else if (x[0] === 'truck') { const v = h.truck; ST.kset(HH(b), 'truck').truck = { mk: v.mk, y: v.y, c: v.c, col: v.col, d: C.day }; it[it.length - 1].push(v.y, v.mk); }
+    });
+    if (h.truck) ST.kset(h, 'truck').truck = null; if (!it.length) return;
+    const w = p.will ? P(p.will.m) : null, main = w && away.length > 1 && away.indexOf(w) >= 0 ? w : away.length > 1 ? away[0] : null, run = main || L[0][1], tot = it.reduce((a, x) => a + x[2], 0);
+    const e = ev('estatesale', [p.id].concat([run.id]), { m: 2, h: 9, p: t.pl, c: [okE(T, t.ev) ? t.ev : p.dEv], x: { it: it, n: tot }, f: 0 });
+    // Somebody who lives away drives in for the one thing they wanted, and it went that morning.
+    if (!sold) return; const late = away.filter((k) => k !== run && ST.aff(k, p) > 20)[0]; if (!late || !ch(0.6)) return;
+    const x = { th: sold[0].i, tk: sold[0].k, by: sold[1].id, fr: p.id }; X.hold(e); const le = X.hold(ev('toolatesale', [late.id, run.id], { m: 2, h: 14, c: [e], x: x, f: -3 }));
+    ST.bump1(late, run, -20, -8); late.why['grudge' + run.id] = le;
+  };
+  // Old saves (T.v 26): every family thing a home had (h.hl) becomes somebody's own, with the hand it came from; pockets and
+  // cans start empty, and the first day played fills the pockets. No dice; nothing is left behind, and running it twice changes nothing.
+  X.VSTEP[26] = (T) => {
+    if (!T.thg) { ST.kset(T, 'thg').thg = []; ST.kset(T, 'thn').thn = 0; }
+    const byN = {}; D.THINGK.forEach((k) => { byN[D.THING[k][0]] = k; });
+    T.H.forEach((h) => {
+      const L = h.hl; if (!L) return;
+      if (!h.gone && h.m.length) L.forEach((t) => {
+        const head = T.P[h.m.find((i) => T.day - T.P[i].b >= 6574)] || T.P[h.m[0]], own = t.kid != null && h.m.indexOf(t.kid) >= 0 ? t.kid : t.of != null && h.m.indexOf(t.of) >= 0 ? t.of : head.id, f = t.from != null && T.P[t.from] && t.from !== own ? T.P[t.from] : null, hist = f ? [[f.id, t.d, 0], [own, f.d || t.d, 2]] : [[own, t.d, 0]];
+        T.thn++; T.thg.push({ i: T.thn, k: byN[t.n] || 'chest', own: own, hist: hist });
+      });
+      ST.kdel(h, 'hl');
+    });
+    (T.todo || []).forEach((t) => { if (t.k === 'rebuild' && t.hl) delete t.hl; });
+  };
 
   // ---------- Old saves (T.v 21) ----------
   // Every house gets a year and seven parts from its lot (no dice), worn to about the condition the house was in. What

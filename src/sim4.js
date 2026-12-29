@@ -25,7 +25,6 @@
   // Pure; the screens read it too, for trucks bought before this.
   D.TRUCKEND = { Olds: [2004, 'Buick'], Plymouth: [2001, 'Dodge'] };
   ST.truckMk = (mk, y) => { const e = D.TRUCKEND[mk]; return e && y > e[0] ? e[1] : mk; };
-  D.HEIR = ['the family Bible', 'a pocket watch', 'the good rifle', 'a recipe box', 'the wedding quilt', 'a cedar chest', 'Grandma’s ring', 'the mantel clock', 'a cast-iron skillet', 'the upright piano'];
   D.SAID = ['called {1f} a drunk like {1his} father', 'said {1f} had never really been one of us', 'told {1f} the wrong one came home', 'said {1f} only got where {1he} is because of the family name', 'told {1f} that {1he}’d die alone in that house', 'said {1f}’s kids were running wild and everyone knew it', 'brought up something from twenty years ago', 'said {1f} never did an honest day’s work', 'told {1f} to stay away from the family', 'laughed at {1f} in front of everybody'];
   // Nicknames anyone can have, then ones only men get, then ones only women get.
   D.NICK = ['Red', 'Skeeter', 'Bug', 'Cricket', 'Shorty', 'Slim', 'Tater', 'Ace', 'Boots', 'Pip', 'Stretch', 'Sunny'];
@@ -263,7 +262,7 @@
   function seedHH(h) {
     const T = ST.T, y = ST.C.y;
     ST.kset(h, 'truck').truck = h.sav > -3000 || ch(0.6) ? newTruck(pick(D.TRUCKS), y - ri(12), 45 + ri(50)) : null;
-    ST.kset(h, 'hl').hl = h.hl || []; if (ch(0.4) && h.m.length) h.hl.push({ n: pick(D.HEIR), by: -1, d: ST.C.day });
+    if (ch(0.4) && h.m.length) ST.makeThing(pick(D.THINGK), (ST.adults(h)[0] || P(h.m[0])).id, -1, -1, 0);
   }
   // A household's month: what comes in and what goes out. The town uses this each month and the household screen shows it,
   // so the two can never disagree (only a bill nobody planned for is left out). Jobless pay runs for six months; heavy drinking costs $160 a month a head.
@@ -309,7 +308,7 @@
     const fix = h.fix > 0 ? Math.min(h.fix, Math.round(left * 0.6)) : 0, spend = left - fix + hid;
     // (S20-A) Pocket money is part of what is spent, never more than most of it: pk what it comes to this month, pkw what it would be.
     const pk = live ? Math.min(pkw, spend * 0.7) * pf : 0;
-    return { pk: pk, pkw: pkw * pf, inc: inc, got: got, out: out, spend: spend, heat: heat, fuel: fuel, med: med, fix: fix, drinkers: drinkers, cut: cut, j2: j2, bank: bank, mort: mb ? bk.mort : 0, miss: bk ? bk.miss : 0, m0: h.mort, rent: rent, lord: lord, rb: rent && !lord ? 1 : 0 };
+    return { pk: pk, pkw: pkw * pf, inc: inc, got: got, out: out, spend: spend, heat: heat, fuel: fuel, med: med, fix: fix, drinkers: drinkers, cut: cut, j2: j2, bank: bank, mort: mb ? bk.mort : 0, miss: bk ? bk.miss : 0, m0: h.mort, hs: housing, pl: pills * 70, lv: T.flags.levy ? 30 : 0, rent: rent, lord: lord, rb: rent && !lord ? 1 : 0 };
   };
   X.hasCond = (p, k) => { const a = p.hc; if (!a) return false; for (let i = 0; i < a.length; i++) if (a[i][0] === k) return true; return false; };
   X.risk = (p) => { if (!p.hc || !p.hc.length) return 1; let m = 1; const bf = ST.bodyRisk(p); /* (a big or a worn-out body, S16-A) */ p.hc.forEach((c) => { m += c[0] === 'heart' ? 0.6 * bf : c[0] === 'lungs' ? 0.4 : c[0] === 'sugar' ? 0.2 * bf : c[0] === 'bp' ? 0.15 : c[0] === 'mem' && c[2] >= 3 ? 0.6 : 0; }); return m; };
@@ -477,22 +476,23 @@
     const fe = p.why.forgot != null ? T.ei[p.why.forgot] : null, fg = fe && fe.x && fe.x.forgot ? fe.x.forgot : null, fw = (k) => (fg && fg.indexOf(k.id) >= 0 ? 0.8 : 1) * (p.care === k.id ? 1.3 : 1);
     let forgotCut = false;
     if (!guest && h.sav > 0) { const mh = here(main) ? HH(main) : null, sav = h.sav, a = Math.round(sav * (rest.length ? 0.6 : 1)); let wt = 0; rest.forEach((k) => { wt += fw(k); }); if (mh) ST.mv('h', h, 'h', mh, a, 'estate'); rest.forEach((k) => { if (fg && fg.indexOf(k.id) >= 0) forgotCut = true; ST.mv('h', h, 'h', HH(k), Math.round(sav * 0.4 * fw(k) / wt), 'estate'); }); }
-    const things = guest ? (h.hl || []).filter((t) => t.of === p.id) : (h.hl || []).slice(); let moved = false, sold = false, pics = [];
+    const things = ST.thingsBy(p.id); let moved = false, sold = false, pics = [];
     if (guest && !things.length) return false; // nothing here was theirs to leave
-    if (guest) ST.kset(h, 'hl').hl = h.hl.filter((t) => things.indexOf(t) < 0); else { pics = ST.photosAt ? ST.photosAt(T, 'h' + h.i) : pics; if (pics.length) ST.photosMove('h' + h.i, here(main) && HH(main) ? 'h' + HH(main).i : ''); ST.dissolve(h, 'estate'); } // (S11-C: the photographs pass like the other things)
+    if (!guest) { pics = ST.photosAt ? ST.photosAt(T, 'h' + h.i) : pics; if (pics.length) ST.photosMove('h' + h.i, here(main) && HH(main) ? 'h' + HH(main).i : ''); ST.dissolve(h, 'estate'); } // (S11-C: the photographs pass like the other things)
     if (owned && here(main) && HH(main)) { const mh = HH(main); if (!mh.own && age(main) >= 20) { ST.settle(mh, pl); mh.own = 1; pl.own = mh.i; moved = true; } else ST.mv('in', null, 'h', mh, Math.round(X.value(pl) * 0.5), 'housesale'); }
     else if (owned) sold = true; // the heir lives away and sells it; it stands empty until someone buys it
-    if (things.length) { const keep = here(main) && HH(main) ? HH(main) : guest ? h : null; if (keep) ST.kset(keep, 'hl').hl = (keep.hl || []).concat(things.map((t) => ({ n: t.n, by: t.by, d: t.d, from: p.id }))); }
+    // The first of the things goes to the one the will names, here or away; the others are dealt out among the rest (S20-B, D89).
+    if (things.length) ST.thingsDeal(p, [main].concat(rest), 2);
     if (ks.length > 1 || cut.length) {
       // The one who looked after them and was passed over (S7-B, R32): the will says so (x.carer), and it is not forgiven.
       const carer = p.care >= 0 && p.care !== main.id && ks.indexOf(P(p.care)) >= 0 ? P(p.care) : null, cge = carer && carer.why.caring != null && T.ei[carer.why.caring] ? carer.why.caring : -1;
-      const we = ev('will', [p.id, main.id].concat(cut.map((k) => k.id)), { m: cut.length || carer ? 3 : 2, c: (forgotCut ? [e, fe.i] : [e]).concat(cge > 0 ? [cge] : []), p: pl ? pl.i : undefined, x: { cut: cut.length, house: owned ? 1 : 0, moved: moved ? 1 : 0, sold: sold ? 1 : 0, thing: things.length ? things[0].n : '', fg: forgotCut ? rest.filter((k) => fg.indexOf(k.id) >= 0).map((k) => k.id) : undefined, carer: carer ? carer.id : undefined }, f: -1 });
+      const we = ev('will', [p.id, main.id].concat(cut.map((k) => k.id)), { m: cut.length || carer ? 3 : 2, c: (forgotCut ? [e, fe.i] : [e]).concat(cge > 0 ? [cge] : []), p: pl ? pl.i : undefined, x: { cut: cut.length, house: owned ? 1 : 0, moved: moved ? 1 : 0, sold: sold ? 1 : 0, thing: things.length ? ST.thingN(things[0]) : '', fg: forgotCut ? rest.filter((k) => fg.indexOf(k.id) >= 0).map((k) => k.id) : undefined, carer: carer ? carer.id : undefined }, f: -1 });
       if (carer && here(carer)) { ST.bump1(carer, main, -50, -30); carer.why['grudge' + main.id] = we; ST.mem(carer, we, -3); }
       cut.forEach((k) => { ST.bump1(k, main, -35, -30); k.why['grudge' + main.id] = we; ST.mem(k, we, -3); if (k.bn !== main.bn) ST.ffAdd(k, main, we); }); // (a will across two names starts a family feud, S7-C)
       rest.forEach((k) => { if (k.t[TR.amb] > 58) { ST.bump1(k, main, -12, -8); if (k.why['grudge' + main.id] == null) k.why['grudge' + main.id] = we; } }); // (the will is the reason on record: two Thanksgivings may cite it, S5-A)
       const sore = rest.filter((k) => (things.length || pics.length) && k.t[TR.trad] > 50)[0];
       // (S11-C: with nothing else to fight over, or a picture they are in themselves, it is the picture off the wall: x.ph.)
-      if (sore && ch(0.4)) { const pc = pics.filter((o) => o.who.indexOf(sore.id) >= 0)[0] || (things.length ? null : pics[0]), he = ev('heirloom', [sore.id, main.id], { m: 2, c: pc ? [we, pc.ev] : [we], x: pc ? { thing: '', ph: pc.ev } : { thing: things[0].n }, f: -2 }); ST.bump(sore, main, -15, -10); sore.why['grudge' + main.id] = he; }
+      if (sore && ch(0.55)) { const pc = pics.filter((o) => o.who.indexOf(sore.id) >= 0)[0] || (things.length ? null : pics[0]), he = ev('heirloom', [sore.id, main.id], { m: 2, c: pc ? [we, pc.ev] : [we], x: pc ? { thing: '', ph: pc.ev } : { thing: ST.thingN(things[0]), th: things[0].i }, f: -2 }); ST.bump(sore, main, -15, -10); sore.why['grudge' + main.id] = he; }
     }
     return true;
   };
@@ -735,11 +735,8 @@
     }
     if (n[4] < 45 && p.job && a >= 57 && chw(0.008)) retireEarly(p, '{0}’s health isn’t what it was. The doctor said to slow down.');
     // Broke, or money going out faster than it comes in with little put by: something that mattered goes to a dealer from Milford.
-    if (h && h.hl && h.hl.length && h.m[0] === p.id && (n[1] < 30 || h.why.broke != null || (tg != null && p.job === j0 ? tg : tight(h))) && chw(0.006)) {
-      const t = h.hl.shift(), amt = 300 + ri(8) * 100; ST.mv('in', null, 'h', h, amt, 'heirloom');
-      const e = ev('moment', [p.id], { m: 1, h: 15, x: { t: '{0} sold ' + t.n + ' to a dealer from Milford.', c: 'money' }, c: [h.why.broke].concat(h.m.map((id) => why(P(id), 'jobless')), h.m.map((id) => why(P(id), 'drinking'))) });
-      p.kids.map(P).forEach((k) => { if (here(k) && k.t[TR.trad] > 50) { ST.bump1(k, p, -6, -3); ST.mem(k, e, -1); } });
-    }
+    // (S20-B, D89: to the pawn shop in Milford with a day to get it back; what a pawn shop won't take goes to the dealer for good.)
+    if (h && h.m[0] === p.id && chw(0.006) && (n[1] < 30 || h.why.broke != null || (tg != null && p.job === j0 ? tg : tight(h)))) ST.tightThing(p, h, [h.why.broke].concat(h.m.map((id) => why(P(id), 'jobless')), h.m.map((id) => why(P(id), 'drinking')), [h.why.tight]));
   }
 
   // ---------- households, each month ----------
@@ -1158,7 +1155,7 @@
     const vh = pick(rich), v = ST.adults(vh)[0]; if (!v) return;
     const amt = 800 + ri(23) * 100; ST.mv('h', vh, 'h', h, amt, 'burglary');
     const e = ev('burglary', [v.id], { m: 2, p: vh.pl, h: 2, x: { amt: amt, cu: p.id }, c: [why(h, 'broke')], f: -2 });
-    p.why.theft = e; X.caseOpen('burglary', e, p.id, v.id, vh.pl);
+    p.why.theft = e; X.caseOpen('burglary', e, p.id, v.id, vh.pl); ST.stolenThing(vh, e); // (S20-B)
     ST.plant(p, e, null); // blame put on a rival (S6-A, R21)
     vh.m.map(P).forEach((x) => { x.t[TR.nerve] = clamp(x.t[TR.nerve] + 3, 2, 98); });
   }
@@ -1215,7 +1212,7 @@
   }
   // The crime is out in the open now: the event loses its "Only you know" and the story is public.
   // A cook found guilty: the cooking itself (the event the trailer fire cites) is no longer a secret either.
-  function outCase(c) { X.out(c.ev); if (c.k === 'cook') { const fe = ST.T.ei[c.ev]; if (fe && fe.c) for (let i = 0; i < fe.c.length; i++) { const ce = ST.T.ei[fe.c[i]]; if (ce && ce.k === 'cook') X.out(ce.i); } } const r = ST.T.R.find((x) => x.ev === c.ev); if (r) { if (ST.goPub) ST.goPub(r); else r.pub = 1; } }
+  function outCase(c) { X.out(c.ev); if (c.k === 'burglary' && !c.wrong) ST.stolenBack(c); /* (S20-B) */ if (c.k === 'cook') { const fe = ST.T.ei[c.ev]; if (fe && fe.c) for (let i = 0; i < fe.c.length; i++) { const ce = ST.T.ei[fe.c[i]]; if (ce && ce.k === 'cook') X.out(ce.i); } } const r = ST.T.R.find((x) => x.ev === c.ev); if (r) { if (ST.goPub) ST.goPub(r); else r.pub = 1; } }
   X.conscience = function conscience() {
     const T = ST.T;
     T.cases.forEach((c) => {

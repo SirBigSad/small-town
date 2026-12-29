@@ -60,7 +60,7 @@
     grouplead: (e, F, T) => { const g = T.G[e.x.g]; return F.p(e.w[0]) + ' took over as ' + (g.k === 'vfd' ? 'fire chief' : g.k === 'choir' ? 'choir director' : g.k === 'league' ? 'Little League coach' : 'head of ' + D.GROUPS[g.k].n) + '.'; },
     dropped: (e, F) => F.p(e.w[0]) + ' was quietly dropped from ' + e.x.n + '.',
     saved: (e, F) => 'The volunteers got there in time. ' + F.p(e.w[0]) + ' went in first.',
-    burglary: (e, F, T) => 'Someone broke into the ' + ST.LN(e.w[0]) + ' home on ' + T.L[e.p].st + ' and took ' + ST.cash(e.x.amt, e.d) + '.',
+    burglary: (e, F, T) => 'Someone broke into the ' + ST.LN(e.w[0]) + ' home on ' + T.L[e.p].st + ' and took ' + ST.cash(e.x.amt, e.d) + (e.x.tk ? ' and ' + ST.thingW(e.x, e.x.own, F.p) : '') + '.',
     questioned: (e, F) => F.p(e.w[0]) + ' was questioned about the ' + CASE[e.x.k] + '.',
     charged: (e, F) => F.p(e.w[0]) + ' was charged with ' + CRIME[e.x.k] + '.',
     verdict: (e, F) => (e.x.guilty ? 'A jury found ' + F.p(e.w[0]) + ' guilty of ' + CRIME[e.x.k] + ', ' + e.x.g + ' to ' + (e.x.n - e.x.g) + '.' : 'A jury cleared ' + F.p(e.w[0]) + ' of ' + CRIME[e.x.k] + '.'),
@@ -818,6 +818,29 @@
     shortmonth: (e, F, T) => (shortDid[e.x.k] || shortDid.less)(e, F, T) + ' to get through ' + MONTHS[ST.ymd(e.d).m] + '.'
   });
   Object.assign(CAT, { latepay: 'money', foundstash: 'love', shortmonth: 'money' });
+  // Things with a past, moving day and the estate sale (S20-B, D89, D93). x.tk the kind of thing, x.fr whose it was before: "his
+  // father’s pocket watch", "her late husband’s rifle", "Ada Voss’s cedar chest", else its own name. nm: how to print somebody's name.
+  ST.thingW = (x, own, nm) => {
+    const d = D.THING[x.tk]; if (!d) return 'an old thing'; const o = P(own), f = x.fr != null ? P(x.fr) : null; if (!f || !o || f === o) return d[0];
+    const k = ST.kin(o, f), g = f.sex === 'f', w = k === 'parent' ? (g ? 'mother' : 'father') : k === 'grandparent' ? (g ? 'grandmother' : 'grandfather') : o.wid === f.id || f.wid0 === o.id ? (g ? 'late wife' : 'late husband') : k === 'spouse' ? (g ? 'wife' : 'husband') : '';
+    return (w ? ST.pro(o, 'his') + ' ' + w : nm ? nm(f.id) : ST.full(f)) + '’s ' + d[1];
+  };
+  Object.assign(shortDid, { pawn: (e, F) => F.p(e.w[0]) + ' pawned ' + ST.thingW(e.x, e.w[0], F.p), sell: (e, F) => F.p(e.w[0]) + ' sold ' + ST.thingW(e.x, e.w[0], F.p) + ' to ' + F.p(e.x.by) });
+  const TWW = ['by hand', 'with one truck', 'with two trucks', 'with three trucks'];
+  Object.assign(TXT, {
+    pawned: (e, F) => F.p(e.w[0]) + ' pawned ' + ST.thingW(e.x, e.w[0], F.p) + ' in Milford for ' + ST.cash(e.x.n, e.d) + '.',
+    gotback: (e, F) => (e.x.st ? 'The police found ' + ST.thingW(e.x, e.w[0], F.p) + ' and gave it back to ' + F.p(e.w[0]) + '.' : F.p(e.w[0]) + ' got ' + ST.thingW(e.x, e.w[0], F.p) + ' back from the pawn shop for ' + ST.cash(e.x.n, e.d) + '.'),
+    lostthing: (e, F) => F.p(e.w[0]) + ' never got ' + ST.thingW(e.x, e.w[0], F.p) + ' back.',
+    soldthing: (e, F) => F.p(e.w[0]) + ' sold ' + ST.thingW(e.x, e.w[0], F.p) + ' to a dealer from Milford for ' + ST.cash(e.x.n, e.d) + '.',
+    movehelp: (e, F) => F.p(e.w[0]) + ', ' + F.p(e.w[1]) + ' and ' + F.p(e.w[2]) + ' moved the ' + ST.plural(e.x.ln) + ' ' + TWW[e.x.tr] + '.',
+    foundpiano: (e, F) => F.p(e.w[0]) + ' found a piano in the basement. ' + (e.x.fr != null && P(e.x.fr) ? 'It was ' + F.p(e.x.fr) + '’s, and it wouldn’t go back up the stairs.' : 'It wouldn’t go back up the stairs.'),
+    estatesale: (e, F) => 'Estate sale: the late ' + F.p(e.w[0]) + '. Everything goes.',
+    toolatesale: (e, F) => F.p(e.w[0]) + ' drove in for ' + ST.thingW(e.x, e.w[0], F.p) + '. It had sold that morning.'
+  });
+  Object.assign(CAT, { pawned: 'money', gotback: 'family', lostthing: 'loss', soldthing: 'money', movehelp: 'family', foundpiano: 'family', estatesale: 'town', toolatesale: 'loss' });
+  // What sold at the estate sale: one row of x.it.
+  const ESTW = { tools: 'The tools', table: 'The kitchen table and chairs', bed: 'A bed and a dresser', dishes: 'A box of dishes', rods: 'The fishing rods', mower: 'The mower', sewing: 'The sewing machine', books: 'Three boxes of books', chair: 'The good chair', jars: 'Forty canning jars' };
+  ST.estW = (r) => (r[0] === 'th' ? D.THING[r[4]][0].replace(/^./, (c) => c.toUpperCase()) : r[0] === 'truck' ? 'The ’' + String(r[3]).slice(2) + ' ' + ST.truckMk(r[4], r[3]) : ESTW[r[0]]);
   Object.assign(CAT, { onbook: 'money', tabcalled: 'money', tornout: 'money', leftstore: 'town' });
   // The machines and the inspector (S19-B, D69, D70, sim16.js).
   const EQN = { walkin: 'walk-in' }, eqn = ST.eqName = (k) => EQN[k] || (D.EQ[k] || ['machine'])[0], ofHeat = (e, T) => { const c = T.ei[(e.c || [])[0]]; return c && c.k === 'heatwave' ? ' in the heat' : c && (c.k === 'tstorm' || c.k === 'hailstorm' || c.k === 'tornado') ? ' during the storm' : ''; };
@@ -1388,8 +1411,16 @@
     onbook: (e, p) => (e.w[0] === p.id ? 'Put the ' + (e.x.k === 'bar' ? 'drinks' : e.x.k === 'pharmacy' ? 'pills' : e.x.k === 'feed' ? 'feed' : e.x.k === 'hardware' ? 'nails and paint' : e.x.k === 'diner' ? 'lunch' : e.x.k === 'garage' ? 'the work on the truck' : 'groceries') + ' on the book. ' + (P(e.w[1]) ? P(e.w[1]).fn : 'They') + ' just wrote it down and asked about ' + (p.kids.length ? 'the kids' : 'my back') + '.' : e.w[1] === p.id ? 'Wrote the ' + ST.plural(e.x.ln) + ' in the book. They’ll be good for it.' : ''),
     tabcalled: (e, p) => (e.w[0] === p.id ? 'They want the whole ' + ST.cash(e.x.n, e.d) + ' at ' + ST.pnEv(e, ST.T) + '. Asked me for it at the counter.' : e.w[1] === p.id ? 'Asked the ' + ST.plural(e.x.ln) + ' for the money today. I have bills too.' : ''),
     latepay: (e, p) => (p.job && p.job.role === 'owner' && e.w[0] === p.id ? 'I told them Friday’s money will be a week late. Nobody shouted. That was worse.' : 'No paycheck today. Next week, they say. I have been told next week before.'),
+    pawned: (e, p) => 'Left ' + ST.thingW(e.x, e.w[0]).replace(/^(his|her) /, 'my ') + ' on a counter in Milford. ' + ST.cash(e.x.n, e.d) + '. I will go back for it.',
+    gotback: (e, p) => (e.x.st ? 'They found it. ' : 'I went back for it, like I said I would. ') + 'It’s home.',
+    lostthing: () => 'The ticket ran out. I drove past the pawn shop and didn’t stop.',
+    soldthing: (e, p) => 'The dealer counted it out on the kitchen table. I didn’t watch him carry it out.',
+    movehelp: (e, p) => (e.w[3] === p.id ? 'They got all of it up the steps before dark. I owe them more than sandwiches.' : 'Helped ' + nm1(e.w[3]) + ' move. My back will have something to say tomorrow.'),
+    foundpiano: () => 'There’s a piano in the basement. Out of tune. Ours now, I suppose.',
+    estatesale: (e, p) => (e.w[1] === p.id ? 'Stood in the yard all morning selling ' + nm1(e.w[0]) + '’s things a dollar at a time.' : ''),
+    toolatesale: (e, p) => (e.w[0] === p.id ? 'It was gone. Sold before I got there. It was the one thing I wanted.' : nm1(e.w[0]) + ' came for one thing, and I’d sold it.'),
     foundstash: (e, p) => (e.w[1] === p.id ? 'There was a coffee can ' + ST.canAt(e.x.g) + '. ' + ST.cash(e.x.n, e.d) + ' in it. I keep thinking about how long that takes.' : nm1(e.w[1]) + ' found the can. I had a reason. It didn’t sound like one out loud.'),
-    shortmonth: (e, p) => (e.w[0] !== p.id ? nm1(e.w[0]) + ' came by about money. I said yes before the question was finished.' : { doctor: 'I canceled the doctor. It can wait. It has waited before.', kin: 'Asked ' + nm1(e.w[1]) + ' for money. The asking was worse than the owing.', tab: 'Had the groceries written down in the book. Kept my eyes on the bread.', overtime: 'Signed up for every extra shift they had. My feet know it already.', job2: 'Two jobs now. I say hello to the kids on the stairs.', can: 'Emptied the coffee can tonight. Said it was overtime.', less: 'Did the sums at the kitchen table until they came out. They came out thin.' }[e.x.k] || 'Did the sums at the kitchen table until they came out.'),
+    shortmonth: (e, p) => (e.w[0] !== p.id ? nm1(e.w[0]) + ' came by about money. I said yes before the question was finished.' : { doctor: 'I canceled the doctor. It can wait. It has waited before.', kin: 'Asked ' + nm1(e.w[1]) + ' for money. The asking was worse than the owing.', tab: 'Had the groceries written down in the book. Kept my eyes on the bread.', overtime: 'Signed up for every extra shift they had. My feet know it already.', pawn: 'Took it to Milford and came home without it. I told them it was at the jeweler’s.', sell: 'Sold it to somebody who’ll look after it. That’s what I keep saying.', job2: 'Two jobs now. I say hello to the kids on the stairs.', can: 'Emptied the coffee can tonight. Said it was overtime.', less: 'Did the sums at the kitchen table until they came out. They came out thin.' }[e.x.k] || 'Did the sums at the kitchen table until they came out.'),
     tornout: (e, p) => (e.w[1] === p.id ? 'Tore out the pages with ' + (P(e.w[0]) ? P(e.w[0]).fn : 'the') + '’s name on them. They burned fast.' : ''),
     eqfail: (e, p) => (e.w[0] !== p.id ? (e.w[1] === p.id ? 'Half the meat from ' + ST.pnEv(e, ST.T) + ' is in the church freezer tonight. I made room.' : '') : e.x.it === 'sign' ? 'The “' + e.x.lt + '” went out on the sign. ' + (e.x.do === 'new' ? 'I had it all done over.' : 'I looked at it from across the street. You can still read it.') : e.x.it === 'roof' ? 'Rain came through the roof at the shop. Buckets all night.' : 'The ' + ST.eqName(e.x.it) + ' quit on me today.' + (e.x.do === 'no' ? ' I can’t pay for it this month.' : ' There goes the money I had put by.')),
     inspected: (e, p) => (e.w[0] === p.id ? 'The county man came. ' + e.x.n + (e.x.n < 75 ? '. It goes in the window where everybody can read it.' : e.x.n > 93 ? '. I put it up straight.' : '. I’ve had worse.') : ''),
@@ -2332,16 +2363,14 @@
       .sort((x, y) => own(y.e) - own(x.e) || Math.abs(y.fa) + Math.abs(y.fb) - Math.abs(x.fa) - Math.abs(x.fb) || y.e.d - x.e.d);
     let town = 0; return all.filter((x) => own(x.e) || ++town <= 2);
   };
-  // ---- the hands a family heirloom likely passed through, oldest first. Only the last hand is on record; the ones
-  // before are the likeliest earlier keepers: a husband or wife who died first while it was in the house, or a dead parent
-  // in that line who was grown when the thing came into the family.
+  // ---- whose a thing was before its first hand on record, oldest first (only for what was in the family already): the likeliest
+  // earlier keepers, a husband or wife who died first while it was in the house, or a dead parent grown when it came.
   ST.heirHands = (t) => {
-    const out = []; let x = t.from != null ? P(t.from) : null; if (!x) return out;
-    out.push(x);
+    const out = [], h = t.hist[0], d = h[1]; if (h[2] !== 0) return out; let x = P(h[0]);
     for (let n = 0; n < 5; n++) {
       const end = x.d || ST.T.day;
-      const sp = ST.spouses(x).late.map(P).filter((o) => o && o.d && o.d >= (t.d || 0) && o.d <= end && out.indexOf(o) < 0).pop();
-      const q = sp || x.pa.map((id) => (id >= 0 ? P(id) : null)).filter((o) => o && o.d && o.b < (t.d || 0) - 18 * 365 && o.d <= end && out.indexOf(o) < 0).sort((u, v) => u.d - v.d).pop();
+      const sp = ST.spouses(x).late.map(P).filter((o) => o && o.d && o.d >= d && o.d <= end && o.id !== h[0] && out.indexOf(o) < 0).pop();
+      const q = sp || x.pa.map((id) => (id >= 0 ? P(id) : null)).filter((o) => o && o.d && o.b < d - 18 * 365 && o.d <= end && out.indexOf(o) < 0).sort((u, v) => u.d - v.d).pop();
       if (!q) break; out.unshift(q); x = q;
     }
     return out;

@@ -281,6 +281,16 @@
   };
   // How each kind of place pays (S20-A, D11): 'w' every Friday (whatever is not here), 'b' every other Friday, 'm' on the last weekday of the month.
   D.PAY = { mill: 'b', bank: 'b', hall: 'b', police: 'b', clinic: 'b', library: 'b', paper: 'b', school: 'm', church: 'm' };
+  // Things people care about (S20-B, D89): [how it is named at first, how it is named once it was somebody's ("his father's pocket
+  // watch"), what it is worth in 1990 dollars, 1 a pawn shop takes it, 1 a neighbor would buy it, 1 a burglar would carry it off].
+  D.THING = {
+    bible: ['the family Bible', 'Bible', 30, 0, 0, 0], watch: ['a pocket watch', 'pocket watch', 220, 1, 0, 1], rifle: ['the good rifle', 'rifle', 260, 1, 1, 1], recipe: ['a recipe box', 'recipe box', 10, 0, 0, 0],
+    quilt: ['the wedding quilt', 'wedding quilt', 120, 0, 0, 0], chest: ['a cedar chest', 'cedar chest', 140, 0, 1, 0], ring: ['Grandma’s ring', 'ring', 380, 1, 0, 1], clock: ['the mantel clock', 'mantel clock', 160, 1, 1, 0],
+    skillet: ['a cast-iron skillet', 'cast-iron skillet', 25, 0, 0, 0], piano: ['the upright piano', 'upright piano', 450, 0, 1, 0], gwatch: ['the retirement watch', 'retirement watch', 200, 1, 0, 1], deer: ['a deer rifle', 'deer rifle', 180, 1, 1, 1]
+  };
+  D.THINGK = ['bible', 'watch', 'rifle', 'recipe', 'quilt', 'chest', 'ring', 'clock', 'skillet', 'piano']; // (what a home may have from the start, in the order the names were always picked)
+  // The rest of an estate sale (S20-B, D93): [code, 1990 dollars, the hobbies that make somebody want it].
+  D.ESTATE = [['tools', 90, ['wood', 'engine']], ['table', 60, []], ['bed', 70, []], ['dishes', 15, ['bake']], ['rods', 25, ['fish']], ['mower', 60, ['garden']], ['sewing', 45, ['quilt']], ['books', 8, ['read']], ['chair', 30, []], ['jars', 6, ['garden', 'bake']]];
   D.WAGE = { owner: 2000, 'animal control officer': 2100, 'dog warden': 2100, 'line worker': 2600, machinist: 3100, foreman: 3700, 'office clerk': 2400, cook: 2000, server: 1700, bartender: 1900, cashier: 1700, stocker: 1700, butcher: 2400, clerk: 1800, plumber: 2600, groomer: 1700, vet: 4500, 'vet tech': 1900, roofer: 2300, mechanic: 2600, farmhand: 1900, baker: 1900, 'counter help': 1600, stylist: 1900, driver: 1600, barista: 1600, loader: 1800, 'pharmacy tech': 2500, 'desk clerk': 1700, housekeeper: 1600, principal: 4200, teacher: 3200, coach: 3300, janitor: 2100, doctor: 7000, nurse: 3400, receptionist: 2000, 'police chief': 4000, deputy: 3000, pastor: 2500, secretary: 1900, 'town clerk': 2600, 'road crew': 2500, librarian: 2300, 'bank manager': 4500, teller: 2200, editor: 2600, reporter: 2100, 'summer help': 240 };
   D.COLLEGE = { doctor: 1, teacher: 1, principal: 1, pastor: 1, nurse: 1, 'bank manager': 1, coach: 1, librarian: 1, vet: 1 };
 
@@ -499,7 +509,7 @@
   D.SEXW = ['sex', 'sexy', 'sexual', 'sexually', 'slept with', 'sleep with', 'sleeping with', 'sleeps with', 'slept together', 'sleeping together', 'in bed with', 'went to bed', 'made love', 'making love', 'lover', 'lovers', 'naked', 'undressed', 'nude', 'virgin', 'virginity', 'condom', 'hooked up', 'hooking up', 'fooling around', 'fooled around', 'made out', 'making out', 'one-night stand', 'seduced', 'seduce', 'intimate', 'knocked up', 'back seat', 'in trouble with a boy', 'slut', 'whore'];
   // The rules of a bar (S19-C, D66, sim16.js): [as a sentence goes on, as it is chalked up]. {a} and {b}: two of its people.
   D.BARRULES = { pol: ['no politics at the bar', 'No politics at the bar'], keys: ['keys go in the jar, and somebody drives you home', 'Keys go in the jar'], cut: ['three drinks, then coffee', 'Three drinks, then coffee'], out: ['throw a punch and you’re out for a month', 'Throw a punch, out for a month'], ends: ['{a} and {b} sit at opposite ends', '{a} and {b} sit at opposite ends'], book: ['nobody new on the book', 'Nobody new on the book'] };
-  D.AFTERDEATH = { lastpayment: 1, /* who it was bought from (S19-C) */ tornout: 1, leftstore: 1, tabcalled: 1, /* what they owed at the store (S19-A) */ towndog: 1, towndogdied: 1, barking: 1, /* whose animal it was (S18-C) */ nevertold: 1, /* what they never got to say, or to hear (S17-C) */ litter: 1, pupto: 1, rehomed: 1, walkedback: 1, vetbill: 1, lostdog: 1, founddog: 1, /* an animal’s story names whoever had it (S18-A) */ predcheck: 1, /* what somebody said once, looked up after they are gone (S17-B) */ toolate: 1, closedfor: 1, notthesame: 1, saidorder: 1, pet: 1, pining: 1, putdown: 1, diedold: 1, named: 1, honored: 1, lastwitness: 1, // (S11-A: a bend, a ball field, the last who saw it)
+  D.AFTERDEATH = { estatesale: 1, /* whose things they were (S20-B) */ lastpayment: 1, /* who it was bought from (S19-C) */ tornout: 1, leftstore: 1, tabcalled: 1, /* what they owed at the store (S19-A) */ towndog: 1, towndogdied: 1, barking: 1, /* whose animal it was (S18-C) */ nevertold: 1, /* what they never got to say, or to hear (S17-C) */ litter: 1, pupto: 1, rehomed: 1, walkedback: 1, vetbill: 1, lostdog: 1, founddog: 1, /* an animal’s story names whoever had it (S18-A) */ predcheck: 1, /* what somebody said once, looked up after they are gone (S17-B) */ toolate: 1, closedfor: 1, notthesame: 1, saidorder: 1, pet: 1, pining: 1, putdown: 1, diedold: 1, named: 1, honored: 1, lastwitness: 1, // (S11-A: a bend, a ball field, the last who saw it)
     adopted: 1, bench: 1, memorial: 1, // (S10-A: a name on a bench, a name on the stone)
     funeral: 1, // the burial, a few days after
     will: 1, inherit: 1, heirloom: 1, homeplace: 1, // what they leave behind
@@ -587,7 +597,7 @@
       sport: 'title gtitle titlerun season gteam gseason rivalry injured champion offer coachfired buck firstdeer countyrace llseason',
       council: 'vote election announce countyrace budget cuts cutback serviceloss petition recall bypassprop bypassbuilt named honored newstreet staked repaved boughtout pancake jubilee capsule',
       work: 'layoffs millnotice millclosed millreopen millreprieve shortweeks fullweeks strike unionvote nplant nplantopen millshift recession recovery promoted retired lastshift passedover walkedoff opened closed tookover handover lastpayment expand dollaropen sideshop farmback fired',
-      money: 'tornout boughthome builthome sold foreclosed evicted boughtrent farmauction auction farmsold landsold gasprices bankbought pricewar chainbuy bigbox soldtruck benefit fundraiser',
+      money: 'tornout boughthome builthome sold foreclosed evicted boughtrent farmauction auction farmsold landsold gasprices bankbought pricewar chainbuy bigbox soldtruck benefit fundraiser estatesale',
       death: 'death funeral lastwitness',
       health: 'crash hurt fell wander search found millaccident',
       split: 'divorce separated breakup calledoff reunited',

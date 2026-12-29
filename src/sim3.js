@@ -110,7 +110,7 @@
       const back = [];
       (h1 ? [h1] : l.hh.slice().map((id) => T.H[id])).forEach((h) => {
         const sp = T.ei[e] && T.ei[e].x && T.ei[e].x.sp; // seen early (S4-B, D2): half the damage, and less danger
-        ST.mv('h', h, 'out', null, what === 'fire' ? ST.burned(e, h1 ? 3000 : 9000) : (h1 ? 3000 : 9000) * (sp ? 0.5 : 1), 'disaster'); h.m.map(P).forEach((p) => ST.mem(p, e, -3)); if (!sp && ST.photosLost) ST.photosLost('h' + h.i, e); // (S11-C)
+        ST.mv('h', h, 'out', null, what === 'fire' ? ST.burned(e, h1 ? 3000 : 9000) : (h1 ? 3000 : 9000) * (sp ? 0.5 : 1), 'disaster'); h.m.map(P).forEach((p) => ST.mem(p, e, -3)); if (!sp && ST.photosLost) ST.photosLost('h' + h.i, e); if (!sp) ST.thingsLost(h, e); // (S11-C, S20-B)
         if (deadly && ch(sp ? 0.075 : 0.15)) { const v = P(pick(h.m)); ST.die(v, what === 'fire' ? 'the fire' : 'the tornado', [e]); if (!h.m.length) return; }
         if (h.gone) return;
         const head = ST.adults(h)[0] || P(h.m[0]), rebuild = !h1 && h.own && h.sav > -4000, fam = h.m.slice();
@@ -120,7 +120,7 @@
         let where = '', d, stay = null;
         // Staying with kin, they live in the kin's household for now; who they are, their savings and their animals are
         // kept with the plan to move back, and they leave together when the house is fixed.
-        if (rebuild && kin) { const kh = HH(kin); stay = { m: h.m.slice(), kh: kh.i, sav: Math.max(0, h.sav), pets: h.an.slice(), hl: (h.hl || []).map((x) => x.n + '|' + x.d) }; ST.anAll(h, kh); h.m.slice().map(P).forEach((p) => ST.joinHH(p, kh)); kh.ten += 10; where = 'kin'; }
+        if (rebuild && kin) { const kh = HH(kin); stay = { m: h.m.slice(), kh: kh.i, sav: Math.max(0, h.sav), pets: h.an.slice() }; ST.anAll(h, kh); h.m.slice().map(P).forEach((p) => ST.joinHH(p, kh)); kh.ten += 10; where = 'kin'; }
         else if (rebuild && home && home !== l) { ST.settle(h, home); where = 'house'; }
         else if (rebuild && motel) { ST.settle(h, motel); where = 'motel'; }
         else if (home && home !== l) { if (h.own) ST.bankEnd(h, 'house'); h.own = 0; ST.settle(h, home); where = 'moved'; } // (the insurance pays off the mortgage, S3-B)
@@ -164,9 +164,6 @@
       if (kh && !kh.gone) {
         const take = Math.max(0, Math.min(t.sav, kh.sav)); ST.mv('h', kh, 'h', nh, take, 'rebuilt');
         kh.an.filter((i) => t.pets.indexOf(i) >= 0).forEach((i) => ST.anMove(ST.animal(i), nh));
-        // Their family things come home with them.
-        const hl = t.hl || [], things = (kh.hl || []).filter((x) => hl.indexOf(x.n + '|' + x.d) >= 0);
-        if (things.length) { ST.kset(kh, 'hl').hl = kh.hl.filter((x) => things.indexOf(x) < 0); ST.kset(nh, 'hl').hl = (nh.hl || []).concat(things); }
       }
     } else if (!h || h.gone || !h.m.some((id) => here(P(id))) || !h.tmp) { if (h) ST.kdel(h, 'tmp'); return; }
     else ST.kdel(h, 'tmp');
@@ -945,8 +942,7 @@
   }
   // What nobody can see any more (PREP before S18): once a year, on the monthly look in January. No dice.
   // Thirty years after a death, only the eight memories the page of the dead shows are kept; thirty years after a home broke up,
-  // its truck, its machines and its pets' names go (every page that shows them asks for a home that still stands). A family's
-  // things come to twelve: with more, the oldest have been given away over the years. Who had a small moment lately is only
+  // its truck, its machines and its pets' names go (every page that shows them asks for a home that still stands). Who had a small moment lately is only
   // asked for nine days back. And every five years the small things that were kept because something once pointed at them go
   // too, when everybody they happened to has been dead thirty years and nothing anywhere in the town names them any more.
   function longGone(T, C) {
@@ -955,9 +951,9 @@
     for (let i = 0; i < T.P.length; i++) { const p = T.P[i]; if (p.d && p.d < cut && p.mem && p.mem.length > 8) ST.trimMem(p, 8); }
     for (let i = 0; i < T.H.length; i++) {
       const h = T.H[i];
-      if (!h.gone) { if (h.hl && h.hl.length > 12) h.hl.splice(0, h.hl.length - 12); }
-      else if (h.gone < cut) { if (h.truck) h.truck = null; if (h.truck2) ST.kdel(h, 'truck2'); if (h.tech) h.tech = 0; if (h.pg) ST.kdel(h, 'pg'); if (h.hl && h.hl.length) h.hl = []; }
+      if (h.gone && h.gone < cut) { if (h.truck) h.truck = null; if (h.truck2) ST.kdel(h, 'truck2'); if (h.tech) h.tech = 0; if (h.pg) ST.kdel(h, 'pg'); }
     }
+    ST.thingsTidy(T, C); // (S20-B)
     if (T.mwho) { const w = {}; let n = 0; for (const k in T.mwho) if (C.day - T.mwho[k] < 9) w[k] = T.mwho[k]; else n++; if (n) T.mwho = w; }
     if (C.y % (C.far ? 10 : 5) === 0 && C.day - T.E[0].d > ST.LONG) sweep(T, cut);
   }

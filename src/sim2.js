@@ -584,7 +584,7 @@
   ST.die = (p, cause, causes, hour, away) => {
     const T = ST.T, C = ST.C, a = age(p), h = HH(p);
     const notable = !away && (T.council.mayor === p.id || (p.job && p.job.role === 'owner') || a < 45);
-    const lastParent = !(p.sp >= 0 && here(P(p.sp)) && P(p.sp).hh === p.hh);
+    const lastParent = !(p.sp >= 0 && here(P(p.sp)) && P(p.sp).hh === p.hh), guest0 = !!h && h.m[0] !== p.id; // (guest0: living in somebody else's house, a son's or a daughter's)
     // The hour fits the cause (I27): in their sleep at night, a heart attack or a stroke in the waking day.
     p.d = C.day; if (p.preg) p.preg = null; p.dh = hour != null ? hour : cause === 'in their sleep' ? ri(6) : SUDDEN[cause] ? 6 + ri(16) : ri(24); p.cz = cause;
     // A sudden death names what was wrong with the heart, the lungs or the blood pressure, wherever it happens (I28).
@@ -615,11 +615,8 @@
       if (!left.length) inherit(p, h, e);
       else {
         // Died living with a son or daughter: the will is still read, for the things they brought with them.
-        // In a house of their own (a grown child still at home) nothing is tagged as theirs, and no will is read.
-        const sp1 = p.wid0 != null ? P(p.wid0) : null, spIn = sp1 && !sp1.d && sp1.hh === h.i;
-        if (lastParent && p.will && (h.hl || []).some((t) => t.of === p.id)) ST.X.settle(p, h, e, true);
-        // A husband or wife who lives on in the same house keeps the things they brought, for their own will.
-        if (h.hl) h.hl.forEach((t) => { if (t.of === p.id) { if (spIn) t.of = sp1.id; else delete t.of; } });
+        // (Whatever no will gives away goes to the husband or wife, else the children: the 'die' hook in sim17.js, S20-B.)
+        if (lastParent && guest0 && p.will && ST.thingsBy(p.id).length) ST.X.settle(p, h, e, true);
         if (!left.some((x) => age(x) >= 18)) orphans(left, h, e);
       }
     }
@@ -636,7 +633,7 @@
     const T = ST.T, pl = h.pl >= 0 ? T.L[h.pl] : null, kids = p.kids.map(P).filter(here);
     // The estate is paid from the household's own savings (S1.2-C); a share for a child with no house here, and the rounding, leave with it.
     if (kids.length && h.sav > 0) { const share = Math.round(h.sav / kids.length); kids.forEach((k) => { const kh = HH(k); if (kh) ST.mv('h', h, 'h', kh, share, 'estate'); }); }
-    const owned = h.own && pl && pl.k === 'home', things = h.hl || [];
+    const owned = h.own && pl && pl.k === 'home';
     // (S11-C: the pictures go with the family things)
     { const kt = kids.filter((k) => HH(k))[0]; if (ST.photosMove) ST.photosMove('h' + h.i, kt ? 'h' + HH(kt).i : ''); }
     ST.dissolve(h, 'estate');
@@ -647,7 +644,7 @@
     }
     // The family things go to the one who got the house, else the eldest here.
     const to = heir || kids.filter((k) => HH(k))[0];
-    if (to && things.length) { const kh = HH(to); ST.kset(kh, 'hl').hl = (kh.hl || []).concat(things.map((t) => ({ n: t.n, by: t.by, d: t.d, from: p.id }))); ST.kset(h, 'hl').hl = []; }
+    if (to) ST.thingsDeal(p, [to].concat(kids.filter((k) => k !== to && HH(k))), 2);
   }
   // Children left with no grown-up at home go to their own mother or father if one lives in town, else to family, else away.
   function orphans(kids, h, e) {
@@ -876,9 +873,7 @@
   // (still theirs, for the will to settle), and the house, which the younger family moves into if they only rent, or else sells.
   ST.moveInWith = (h, kh, who, host, causes) => {
     const T = ST.T, pl = h.pl >= 0 ? T.L[h.pl] : null, owned = h.own && pl && pl.k === 'home', x = { from: pl ? pl.i : -1 };
-    const things = (h.hl || []).map((t) => Object.assign({}, t, { of: t.of != null && h.m.indexOf(t.of) >= 0 ? t.of : who.id })); ST.kset(h, 'hl').hl = [];
     h.m.slice().map(P).forEach((m) => ST.joinHH(m, kh));
-    if (things.length) ST.kset(kh, 'hl').hl = (kh.hl || []).concat(things);
     // The home place: one of the children takes it, it is sold, or it stands empty while they argue over it.
     if (owned && pl.own < 0 && !pl.hh.length) ST.X.homePlace(h, kh, who, host, pl, x, causes);
     const e = ev('movedin', [who.id, host.id], { m: 2, c: causes, p: kh.pl, x: x });

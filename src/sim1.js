@@ -341,9 +341,9 @@
   // Write a late field with ST.kset(h, 'truck').truck = ..., and take it away with ST.kdel(h, 'truck'), never delete.
   // A new late field goes at the end of its list here (one not listed still works, only slower).
   const LATE = ST.LATE = {
-    T: 'wxn wxd mused mwho hhs coop seatGap vand crime emp ll noTeam lastTor gt gtSince gtEv droughtY droughtEv mapY gtNo war warY lastBliz local mergeEv dr bo cgs say qt pds'.split(' '),
+    T: 'wxn wxd mused mwho hhs coop seatGap vand crime emp ll noTeam lastTor gt gtSince gtEv droughtY droughtEv mapY gtNo war warY lastBliz local mergeEv dr bo cgs say qt pds thg thn'.split(' '),
     H: 'truck hl unw truck2 fd pr pay hens mort hard j2 pg rem remTo blow under tmp ck tech fix lo sup shop pf sm'.split(' '),
-    L: 'cd wy cap biz db gr ac fam fs fh wall mk dbx ow lord sale ruin lp sold side hold hedge hgl hge corp fl bo bench chain nick hon ppr ag yb kh pt br add sd pe pf mw fence on'.split(' '),
+    L: 'cd wy cap biz db gr ac fam fs fh wall mk dbx ow lord sale ruin lp sold side hold hedge hgl hge corp fl bo bench chain nick hon ppr ag yb kh pt br add sd pe pf mw fence on left'.split(' '),
     B: 'pr rin ev mkt size low sh2 shifts so dirt dev pay rz fair vd uv union ct sw rum fought notice laid cev open2 loan stk se dw tn shut short sus st sx sup sig box wl wr tab lv eq sgn hs cut lic dry rules jar shk tcl nol orl lp'.split(' ')
   };
   const ORD = Symbol('order'), LATEIN = {}, SHAPE = {};
@@ -394,8 +394,8 @@
   ST.joinHH = (p, h) => {
     const T = ST.T, old = p.hh >= 0 ? T.H[p.hh] : null;
     if (old === h) return;
-    // The last one out brings what the household had: its savings and its family things.
-    if (old) { old.m = old.m.filter((x) => x !== p.id); ST.hhSince(old); if (old.m.length) ST.HQ.push([old.i, p.id]); if (!old.m.length) { if (old.sav > 0) ST.mv('h', old, 'h', h, old.sav, 'joined'); if (old.hl && old.hl.length) { ST.kset(h, 'hl').hl = (h.hl || []).concat(old.hl); ST.kset(old, 'hl').hl = []; } if (ST.photosMove) ST.photosMove('h' + old.i, 'h' + h.i); if (old.an && old.an.length) ST.anAll(old, h, p.id); ST.dissolve(old, 'joined'); } }
+    // The last one out brings what the household had: its savings and its pictures. (Family things belong to a person and go where that person goes: T.thg, S20-B.)
+    if (old) { old.m = old.m.filter((x) => x !== p.id); ST.hhSince(old); if (old.m.length) ST.HQ.push([old.i, p.id]); if (!old.m.length) { if (old.sav > 0) ST.mv('h', old, 'h', h, old.sav, 'joined'); if (ST.photosMove) ST.photosMove('h' + old.i, 'h' + h.i); if (old.an && old.an.length) ST.anAll(old, h, p.id); ST.dissolve(old, 'joined'); } }
     p.hh = h.i; h.m.push(p.id);
     // Leaving home (S8-D, Y5): p.lh the first day, from 16 on, in a household with no parent of theirs. A parent moving
     // in the same day (a whole family put in a house one by one) takes it back.
@@ -429,6 +429,7 @@
     // (S3-B, R47/R48: a family still in town that moves out of the house it owns keeps it, to sell or to rent: l.ow and l.lord.)
     if (old && old.k === 'farm' && ST.wyClose && old.hh.length === 1 && old.hh[0] === h.i) ST.wyClose(old);
     if (old) { old.hh = old.hh.filter((x) => x !== h.i); if (!old.hh.length && old.k === 'home') { old.v = ST.C.day; if (ST.wyClose) ST.wyClose(old); if (h.own && old.own === h.i) { ST.kset(old, 'ow').ow = h.i; ST.kset(old, 'lord').lord = h.i; } old.own = -1; ST.kdel(old, 'sold'); if (h.own) ST.kset(old, 'sale').sale = ST.C.day; } }
+    if (ST.pianoMove) ST.pianoMove(h, old, pl); // (what doesn't fit through the door, S20-B)
     h.pl = pl.i; pl.hh.push(h.i); pl.v = 0; ST.kdel(pl, 'pe'); /* (what brought the last family here is not what brought this one: S15, sim17.js) */ if (pl.sale) ST.kdel(pl, 'sale'); if (pl.sold && pl.k !== 'farm') ST.kdel(pl, 'sold'); /* (a farm's l.sold is who works its fields now: whoever rents the house gets no land with it, S9 review) */
     if (pl.k === 'home' || pl.k === 'farm') {
       const head = T.P[h.m[0]]; if (head && pl.k === 'home' && pl.was[pl.was.length - 1] !== head.ln) pl.was.push(head.ln);
@@ -452,7 +453,7 @@
   };
   // A lot kept for a family rebuilding after a fire or a storm (l.ruin.h) is not for sale.
   ST.emptyLot = (zone) => { const T = ST.T, c = T.L.filter((l) => l.k === 'lot' && l.z === zone && !(l.ruin && l.ruin.h)); return c.length ? pick(c) : null; };
-  ST.buildHome = (h, lot) => { ST.placesChanged(); ST.kdel(lot, 'ruin'); ST.kdel(lot, 'nick'); ST.lotIs(lot, 'home'); lot.b = ST.C.day; ST.newHouse(lot); lot.hh = []; lot.was = []; ST.kdel(lot, 'wy'); ST.kdel(lot, 'mk'); lot.ab = 0; ST.settle(h, lot); h.own = 1; lot.own = h.i; }; // (a new house: no past, S3-C; new, so worth what it cost to build)
+  ST.buildHome = (h, lot) => { ST.placesChanged(); ST.kdel(lot, 'ruin'); ST.kdel(lot, 'nick'); ST.lotIs(lot, 'home'); lot.b = ST.C.day; ST.newHouse(lot); lot.hh = []; lot.was = []; ST.kdel(lot, 'wy'); ST.kdel(lot, 'mk'); ST.kdel(lot, 'left'); lot.ab = 0; ST.settle(h, lot); h.own = 1; lot.own = h.i; }; // (a new house: no past, S3-C; new, so worth what it cost to build)
 
   // ---- places and the map
   function lots() {
