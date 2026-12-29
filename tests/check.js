@@ -76,6 +76,8 @@ console.log('All checks passed.');
       ST.unpack(zlib.gunzipSync(fs.readFileSync(file)).toString()); const a = ST.pack();
       // S1-0: the upgrade records the day each data-version step ran (T.vd), so later laws judge it from that day on.
       const U = ST.T, v0 = JSON.parse(zlib.gunzipSync(fs.readFileSync(file)).toString()).v || 1;
+      // The animals of a town from before S18 are fixed or not like any others, and some will have litters (S18-S19 review).
+      if (v0 < 24) { const L = U.A.filter((x) => !x.d && x.hh >= 0 && (x.k === 'dog' || x.k === 'cat')), nf = L.filter((x) => x.fixd).length; if (L.length > 12 && (!nf || nf === L.length || L.some((x) => x.fixd === undefined))) { console.log('FAIL ' + f + ': ' + nf + ' of its ' + L.length + ' pets are fixed'); process.exitCode = 1; } }
       for (let v = Math.max(3, v0 + 1); v <= ST.X.VMAX; v++) if (!U.vd || U.vd[v] !== U.day) { console.log('FAIL ' + f + ': the step to data version ' + v + ' left no day in T.vd'); process.exitCode = 1; }
       ST.unpack(a); const b = ST.pack();
       if (a !== b) { console.log('FAIL ' + f + ': opening the upgraded town again changed it'); process.exitCode = 1; }

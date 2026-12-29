@@ -291,7 +291,7 @@
       ST.shopBook(pl, net, Math.round(wages), def.up, draw, owner, frt);
       ST.supMonth(pl, net); // its goods money goes to whoever in town it buys from (S14-B, D68)
       ST.menuMonth(pl, owner);
-      if (D.TABK[pl.k]) ST.tabMonth(pl, owner); // the families on the book (S19-A, D65, sim16.js)
+      if (D.TABK[pl.k]) ST.tabMonth(pl); // the families on the book (S19-A, D65, sim16.js)
       b.hist.push(Math.round(b.cash)); if (b.hist.length > 36) b.hist.shift();
       // A month that leaves the owner less than a living counts against the shop (with no owner, a month at a loss).
       b.red = got < living ? b.red + 1 : Math.max(0, b.red - 1);
@@ -308,17 +308,17 @@
       const tn = b.tn && T.ei[b.tn[1]] ? b.tn[1] : -1; // the month that sent the owner home with nothing (S14-A)
       // (And an owner who drinks: it is in the trade above, f.)
       const hurt = () => hardCause(pl).concat([tn, owner && owner.drink >= 1 ? why(owner, 'drinking') : -1]);
-      // Two years of losing money with less than three months of its costs in the till: nobody carries it any longer.
-      // (Or on short hours all the same: S19-B.) It closes, and the closing says it was the red years (x.ry). Not a farm: its months run with the seasons, so
+      // Two years of months without a living in them, whatever is in the till: nobody carries it any longer. (Until the S18-S19
+      // review a shop with three months of its costs put by could go on: a bar had, for 33 months.) It closes, and the closing says it was the red years (x.ry). Not a farm: its months run with the seasons, so
       // its count of bad months says little.
-      if (pl.k !== 'farm' && b.red >= 24 && (b.cash < 3 * need || b.cut)) ST.closeBiz(pl, hurt(), 'red', b.red);
+      if (pl.k !== 'farm' && b.red >= 24) ST.closeBiz(pl, hurt(), 'red', b.red);
       else if (b.cash < -14000 || (b.red >= 10 && b.cash < -4000) || (pl.k !== 'farm' && b.red >= 9 && ch(Math.min(0.16, 0.04 + (b.red - 9) * 0.012)))) {
         const oh = owner ? HH(owner) : null;
         if (b.cash >= 4000) ST.closeBiz(pl, hurt(), 'broke'); // (money in the till, but no living in it)
         else if (oh && oh.sav > 9000 && ch(0.6)) ST.mv('h', oh, 'b', pl, 7000, 'propup');
         // The bank will carry a shop that is worth saving, up to a point.
         // (S3-B, R49: the manager decides, X.bankAsk, sim7.js.)
-        else if (owner && HH(owner) && (b.loan || 0) + ST.shopOwed(HH(owner)) < 16000 && b.q > 35 && owner.rep > -30 && ST.shopLoan(owner, pl, 8000, hardCause(pl).concat([b.ev, owner.why.biz]).find((x) => x != null && x > 0 && T.ei[x]) || -1)) { /* carried */ }
+        else if (owner && HH(owner) && (b.loan || 0) + ST.shopOwed(HH(owner)) < 16000 && b.q > 35 && owner.rep > -30 && ST.shopLoan(owner, pl, 8000, hardCause(pl).concat([b.ev, owner.why.biz]).find((x) => x != null && x > 0 && T.ei[x]) || -1, true)) { /* carried */ }
         else ST.closeBiz(pl, hurt(), 'broke');
       } else if (profit > 0 && b.cash > 14000 && b.red === 0 && b.cap < def.cap + 2 && ch(0.07)) b.cap++;
       if (pl.k === 'farm' && owner && !b.closed && pl.own === owner.id) ST.farmMonth(pl, owner); // what is owed on the land (S9-C, R52)

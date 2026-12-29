@@ -703,12 +703,14 @@
     f = { a: p.bn, b: q.bn, ev: X.hold(e), since: C.day, heat: 60, q: C.day };
     ff.push(f); return f;
   };
+  // Bad blood that could go beyond the two of them: only where both have family here to take it up, or the names are at it already.
+  ST.ffNew = (p, q, e) => (p && q && p.bn !== q.bn && (ST.ffOf(p.bn, q.bn) || (kinHere(p) && kinHere(q))) ? ST.ffAdd(p, q, e) : null);
   const ffDrop = (T, f) => { const i = T.ff.indexOf(f); if (i >= 0) T.ff.splice(i, 1); };
   ST.hook('ev', (e) => {
     const T = ST.T; if (e.w.length < 2) return;
     // (S7 review: a fight at the bar, a fight at the Thanksgiving table and an eviction start one too; with feuds alone
     // the town held one family feud at a time)
-    if (e.k === 'feud' || e.k === 'fight' || e.k === 'tablefight' || e.k === 'evicted') { const p = P(e.w[0]), q = P(e.w[1]); if (p && q && p.bn !== q.bn && (ST.ffOf(p.bn, q.bn) || (kinHere(p) && kinHere(q)))) ST.ffAdd(p, q, e.i); return; }
+    if (e.k === 'feud' || e.k === 'fight' || e.k === 'tablefight' || e.k === 'evicted') { const p = P(e.w[0]), q = P(e.w[1]); ST.ffNew(p, q, e.i); return; }
     // An affair found out (a true 'confront'): the wronged one's family and the lover's.
     if (e.k === 'confront') {
       const af = e.x && e.x.true && e.c && T.ei[e.c[0]]; if (!af || !af.w || af.w.length < 2) return;

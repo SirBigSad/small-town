@@ -158,25 +158,27 @@
       const why = ' when ' + F.p(o) + ' ' + (WHYH[x.why] || WHYH.left) + '.';
       return x.to === 'home' ? a + ' went to ' + F.p(e.w[0]) + why : x.to === 'shelter' ? a + ' went to the shelter in Milford' + why + ' Nobody here could take ' + ST.apro(x, 'him') + '.' : 'Nobody took ' + x.n + ', the ' + x.a + ',' + why + ' ' + He + ' was seen out by the road, on ' + ST.apro(x, 'his') + ' own.';
     },
-    walkedback: (e, F) => { const x = e.x; return x.n + ', ' + F.p(e.w[0]) + '’s ' + x.a + ', ' + (x.t === 1 ? 'walked back to the old house on ' + x.st + '.' : 'turned up at the old house on ' + x.st + ' again.') + (e.w.length > 1 ? ' ' + F.f(e.w[1]) + [' gave {h} some water and called.', ' found {h} asleep on the porch.', ' drove {h} home.', ' let {h} sleep by the door till morning.'][((x.t || 1) - 1) % 4].replace('{h}', ST.apro(x, 'him')) : x.e ? ' Nobody lives there now.' : ''); }
+    walkedback: (e, F) => { const x = e.x; return x.n + ', ' + F.p(e.w[0]) + '’s ' + x.a + ', ' + (x.t === 1 ? 'walked back to the old house on ' + x.st + '.' : 'turned up at the old house on ' + x.st + ' again.') + (e.w.length > 1 ? ' ' + F.f(e.w[1]) + [' gave {h} some water and called.', ' found {h} asleep on the porch.', ' drove {h} home.', ' let {h} sleep by the door till morning.'][((x.t || 1) - 1 + (x.an || 0)) % 4].replace('{h}', ST.apro(x, 'him')) : x.e ? ' Nobody lives there now.' : ''); }
   });
   Object.assign(CAT, { litter: 'family', pupto: 'family', pupsgone: 'trouble', rehomed: 'family', walkedback: 'family' });
   // The vet and the choice, and the dog that got out (S18-B, D50, D53). ST.billW(x): what the money is for, "Sadie’s leg".
   const ILLW = { 'a lump': 'lump', 'bad kidneys': 'kidneys', 'bad hips': 'hips', 'bad eyes and a fall': 'eyes', 'a bad heart': 'heart', 'a bad back': 'back', 'a twisted stomach': 'stomach', colic: 'colic', 'bad feet': 'feet' };
   ST.billW = (x) => x.n + '’s ' + (x.leg ? 'leg' : ILLW[ST.D.BREEDS[x.br][6]] || 'operation');
+  // One of a few ways to say the same thing, always the same one for the same event.
+  const vary = (e, x, L) => L[Math.floor(ST.hash(e.d, e.w[0] || 0, x.an || x.to || 0) * L.length) % L.length];
   // Where a lost dog is or was: l the lot, k 0 near home (ln whose porch, ft how far), 1 out by Route 9, 2 somewhere in town.
   const FEET = ['Thirty', 'Forty', 'Fifty', 'Sixty'], HIDE = { park: 'in the brush down at the park', cemetery: 'asleep behind the stones at the cemetery', church: 'under the back steps of the church', school: 'under the bleachers at the school', mill: 'under the loading dock at the mill', trailer: 'under a trailer on Creek Rd' };
-  ST.hideW = (l, k, ln, ft, F, own) => (k === 1 ? 'out by Route 9' : k === 0 ? 'under ' + (own ? 'their own' : ln ? 'the ' + ST.plural(ln) + '’' : 'an empty house’s') + ' porch, ' + FEET[ft || 0].toLowerCase() + ' feet from home' : (l && HIDE[l.k]) || (l ? 'out behind ' + ST.plName(l) : 'on the far side of town'));
+  ST.hideW = (l, k, ln, ft, F, own) => (k === 1 ? 'out by Route 9' : k === 0 ? 'under ' + (own ? own + ' own' : ln ? 'the ' + ST.plural(ln) + '’' : 'an empty house’s') + ' porch, ' + FEET[ft || 0].toLowerCase() + ' feet from ' + (own ? 'the dog’s home' : 'home') : (l && HIDE[l.k]) || (l ? 'out behind ' + ST.plName(l) : 'on the far side of town'));
   Object.assign(TXT, {
     vetbill: (e, F) => {
-      const x = e.x, w = P(e.w[0]), him = ST.apro(x, 'him'), who = e.p >= 0 ? 'The vet' : x.leg ? 'The vet in Milford' : 'Doc ' + ST.vetDoc(e.d) + ' from Milford', fam = w ? 'The ' + ST.plural(w.ln) : 'The family', poor = x.sv < x.amt + 400;
-      return who + ' looked at ' + F.p(e.w[0]) + '’s ' + x.a + ': ' + ST.cash(x.amt, e.d) + ' for ' + ST.billW(x) + '. ' + fam + ' had ' + (x.sv >= 20 ? ST.cash(x.sv, e.d) : 'nothing put by') + '. '
-        + (x.do === 'pay' ? 'They paid it.' : x.do === 'kin' ? (x.sv >= x.amt ? 'They borrowed some of it in the family.' : 'They borrowed the rest in the family.') : x.do === 'bank' ? (x.sv >= x.amt ? 'The bank lent them some of it.' : 'The bank lent them the rest.') : x.do === 'home' ? 'They took ' + him + ' home and made ' + him + ' comfortable.' : poor ? 'It couldn’t be done.' : 'They talked it over in the truck, and said no.') + (x.ok === 0 ? ' It didn’t help.' : '');
+      const x = e.x, w = P(e.w[0]), him = ST.apro(x, 'him'), who = e.p >= 0 ? 'The vet' : x.leg ? 'The vet in Milford' : 'Doc ' + ST.vetDoc(e.d) + ' from Milford', fam = w ? 'The ' + ST.plural(w.ln) : 'The family', poor = !x.pa && x.sv < x.amt + 400;
+      return who + ' looked at ' + F.p(e.w[0]) + '’s ' + x.a + ': ' + ST.cash(x.amt, e.d) + ' for ' + ST.billW(x) + '. ' + fam + ' had ' + (x.sv >= 20 ? ST.cash(x.sv, e.d) + (x.pa ? ' to spare' : '') : 'nothing put by') + '. '
+        + (x.do === 'pay' ? (x.pa === 2 ? 'They took the rest out of their savings.' : 'They paid it.') : x.do === 'kin' ? (x.sv >= x.amt ? 'They borrowed some of it in the family.' : 'They borrowed the rest in the family.') : x.do === 'bank' ? (x.sv >= x.amt ? 'The bank lent them some of it.' : 'The bank lent them the rest.') : x.do === 'home' ? 'They took ' + him + ' home and made ' + him + ' comfortable.' : poor ? 'It couldn’t be done.' : 'They talked it over in the truck, and said no.') + (x.ok === 0 ? ' It didn’t help.' : '');
     },
-    lostdog: (e, F) => { const x = e.x, own = x.n + ', ' + F.p(e.w[0]) + '’s dog, got out'; return x.why === 'july4' ? own + ' during the fireworks.' : x.why === 'storm' ? own + ' in the storm. It was the thunder.' : x.kd === e.w[0] ? F.p(e.w[0]) + ' left the gate open, and ' + x.n + ', the dog, got out.' : own + '. ' + (P(x.kd) ? F.f(x.kd) : 'Somebody') + ' had left the gate open.'; },
+    lostdog: (e, F) => { const x = e.x, own = x.n + ', ' + F.p(e.w[0]) + '’s dog, got out'; return x.why === 'july4' ? own + ' during the fireworks.' : x.why === 'storm' ? own + vary(e, x, [' in the storm. It was the thunder.', ' in the storm. The gate was open by morning.', ' when the thunder started, and kept running.', ' in the storm. There was a hole under the fence.', ' in the storm, through the screen door.']) : x.kd === e.w[0] ? F.p(e.w[0]) + ' left the gate open, and ' + x.n + ', the dog, got out.' : own + '. ' + (P(x.kd) ? F.f(x.kd) : 'Somebody') + ' had left the gate open.'; },
     founddog: (e, F) => {
       const x = e.x, o = e.w.length > 1 ? e.w[1] : e.w[0], q = P(o), days = numS(x.days) + ' days'; if (x.self) return x.n + ', ' + F.p(e.w[0]) + '’s dog, came home on ' + ST.apro(x, 'his') + ' own after ' + days + ', thin and covered in mud.';
-      return F.p(o) + ' found ' + x.n + (o === e.w[0] ? '' : ', ' + F.p(e.w[0]) + '’s dog,') + ' ' + ST.hideW(ST.T.L[e.p], x.k, x.ln, x.ft, F, o !== e.w[0] && q && q.ln === x.ln) + '.' + (x.days > 1 ? ' ' + ST.apro(x, 'He') + ' had been gone ' + days + '.' : '');
+      return F.p(o) + ' found ' + x.n + (o === e.w[0] ? '' : ', ' + F.p(e.w[0]) + '’s dog,') + ' ' + ST.hideW(ST.T.L[e.p], x.k, x.ln, x.ft, F, o !== e.w[0] && q && q.ln === x.ln ? ST.pro(q, 'his') : '') + '.' + (x.days > 1 ? ' ' + ST.apro(x, 'He') + ' had been gone ' + days + '.' : '');
     },
     tstorm: () => 'Thunder all evening, the kind that shakes the windows.',
     fourth: () => 'The Fourth of July went off with a bang, and went on until midnight.'
@@ -194,7 +196,8 @@
     barking: (e, F) => { const x = e.x, of = e.w.length > 2 && P(e.w[2]) ? ' ' + F.p(e.w[2]) + ', the ' + ST.acoW(e.d) + ', drove out to have a word.' : ''; return F.p(e.w[0]) + ' called about the ' + ST.plural(x.ln) + '’ dog' + (x.t > 1 ? ' again.' : ', ' + x.n + ', barking half the night.') + (x.t === 3 ? ' That makes three times.' + of : ''); },
     henskilled: (e, F) => { const x = e.x; return F.p(e.w[0]) + '’s ' + ST.D.BREEDS[x.br][0] + ' killed ' + numS(x.c) + ' of ' + F.p(e.w[1]) + '’s hens. ' + F.f(e.w[0]) + (x.sorry ? ' paid for them.' : ' never said a word about it.'); },
     claim: (e, F) => F.p(e.w[0]) + ' took ' + F.p(e.w[1]) + ' to small claims court over ' + overW(e.x) + ', for ' + ST.cash(e.x.amt, e.d) + '.',
-    claimdone: (e, F) => { const x = e.x; return x.won ? 'The judge in Cedar Ridge heard both sides about ' + overW(x) + '. ' + F.p(e.w[1]) + ' owes ' + F.p(e.w[0]) + ' ' + ST.cash(x.amt, e.d) + (x.pd >= x.amt ? ', and paid it.' : x.pd > 0 ? ', and could pay ' + ST.cash(x.pd, e.d) + ' of it.' : ', and doesn’t have it.') : 'The judge in Cedar Ridge heard both sides about ' + overW(x) + ', and ' + F.p(e.w[1]) + ' owes ' + F.p(e.w[0]) + ' nothing.'; },
+    // (The sum is the one they went to court over, in the money of that day, whatever year it is by the verdict.)
+    claimdone: (e, F) => { const x = e.x, c = (e.c || []).map((i) => ST.T.ei[i]).find((y) => y && y.k === 'claim'), d0 = c ? c.d : e.d; return x.won ? 'The judge in Cedar Ridge heard both sides about ' + overW(x) + '. ' + F.p(e.w[1]) + ' owes ' + F.p(e.w[0]) + ' ' + ST.cash(x.amt, d0) + (x.pd >= x.amt ? ', and paid it.' : x.pd > 0 ? ', and could pay ' + ST.cash(x.pd, d0) + ' of it.' : ', and doesn’t have it.') : 'The judge in Cedar Ridge heard both sides about ' + overW(x) + ', and ' + F.p(e.w[1]) + ' owes ' + F.p(e.w[0]) + ' nothing.'; },
     fenced: (e, F) => F.p(e.w[0]) + ' put up a fence on ' + e.x.st + '. ' + e.x.n + ' stays behind it now.',
     pickedup: (e, F) => F.p(e.w[0]) + ', the ' + ST.acoW(e.d) + ', caught a stray dog and drove ' + ST.apro(e.x, 'him') + ' to the shelter in Milford.' + (e.w.length > 1 ? ' ' + F.p(e.w[1]) + ' saw it, and isn’t speaking to ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'him') : 'them') + '.' : ''),
     pethome: (e, F) => F.p(e.w[0]) + ' took ' + e.x.n + ' home from the shelter.' + (e.x.days > 20 ? ' ' + ST.apro(e.x, 'He') + ' had been there ' + e.x.days + ' days.' : ''),
@@ -790,14 +793,20 @@
   // On the book, and where a family shops (S19-A, D65, D73, sim16.js).
   const famsW = (e) => ST.plural(e.x.ln), toW = (e, T) => (e.x.to >= 0 && T.L[e.x.to] ? ' They go to ' + ST.plWord(T.L[e.x.to], e.d) + ' now.' : e.x.to === -1 ? ' They drive to Milford now.' : '');
   Object.assign(TXT, {
-    onbook: (e, F, T) => 'The ' + famsW(e) + ' are on the book at ' + ST.pnEv(e, T) + '.',
+    onbook: (e, F, T) => 'The ' + famsW(e) + ' are on the book at ' + ST.pnEv(e, T) + '.' + (e.x.un ? ' ' + F.p(e.w[1]) + ' keeps it under the counter. The company doesn’t know.' : ''),
     tabcalled: (e, F, T) => F.p(e.w[1]) + ' called in the ' + famsW(e) + '’ tab at ' + ST.pnEv(e, T) + ': ' + ST.cash(e.x.n, e.d) + '.',
     tornout: (e, F, T) => 'When ' + F.p(e.w[0]) + ' died there was ' + ST.cash(e.x.n, e.d) + ' on the book at ' + ST.pnEv(e, T) + '. ' + F.p(e.w[1]) + ' tore out the pages and burned them in the stove.',
-    leftstore: (e, F, T) => 'The ' + famsW(e) + ' stopped going to ' + ST.pnEv(e, T) + '.' + toW(e, T)
+    // (Two homes with one name: the person says which. y: 'g' a grudge, 'p' the price; the rest what draws them to the other one.)
+    leftstore: (e, F, T) => {
+      const x = e.x, q = P(e.w[0]), at = ST.pnEv(e, T), two = q && T.H.some((h) => !h.gone && h.m.length && h.i !== q.hh && ST.hhName(h) === x.ln), who = two ? F.p(e.w[0]) + '’s family' : 'The ' + famsW(e);
+      if (x.y === 'g') return who + vary(e, x, [' stopped going to ' + at + '.', ' won’t set foot in ' + at + ' anymore.', two ? ' has bought its last thing at ' + at + '.' : ' have bought their last thing at ' + at + '.']) + toW(e, T);
+      if (x.y === 'p') return who + vary(e, x, [' stopped going to ' + at + '. It was the prices.', two ? ' counts every dollar now, and ' + at + ' lost out.' : ' count every dollar now, and ' + at + ' lost out.', ' left ' + at + ' for lower prices.']) + toW(e, T);
+      return who + ' stopped going to ' + at + '.' + toW(e, T);
+    }
   });
   Object.assign(CAT, { onbook: 'money', tabcalled: 'money', tornout: 'money', leftstore: 'town' });
   // The machines and the inspector (S19-B, D69, D70, sim16.js).
-  const EQN = { walkin: 'walk-in' }, eqn = ST.eqName = (k) => EQN[k] || (D.EQ[k] || ['machine'])[0], ofHeat = (e, T) => { const c = T.ei[(e.c || [])[0]]; return c && c.k === 'heatwave' ? ' in the heat' : c && (c.k === 'tstorm' || c.k === 'hailstorm' || c.k === 'tornado') ? ' in the storm' : ''; };
+  const EQN = { walkin: 'walk-in' }, eqn = ST.eqName = (k) => EQN[k] || (D.EQ[k] || ['machine'])[0], ofHeat = (e, T) => { const c = T.ei[(e.c || [])[0]]; return c && c.k === 'heatwave' ? ' in the heat' : c && (c.k === 'tstorm' || c.k === 'hailstorm' || c.k === 'tornado') ? ' during the storm' : ''; };
   const EQDO = { 'new': (k) => ' There’s a new one now.', fix: (k) => ' It was patched up for now.', no: (k) => ' There was no money to fix it.' }, plur = { taps: 1, dryers: 1, tubs: 1 };
   // What brought a score down, in the county's few words. y: a machine's code, 'dates', 'cats', 'kitchen' or '' for nothing much.
   ST.inspW = (y, n) => (y === 'dates' ? 'The dates on the milk had been changed' : y === 'cats' ? 'Cats at the back door' : y === 'kitchen' ? 'The kitchen could be cleaner' : D.EQ[y] ? 'The ' + D.EQ[y][0] + (plur[y] ? ' are' : ' is') + ' past ' + (plur[y] ? 'their' : 'its') + ' time' : n >= 94 ? 'Clean from front to back' : 'A few small things');
@@ -805,7 +814,7 @@
     eqfail: (e, F, T) => {
       const x = e.x, k = x.it, at = ST.pnEv(e, T);
       if (k === 'sign') return 'The “' + x.lt + '” in the neon sign at ' + at + ' went dark.' + (x.do === 'new' ? ' ' + (P(e.w[0]) ? F.f(e.w[0]) : 'The owner') + ' had the whole sign done over.' : ' Nobody has climbed up to fix it.');
-      if (k === 'roof') return 'The roof at ' + at + ' let the rain in' + ofHeat(e, T) + '.' + (x.do === 'new' ? ' The whole roof was done again.' : x.do === 'fix' ? ' They tarred the worst of it.' : ' There are buckets under it. There was no money to fix it.');
+      if (k === 'roof') return 'The roof at ' + at + (ofHeat(e, T) ? ' leaked' + ofHeat(e, T) + '.' : ' let the rain in.') + (x.do === 'new' ? ' The whole roof was done again.' : x.do === 'fix' ? ' They tarred the worst of it.' : ' There are buckets under it. There was no money to fix it.');
       return 'The ' + eqn(k) + ' at ' + at + ' quit at ' + ST.hourW(e.h) + ofHeat(e, T) + '.' + (x.ch ? ' They had the ' + (T.L[e.p] && T.L[e.p].k === 'bakery' ? 'butter and eggs' : 'meat') + ' in the church freezer by ' + ST.hourW(e.h + 2) + '.' : EQDO[x.do](k).replace('There’s a new one now', plur[k] ? 'There are new ones now' : 'There’s a new one now').replace('It was', plur[k] ? 'They were' : 'It was').replace('fix it', plur[k] ? 'fix them' : 'fix it'));
     },
     inspected: (e, F, T) => 'The county gave ' + ST.pnEv(e, T) + ' ' + (/^8/.test(e.x.n) ? 'an ' : 'a ') + e.x.n + '. ' + ST.inspW(e.x.y, e.x.n) + '.'
@@ -1362,7 +1371,7 @@
     fairqueen: (e, p) => 'They called my name for fair queen. The crown is plastic and I’m sleeping with it on the lamp.',
     derby: (e, p) => (mine(e, p) && e.x.win ? 'Won the derby. The old ' + e.x.mk + ' went out like a champion.' : 'Drove in the derby tonight. The truck is done and so is my neck.'),
     summerjob: (e, p) => 'Started my summer job. My feet hurt.',
-    onbook: (e, p) => (e.w[0] === p.id ? 'Put the ' + (e.x.k === 'bar' ? 'drinks' : e.x.k === 'pharmacy' ? 'pills' : e.x.k === 'feed' ? 'feed' : e.x.k === 'hardware' ? 'nails and paint' : 'groceries') + ' on the book. ' + (P(e.w[1]) ? P(e.w[1]).fn : 'They') + ' just wrote it down and asked about ' + (p.kids.length ? 'the kids' : 'my back') + '.' : e.w[1] === p.id ? 'Wrote the ' + ST.plural(e.x.ln) + ' in the book. They’ll be good for it.' : ''),
+    onbook: (e, p) => (e.w[0] === p.id ? 'Put the ' + (e.x.k === 'bar' ? 'drinks' : e.x.k === 'pharmacy' ? 'pills' : e.x.k === 'feed' ? 'feed' : e.x.k === 'hardware' ? 'nails and paint' : e.x.k === 'diner' ? 'lunch' : e.x.k === 'garage' ? 'the work on the truck' : 'groceries') + ' on the book. ' + (P(e.w[1]) ? P(e.w[1]).fn : 'They') + ' just wrote it down and asked about ' + (p.kids.length ? 'the kids' : 'my back') + '.' : e.w[1] === p.id ? 'Wrote the ' + ST.plural(e.x.ln) + ' in the book. They’ll be good for it.' : ''),
     tabcalled: (e, p) => (e.w[0] === p.id ? 'They want the whole ' + ST.cash(e.x.n, e.d) + ' at ' + ST.pnEv(e, ST.T) + '. Asked me for it at the counter.' : e.w[1] === p.id ? 'Asked the ' + ST.plural(e.x.ln) + ' for the money today. I have bills too.' : ''),
     tornout: (e, p) => (e.w[1] === p.id ? 'Tore out the pages with ' + (P(e.w[0]) ? P(e.w[0]).fn : 'the') + '’s name on them. They burned fast.' : ''),
     eqfail: (e, p) => (e.w[0] !== p.id ? (e.w[1] === p.id ? 'Half the meat from ' + ST.pnEv(e, ST.T) + ' is in the church freezer tonight. I made room.' : '') : e.x.it === 'sign' ? 'The “' + e.x.lt + '” went out on the sign. ' + (e.x.do === 'new' ? 'I had it all done over.' : 'I looked at it from across the street. You can still read it.') : e.x.it === 'roof' ? 'Rain came through the roof at the shop. Buckets all night.' : 'The ' + ST.eqName(e.x.it) + ' quit on me today.' + (e.x.do === 'no' ? ' I can’t pay for it this month.' : ' There goes the money I had put by.')),

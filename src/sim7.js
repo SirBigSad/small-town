@@ -533,9 +533,11 @@
   ST.rentals = (h) => { const T = ST.T, out = []; for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.k === 'home' && l.lord === h.i && l.own !== h.i && X.lordOf(l) === h.i) out.push(l); } return out; };
   // A shop's loan from the bank: at the start, or to carry it through a bad stretch. The money goes into the till; the
   // owner's household pays it back over five years (a T.BL entry, why 'shop'). Returns true if the bank said yes.
+  ST.saidNo = (b) => b.nol > 0 && ST.C.day - b.nol < 1096;
   ST.shopOwed = (h) => { let n = 0; const L = ST.T.BL; for (let i = 0; i < L.length; i++) if (L[i].h === h.i && L[i].why === 'shop') n += L[i].left; return n; };
-  ST.shopLoan = (p, pl, amt, cause) => {
-    const h = HH(p); if (!h || !(amt >= 500) || !X.bankAsk(p, amt, 'shop', cause)) return false;
+  // (Told no, an owner doesn't go back over the same shop for three years: b.nol. last: with the doors about to close they ask all the same.)
+  ST.shopLoan = (p, pl, amt, cause, last) => {
+    const h = HH(p), b = pl.biz; if (!h || !(amt >= 500) || (!last && ST.saidNo(b))) return false; if (!X.bankAsk(p, amt, 'shop', cause)) { ST.kset(b, 'nol').nol = ST.C.day; return false; }
     const mi = X.bankMgr(), e = mi >= 0 && mi !== p.id && cause > 0 && ST.T.ei[cause] ? ev('loan', [mi, p.id], { m: 2, c: [cause], p: pl.i, x: { amt: amt, bank: 1 } }) : -1;
     ST.mv('in', null, 'b', pl, amt, 'bankloan'); X.bankLend(h, p, amt, 60, 'shop', e);
     return true;

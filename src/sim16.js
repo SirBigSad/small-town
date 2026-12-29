@@ -501,8 +501,10 @@
   // A home's look at its stores, on its own day of the month (every fourth month in the town's past): only a grudge moves it
   // at once; a price or a taste moves one home in eight a month, and never more than a fifth of a shop's homes in a year (a
   // price war's street by street split aside). 'leftstore' when it had shopped there for real and something on record is why.
-  const putStore = (h, k, r) => {
-    const o = {}, s = h.shop; let n = 0; if (s) for (const x in s) if (x !== k) { o[x] = s[x]; n++; }
+  // The 4th word of a row is the day the home came to that store, 0 when it always has. Only a grudge makes it change again within
+  // five years, or a store that closes (HOLD): prices alone had sent a family back and forth.
+  const HOLD = 1826, putStore = (h, k, r) => {
+    const o = {}, s = h.shop; let n = 0; if (r && r.length < 4) r.push(0); if (s) for (const x in s) if (x !== k) { o[x] = s[x]; n++; }
     if (r) { o[k] = r; n++; } if (n) ST.kset(h, 'shop').shop = o; else if (s) ST.kdel(h, 'shop');
   };
   const homesAt = (T, l) => { let n = 0; for (let i = 0; i < T.H.length; i++) { const h = T.H[i]; if (!h.gone && h.m.length && ST.storeOf(T, h, l.k) === l.i) n++; } return n; };
@@ -511,14 +513,19 @@
     for (let j = 0; j < SKEYS.length; j++) {
       const k = SKEYS[j], r = choice(T, h, k, ad), was = ST.storeOf(T, h, k), old = h.shop ? h.shop[k] : null, L = openOf(T, k); if (!L.length) { if (old && was === -2) putStore(h, k, null); continue; } // (none here: the dollar store, or Milford)
       const to = r ? r[0] : L[0].i;
-      if (to === was) { if (r ? !old || old[0] !== r[0] || old[1] !== r[1] || old[2] !== r[2] : old) { if (r && r[2] > 0) X.hold(r[2]); putStore(h, k, r); } continue; }
+      if (to === was) {
+        if (r) { if (!old || old[0] !== r[0] || old[1] !== r[1] || old[2] !== r[2]) { if (r[2] > 0) X.hold(r[2]); putStore(h, k, [r[0], r[1], r[2], old && old[0] === to ? old[3] : 0]); } }
+        else if (old) { const d = old[0] === to ? old[3] : 0; if (!(d > 0 && C.day - d < HOLD)) putStore(h, k, null); else if (old[1]) putStore(h, k, [to, '', -1, d]); } // (nothing keeps them there any longer, but they have only just come)
+        continue;
+      }
       const l = was >= 0 ? T.L[was] : null, war = !!T.war && T.war.k === k, g = r && r[1] === 'g';
+      if (!g && old && old[0] === was && old[3] > 0 && C.day - old[3] < HOLD) continue;
       if (!g && !ch(1 - Math.pow(war ? 0.7 : 0.88, ST.coarse ? 4 : 1))) continue; // (in the past one look stands for four months)
       if (l && l.k === k && !war) {
         const b = l.biz; if (!b.lv || b.lv[0] !== C.y) ST.kset(b, 'lv').lv = [C.y, 0, homesAt(T, l)];
         if (b.lv[1] >= Math.max(1, Math.floor(b.lv[2] * 0.2))) continue; b.lv[1]++;
       }
-      const e = r && r[2] > 0 ? r[2] : -1; putStore(h, k, r);
+      const e = r && r[2] > 0 ? r[2] : -1; putStore(h, k, r ? [r[0], r[1], r[2], C.day] : [to, '', -1, C.day]);
       if (!l || l.k !== k || e < 0 || !(g || ch(0.2))) continue; X.hold(e);
       ev('leftstore', [ad[0].id], { m: 1, p: l.i, c: [e], x: { ln: ST.hhName(h), to: to, y: r[1], k: k }, f: 0 });
     }
@@ -547,7 +554,14 @@
   // comes out of b.cash and into the family's month (ST.mv 'tab'), and comes back when they pay ('tabpay'). A shop carries
   // no more than three tenths of its cash, and takes nobody new after three bad months running. Once a month a shop, from
   // businesses(), before its month is written down.
-  const TABMAX = 25, TABSHARE = 0.3, TABNEED = { grocery: 300, hardware: 60, feed: 90, bar: 50, pharmacy: 45 };
+  // A store that belongs to a chain has no book, as far as the company knows: whoever has worked there longest keeps one under the
+  // counter (ST.keeper; x.un on 'onbook'), and it is that person people owe, and thank. The diner and the garage carry people too.
+  // An owner calls in one tab a year at most (b.tcl, the day of the last one).
+  const TABMAX = 25, TABSHARE = 0.3, CALLY = 365, TABNEED = { grocery: 300, hardware: 60, feed: 90, bar: 50, pharmacy: 45, diner: 45, garage: 80 };
+  ST.keeper = (T, l) => {
+    if (l.own >= 0) return T.P[l.own]; if (!l.chain || !l.biz) return null; let b = null; for (let i = 0; i < l.biz.staff.length; i++) { const p = T.P[l.biz.staff[i]]; if (p.job && here(p) && !p.jail && T.day - p.b >= 7670 && (!b || p.job.since < b.job.since || (p.job.since === b.job.since && p.id < b.id))) b = p; } return b;
+  };
+  const callOk = (b) => !(b.tcl > 0 && ST.C.day - b.tcl < CALLY);
   ST.tabOwed = (b) => { let n = 0; if (b.tab) for (const i in b.tab) n += b.tab[i][0]; return n; };
   // Why a home is short this month, as events on record, the nearest first: on strike, a job lost, or the hard times it is
   // living through with the lost job behind them if there is one ([event, ...]); null when it is not short. Pure.
@@ -563,6 +577,7 @@
   const tabNeed = (T, h, k) => {
     if (k === 'grocery') return 1; if (k === 'bar') { for (let i = 0; i < h.m.length; i++) if (T.P[h.m[i]].drink >= 1 && T.day - T.P[h.m[i]].b >= 7670) return 0.8; return 0; }
     if (k === 'pharmacy') { for (let i = 0; i < h.m.length; i++) { const p = T.P[h.m[i]]; if (p.ill || (p.hc && p.hc.length)) return 0.8; } return 0; }
+    if (k === 'diner') return h.m.length < 3 ? 0.25 : 0.08; if (k === 'garage') return h.truck ? 0.18 : 0;
     if (k === 'feed') { const l = h.pl >= 0 ? T.L[h.pl] : null; return (l && l.k === 'farm') || ST.petOf(h, 'horse') ? 0.8 : 0; }
     return h.own ? 0.25 : 0;
   };
@@ -570,8 +585,8 @@
   const trusts = (o, p) => ST.aff(o, p) / 2 + p.rep / 3 + ST.famPts(p, 10) + (o.t[TR.kind] - 50) / 3 + Math.min(12, (ST.C.day - Math.max(p.b, p.arr || 0)) / 730) - (p.drink >= 2 ? 12 : 0) - (o.t[TR.amb] - 50) / 6;
   const tabPay = (l, h, r, amt) => { amt = Math.round(Math.min(amt, r[0])); if (amt < 1) return; ST.mv('h', h, 'b', l, amt, 'tabpay'); X.shopIn(l, amt); X.dbAdd(l, 'r', amt); r[0] -= amt; r[2] = ST.C.day; };
   const dropTab = (b, hi) => { const o = {}; let n = 0; for (const i in b.tab) if (+i !== +hi) { o[i] = b.tab[i]; n++; } if (n) b.tab = o; else ST.kdel(b, 'tab'); };
-  ST.tabMonth = (pl, owner) => {
-    const T = ST.T, C = ST.C, b = pl.biz, k = pl.k; let owed = 0, n = 0;
+  ST.tabMonth = (pl) => {
+    const T = ST.T, C = ST.C, b = pl.biz, k = pl.k, owner = ST.keeper(T, pl); let owed = 0, n = 0;
     if (b.tab) for (const i in b.tab) {
       const h = T.H[i], r = b.tab[i], hd = h.gone || !h.m.length ? null : ST.adults(h)[0]; if (!hd || !owner || hd === owner || h.m.indexOf(owner.id) >= 0) { dropTab(b, i); continue; } // (moved away with it, or married into it)
       const short = ST.shortEv(T, h) !== null;
@@ -579,7 +594,7 @@
       if (r[0] < 1) { dropTab(b, i); continue; }
       if (r[4] === 0 && C.day - r[2] > 90 && ch(0.3)) {
         const v = (owner.t[TR.kind] - 50) + ST.aff(owner, hd) / 3 - (owner.t[TR.amb] - 50) / 2 - b.red * 10 - (b.cash < 3000 ? 15 : 0) + rnd() * 50;
-        if (v < 0) callIn(T, C, pl, owner, h, hd, r); else if (v < 18) { r[4] = 1; r[5] = C.day; }
+        if (v < 0 && callOk(b)) callIn(T, C, pl, owner, h, hd, r); else if (v < 18) { r[4] = 1; r[5] = C.day; }
       } else if (r[4] && C.day - r[5] > 730 && C.day - r[2] > 365) { // never paid: written off, and not forgotten
         const e = ok(T, r[3]) ? r[3] : -1; if (e > 0 && r[0] >= 120 && ST.aff(owner, hd) < 20) { ST.bump1(owner, hd, -20, -30); if (ST.aff(owner, hd) < 0) owner.why['grudge' + hd.id] = e; if (r[0] >= 200 && ch(0.5)) ST.ffAdd(owner, hd, e); }
         dropTab(b, i); continue;
@@ -596,17 +611,17 @@
       const mon = TABNEED[k] * (0.55 + h.m.length * 0.17), amt = Math.round(mon * (0.35 + rnd() * 0.35) / 10) * 10; if (r && r[0] + amt > mon * 3) continue;
       if (owed + amt > b.cash * TABSHARE) continue;
       if (!r) {
-        if (n >= TABMAX || b.red >= 3 || (k === 'bar' && ST.barRule(pl, 'book')) || (e.length > 1 || JOBK[T.ei[e[0]].k] ? nd : nd * 0.11) < rnd()) continue; /* (hard times with no job lost behind them: most get by) */ const hd = ST.adults(h)[0]; if (!hd || trusts(owner, hd) < 6 + rnd() * 10) continue;
-        const id = X.hold(ev('onbook', [hd.id, owner.id], { m: 1, p: pl.i, c: e, x: { ln: ST.hhName(h), k: k }, f: 0 }));
+        if (n >= TABMAX || b.red >= 3 || (k === 'bar' && ST.barRule(pl, 'book')) || (e.length > 1 || JOBK[T.ei[e[0]].k] ? nd * 0.8 : nd * 0.07) < rnd()) continue; /* (hard times with no job lost behind them: most get by) */ const hd = ST.adults(h)[0]; if (!hd || trusts(owner, hd) < 6 + rnd() * 10) continue;
+        const ox = { ln: ST.hhName(h), k: k }; if (pl.own < 0) ox.un = 1; const id = X.hold(ev('onbook', [hd.id, owner.id], { m: 1, p: pl.i, c: e, x: ox, f: 0 }));
         const o = {}; if (b.tab) for (const j in b.tab) o[j] = b.tab[j]; o[i] = [amt, C.day, C.day, id, 0, 0]; ST.kset(b, 'tab').tab = o; n++; ST.bump1(hd, owner, 6, 4);
-        if (SHOPK[k]) putStore(h, k, [pl.i, 'b', id]); // (whoever carried them in a hard year has them for good)
+        if (SHOPK[k]) putStore(h, k, [pl.i, 'b', id, h.shop && h.shop[k] && h.shop[k][0] === pl.i ? h.shop[k][3] : 0]); // (whoever carried them in a hard year has them for good)
       } else r[0] += amt;
       owed += amt; ST.mv('b', pl, 'h', h, amt, 'tab'); X.dbAdd(pl, 'o', amt, 'c', amt);
     }
   };
   const callIn = (T, C, pl, owner, h, hd, r) => {
     const n = r[0], e = ev('tabcalled', [hd.id, owner.id], { m: 2, p: pl.i, c: [r[3]], x: { ln: ST.hhName(h), n: n, k: pl.k }, f: -2 });
-    if (h.sav > 0) tabPay(pl, h, r, h.sav * 0.5); r[3] = X.hold(e); r[4] = 2; r[5] = C.day;
+    ST.kset(pl.biz, 'tcl').tcl = C.day; if (h.sav > 0) tabPay(pl, h, r, h.sav * 0.5); r[3] = X.hold(e); r[4] = 2; r[5] = C.day;
     ST.adults(h).forEach((p) => { ST.bump1(p, owner, -20, -12); if (ST.aff(p, owner) < -20 && p.why['grudge' + owner.id] == null) p.why['grudge' + owner.id] = e; }); ST.mem(hd, e, -2);
     if (h.shop && h.shop[pl.k] && h.shop[pl.k][1] === 'b') putStore(h, pl.k, null);
   };
@@ -614,14 +629,14 @@
   // anything, and the family never forgets who did it. Else, with nobody left in the house, the estate pays what it can.
   const tabDeath = (p, h, e) => {
     const T = ST.T, left = h.m.map((i) => T.P[i]).filter((q) => q !== p && !q.d && age(q) >= 18), last = !left.length;
-    if (!last && (left.length > 1 || h.sav > 6000)) return;
+    if (!last && (left.length > 1 || h.sav > 12000)) return;
     for (const k in D.TABK) for (const l of openOf(T, k)) {
-      const b = l.biz, r = b.tab ? b.tab[h.i] : null, o = l.own >= 0 ? T.P[l.own] : null; if (!r || !o || o === p) continue;
+      const b = l.biz, r = b.tab ? b.tab[h.i] : null, o = r ? ST.keeper(T, l) : null; if (!r || !o || o === p) continue;
       if (r[0] >= 40 && here(o) && !o.jail && b.red < 6 && ch(clamp(0.5 + (o.t[TR.kind] - 50) / 90 + ST.aff(o, p) / 150 - (r[4] === 2 ? 0.35 : 0) - b.red * 0.06, 0.05, 0.95))) {
         const id = X.hold(ev('tornout', [p.id, o.id], { m: 3, p: l.i, c: [e, r[3]], x: { ln: ST.hhName(h), n: r[0], k: k }, f: 2 }));
         const fam = left.concat(p.kids.map((i) => T.P[i])).filter((q, i, a) => q && !q.d && here(q) && q !== o && age(q) >= 14 && a.indexOf(q) === i).slice(0, 8);
         const own = [o].concat(o.sp >= 0 ? [T.P[o.sp]] : [], o.kids.map((i) => T.P[i]).filter((q) => q && here(q) && age(q) >= 14)).slice(0, 4);
-        fam.forEach((q) => { own.forEach((x) => { if (x !== q && here(x)) ST.bump1(q, x, 30, x === o ? 20 : 10); }); ST.mem(q, id, 3); if (SHOPK[k] && age(q) >= 18 && HH(q)) putStore(HH(q), k, [l.i, 'b', id]); });
+        fam.forEach((q) => { own.forEach((x) => { if (x !== q && here(x)) ST.bump1(q, x, 30, x === o ? 20 : 10); }); ST.mem(q, id, 3); if (SHOPK[k] && age(q) >= 18 && HH(q)) { const s = HH(q).shop; putStore(HH(q), k, [l.i, 'b', id, s && s[k] && s[k][0] === l.i ? s[k][3] : 0]); } });
         dropTab(b, h.i);
       } else if (last) { if (h.sav > 0) tabPay(l, h, r, h.sav); dropTab(b, h.i); }
     }
@@ -681,6 +696,8 @@
     X.dbAdd(pl, 'o', amt);
   };
   const eqNew = (T, pl, it, amt) => { eqPay(T, pl, it[0], amt); it[1] = ST.C.y; it[2] = 0; if (it[3]) eqDone(T, it); if (it[0] === 'sign' && pl.biz.sgn) ST.kdel(pl.biz, 'sgn'); };
+  // Another name over the door: the dead letter goes with the old one.
+  ST.newSign = (pl) => { const b = pl.biz, it = b && b.eq ? b.eq.find((r) => r[0] === 'sign') : null; if (it && it[3]) eqDone(ST.T, it); if (b && b.sgn) ST.kdel(b, 'sgn'); };
   // Something gives out: c what finished it off (a heat wave, a storm), or nothing but age.
   const MEAT = { walkin: 1, cooler: 1 }, FOODK = { diner: 1, grocery: 1, bar: 1, pizza: 1, cafe: 1, bakery: 1 };
   ST.eqFail = (pl, it, c, hr) => {
@@ -731,10 +748,10 @@
   ST.inspect = (pl) => {
     const T = ST.T, C = ST.C, b = pl.biz, o = pl.own >= 0 ? T.P[pl.own] : null, E = eqOf(T, pl), L = [];
     for (let i = 0; i < E.length; i++) { const it = E[i]; if (it[0] === 'sign') continue; const over = C.y - eqDue(T, pl, it); L.push([it[3] ? 13 : over >= 0 ? Math.min(11, 4 + over * 1.5) : it[2] ? 3 : 0, it[0], it[3]]); }
-    if (o && o.t[TR.honest] < 50) L.push([(50 - o.t[TR.honest]) / 3, 'dates', 0]);
-    const cats = pl.k === 'diner' ? ST.colony(pl.i).length : 0; if (cats > 1) L.push([Math.min(12, cats * 1.5), 'cats', 0]);
+    if (o && pl.k !== 'bar' && pl.k !== 'alley' && o.t[TR.honest] < 45 && ch(0.4)) L.push([7 + (45 - o.t[TR.honest]) / 4, 'dates', 0]);
+    const cats = pl.k === 'diner' ? ST.colony(pl.i).length : 0; if (cats > 1 && ch(0.35)) L.push([Math.min(12, 5 + cats), 'cats', 0]); // (somebody fed them early, most years)
     let c = null; for (let i = 0; i < b.staff.length; i++) { const p = T.P[b.staff[i]]; if (p.job && COOK[p.job.role] && (!c || p.job.since < c.job.since)) c = p; } c = c || o; if (c && (c.js || 40) < 55) L.push([(55 - (c.js || 40)) / 4, 'kitchen', 0]);
-    let n = 100 - rnd() * rnd() * 22, top = null; for (let i = 0; i < L.length; i++) { n -= L[i][0]; if (L[i][0] >= 3 && (!top || L[i][0] > top[0])) top = L[i]; } n = Math.round(clamp(n, 41, 100));
+    let n = 100 - rnd() * rnd() * 22, top = null; for (let i = 0; i < L.length; i++) { n -= L[i][0]; if (L[i][0] >= 3 && (!top || L[i][0] > top[0])) top = L[i]; } n = Math.round(clamp(n, 41, 100)); if (n >= 94) top = null; // (nothing worth writing down)
     const x = { n: n, y: top ? top[1] : '' }; if (top && top[2] && ok(T, top[2])) x.cw = top[2]; else if (b.hs && ok(T, b.hs[3])) x.cw = b.hs[3];
     // Only the town's lowest of the year stays on record.
     let low = null; for (let i = 0; i < T.L.length; i++) { const l = T.L[i], h = l.biz && !l.biz.closed ? l.biz.hs : null; if (l !== pl && h && ST.year(h[1]) === C.y && (!low || h[0] < low[0])) low = h; }
@@ -767,8 +784,8 @@
   { const w1 = ST.wage; ST.wage = (p) => { const w = w1(p); if (!p.job || p.job.role === 'owner') return w; const b = ST.T.L[p.job.pl].biz; return b && b.cut ? w * 0.8 : w; }; }
   const worried = (T, C, pl, o) => {
     const b = pl.biz, t = o.t, O = [['wait', 8 + t[TR.trad] / 4]]; if (b.staff.some((i) => i !== pl.own) && !b.cut) O.push(['cut', 18 + (100 - t[TR.kind]) / 5]);
-    let big = -1; if (b.tab) for (const i in b.tab) { const r = b.tab[i], h = T.H[i]; if (r[4] < 2 && r[0] >= 40 && C.day - r[1] > 45 && !h.gone && ST.adults(h).length && (big < 0 || r[0] > b.tab[big][0])) big = +i; } if (big >= 0) O.push(['tab', 18 + (50 - t[TR.kind]) / 3 + t[TR.amb] / 6]);
-    if (HH(o) && (b.loan || 0) + ST.shopOwed(HH(o)) < 12000 && b.q > 35) O.push(['bank', 8 + t[TR.amb] / 4]);
+    let big = -1; if (b.tab && callOk(b)) for (const i in b.tab) { const r = b.tab[i], h = T.H[i]; if (r[4] < 2 && r[0] >= 40 && C.day - r[1] > 45 && !h.gone && ST.adults(h).length && (big < 0 || r[0] > b.tab[big][0])) big = +i; } if (big >= 0) O.push(['tab', 18 + (50 - t[TR.kind]) / 3 + t[TR.amb] / 6]);
+    if (HH(o) && !ST.saidNo(b) && (b.loan || 0) + ST.shopOwed(HH(o)) < 12000 && b.q > 35) O.push(['bank', 8 + t[TR.amb] / 4]);
     const c = X.ranked(O, (x) => x[1], 22)[0][0];
     if (c === 'cut') ST.kset(b, 'cut').cut = C.day;
     else if (c === 'tab') { const h = T.H[big]; callIn(T, C, pl, o, h, ST.adults(h)[0], b.tab[big]); if (b.tab[big] && b.tab[big][0] < 1) dropTab(b, big); }
@@ -931,7 +948,7 @@
   // The shop goes on to somebody else: what is still owed for it goes with it inside the family; else whoever is leaving pays
   // what they can, and the rest is let go. The rules of a bar were the old owner's.
   ST.newOwner = (pl, old, heir) => {
-    const T = ST.T, b = pl.biz; if (b.rules) ST.kdel(b, 'rules'); if (b.shk == null) return; const d = T.D[b.shk]; if (heir) { d.b = heir.id; return; }
+    const T = ST.T, b = pl.biz; if (b.rules) { ST.kset(b, 'orl').orl = ST.C.day; ST.kdel(b, 'rules'); } if (b.nol) ST.kdel(b, 'nol'); if (b.tcl) ST.kdel(b, 'tcl'); if (b.shk == null) return; const d = T.D[b.shk]; if (heir) { d.b = heir.id; return; }
     const h = HH(old); if (h && h.sav > 0) handOver(T, d, 'h', h, Math.round(h.sav * 0.5)); d[d.left > 0 ? 'bad' : 'paid'] = d.left > 0 ? 1 : ST.C.day; if (d.left > 0) d.fg = 1; ST.kdel(b, 'shk');
   };
   { const c0 = ST.closeBiz; ST.closeBiz = (pl, causes, kind, red) => {
@@ -941,7 +958,7 @@
   ST.hook('year', ST.oldNames = () => { // the old name goes when the last who knew the old owner does
     const T = ST.T, C = ST.C; for (let i = 0; i < T.L.length; i++) {
       const l = T.L[i], n = l.on; if (!n || !l.biz || l.biz.closed) continue; let some = C.day - n[1] < 40 * 365.25; if (some) { some = false; for (let j = 0; j < T.live.length && !some; j++) { const p = T.P[T.live[j]]; some = !p.aw && p.b < n[1] - 2190 && (p.arr || 0) < n[1]; } }
-      if (some) continue; l.was.push(l.n); l.n = n[0]; ST.kdel(l, 'on'); if (l.biz.sgn) ST.kdel(l.biz, 'sgn');
+      if (some) continue; l.was.push(l.n); l.n = n[0]; ST.kdel(l, 'on'); ST.newSign(l);
     }
   });
 

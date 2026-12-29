@@ -2037,3 +2037,9 @@ body.lefty .cdeck .dctrl { flex-direction: row; }
 /* the neon sign with a letter out (S19-B, D69) */
 .neon { letter-spacing: .06em; }
 .neon i { font-style: normal; opacity: .25; }
+/* names in a row keep their comma, the two chips at the counter wrap, and a lost dog's card says all of it (S18 and S19 review) */
+.nmc { white-space: nowrap; }
+.ctrchips .pchip { max-width: 100%; flex-shrink: 1; min-width: 0; border-radius: 22px; text-align: left; }
+.ctrchips .pchip > span { min-width: 0; overflow-wrap: anywhere; }
+.lostdog .ctext.lostat { margin: 0; padding: var(--s-3) 0; }
+.lostdog .lostat .tag { margin: 0 0 var(--s-2); }

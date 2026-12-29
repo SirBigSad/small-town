@@ -168,7 +168,7 @@
   // (by its largest) what is owed on the place, and from S14-B the price board (b, 100 = ordinary prices; by its highest). What is left of 'o' is upkeep, insurance and taxes.
   ['diner', 'bar', 'grocery', 'hardware', 'garage', 'farm', 'bakery', 'salon', 'alley', 'pizza', 'florist', 'thrift', 'cafe', 'feed', 'pharmacy', 'motel', 'dollar', 'trades', 'groomer', 'vet'].forEach((k) => { D.DB[k] = ['v', 's', 'i', 'o', 'g', 'w', 'p', 'l', 't', 'd', 'b']; });
   // The shops that carry families on the book (S19-A, D65): what went out on credit (part of 'o'), and what was paid off (part of 'i').
-  D.TABK = { grocery: 1, hardware: 1, feed: 1, bar: 1, pharmacy: 1 };
+  D.TABK = { grocery: 1, hardware: 1, feed: 1, bar: 1, pharmacy: 1, diner: 1, garage: 1 };
   Object.keys(D.TABK).forEach((k) => { D.DB[k].push('c', 'r'); });
   // [how much of a sale is the cost of the goods, how much of the upkeep (D.BIZ up) is the power bill].
   D.BOOKS = { diner: [.32, .4], bar: [.35, .3], grocery: [.7, .35], hardware: [.55, .25], garage: [.35, .25], farm: [.3, .1], bakery: [.3, .45], salon: [.12, .3], alley: [.15, .45], pizza: [.3, .4], florist: [.45, .3], thrift: [.1, .3], cafe: [.3, .35], feed: [.62, .2], pharmacy: [.62, .2], motel: [.08, .45], dollar: [.62, .3], trades: [.3, .15], groomer: [.12, .3], vet: [.25, .2] };

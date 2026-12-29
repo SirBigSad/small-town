@@ -1079,7 +1079,7 @@
       if (p.sex === 'f' && p.sp >= 0 && a < 55 && p.job.role !== 'owner' && h && h.sav > 0 && !wantsWork(p, C.y) && ch(0.012)) { ST.unhire(p); p.st = 'home'; return; }
       const pl = T.L[p.job.pl], yrs = (C.day - p.job.since) / 365;
       const ra = ST.tuneAt('retAge', C.y); // (the years' own age for stopping work, S8-D)
-      if (a >= ra - 1.5 && ch((a - ra + 3) * ST.TUNE.retire.v) && (p.job.role !== 'pastor' || a > 71)) {
+      if (a >= ra - 1.5 && ch((a - ra + 3) * ST.TUNE.retire.v) && (p.job.role !== 'pastor' || a > 71) && !(p.job.role === 'owner' && keepsOn(pl, p, a))) {
         const owner = p.job.role === 'owner';
         const e = ev('retired', [p.id], { m: owner || yrs > 25 ? 3 : 2, p: pl.i, x: { yrs: Math.round(yrs), role: p.job.role }, f: 1 });
         ST.lastShift(p, e); // the last shift after 20 years, Help wanted for a skill nobody else has (S4-C, sim8.js)
@@ -1177,6 +1177,15 @@
     // Short of what a shop needs to start (12,000): the rest from the bank, if the manager says yes (S3-B, R49).
     if (put < 12000 && ST.shopLoan) ST.shopLoan(p, lot, Math.round((12000 - put) / 500) * 500, e);
   };
+  // Somebody who has had this place already and handed it on. A farm or the mill had gone back and forth between a husband and
+  // wife every year: now, while nobody younger wants it, whoever has it keeps going (to eighty), and a place never goes back to
+  // somebody who stopped, but to a widow or a widower.
+  const hadIt = (pl, x) => !!x.last && x.last.pl === pl.i && x.last.role === 'owner';
+  const wouldRun = (pl, k) => here(k) && age(k) >= 21 && age(k) < 60 && !(k.job && k.job.role === 'owner') && (pl.k !== 'farm' || ST.farmWants(k)) && !hadIt(pl, k);
+  const keepsOn = (pl, p, a) => {
+    if ((pl.k !== 'farm' && pl.k !== 'mill') || a >= 80 || p.sp < 0 || !hadIt(pl, P(p.sp))) return false;
+    for (let i = 0; i < p.kids.length; i++) { const k = P(p.kids[i]); if (wouldRun(pl, k) && (!k.job || k.job.pl === pl.i || k.t[TR.amb] > 45)) return false; } return true;
+  };
   // Who takes over when an owner dies or retires.
   ST.succeed = (pl, old, cause) => {
     const T = ST.T, staff = pl.biz.staff.map(P);
@@ -1186,14 +1195,14 @@
     const shop = pl.k !== 'farm' && pl.k !== 'mill', late = ST.tuneAt('retAge', ST.C.y) - 4, near = (x) => shop && age(x) >= late;
     let heir = null, how = 'family';
     const sp = old.wid0 != null ? P(old.wid0) : old.sp >= 0 ? P(old.sp) : null;
-    const kids = old.kids.map(P).filter((k) => here(k) && age(k) >= 21 && age(k) < 60 && !(k.job && k.job.role === 'owner') && (pl.k !== 'farm' || ST.farmWants(k)) && !near(k)).sort((a, b) => (staff.indexOf(b) >= 0 ? 1 : 0) - (staff.indexOf(a) >= 0 ? 1 : 0) || b.t[TR.amb] - a.t[TR.amb]);
+    const kids = old.kids.map(P).filter((k) => wouldRun(pl, k) && !near(k)).sort((a, b) => (staff.indexOf(b) >= 0 ? 1 : 0) - (staff.indexOf(a) >= 0 ? 1 : 0) || b.t[TR.amb] - a.t[TR.amb]);
     if (kids.length && (staff.indexOf(kids[0]) >= 0 || !kids[0].job || kids[0].t[TR.amb] > 45)) heir = kids[0];
-    else if (sp && here(sp) && age(sp) < 68 && !near(sp) && !(sp.job && sp.job.role === 'owner')) heir = sp;
+    else if (sp && here(sp) && age(sp) < 68 && !near(sp) && !(sp.job && sp.job.role === 'owner') && (old.d || !hadIt(pl, sp))) heir = sp;
     else if (shop && !old.d && here(old) && T.ei[cause] && T.ei[cause].k === 'retired' && ST.shake(pl, old, cause)) return;
     else { const buyer = staff.filter((s) => HH(s) && HH(s).sav > 6000).sort((a, b) => a.job.since - b.job.since)[0]; if (buyer) { heir = buyer; how = 'bought'; ST.mv('h', HH(buyer), 'out', null, 5000, 'boughtshop'); } else if (shop && sp && here(sp) && age(sp) < 68 && !(sp.job && sp.job.role === 'owner')) heir = sp; }
     if (heir) {
       ST.unhire(heir); heir.job = { pl: pl.i, role: 'owner', since: ST.C.day }; heir.st = 'work'; delete heir.why.jobless; pl.own = heir.id;
-      const oldName = pl.n; if (D.BIZ[pl.k].own && how === 'bought') { pl.was.push(pl.n); pl.n = D.BIZ[pl.k].own(heir.ln); if (pl.on) ST.kdel(pl, 'on'); }
+      const oldName = pl.n; if (D.BIZ[pl.k].own && how === 'bought') { pl.was.push(pl.n); pl.n = D.BIZ[pl.k].own(heir.ln); if (pl.on) ST.kdel(pl, 'on'); ST.newSign(pl); }
       if (shop) ST.newOwner(pl, old, how === 'family' ? heir : null); // what was still owed for the place, and the house rules of a bar (S19-C)
       const tk = ev('tookover', [heir.id, old.id], { m: 3, c: [cause], p: pl.i, x: { how: how, was: oldName !== pl.n ? oldName : '' } });
       ST.X.took(pl, heir, old, how, cause);

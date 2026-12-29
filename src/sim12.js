@@ -422,7 +422,7 @@
     let l = null; ['pharmacy', 'grocery', 'hardware'].forEach((k) => { if (l) return; l = T.L.find((x) => x.k === k && x.biz && !x.biz.closed && !x.chain && x.own >= 0 && here(P(x.own))) || null; });
     if (!l) return;
     const o = P(l.own), h = HH(o), amt = 25000 + ri(20) * 1000, was = l.n, yrs = Math.floor((C.day - (o.job ? o.job.since : l.biz.open)) / 365.25);
-    ST.unhire(o); l.own = -1; l.n = CHAINN[l.k]; l.was.push(was);
+    ST.unhire(o); l.own = -1; l.n = CHAINN[l.k]; l.was.push(was); ST.newSign(l);
     const st = l.biz.staff.map(P).sort((a, b) => a.job.since - b.job.since)[0] || null; // whoever had been there longest costs the most
     const e = F.chained = X.hold(ev('chainbuy', [o.id].concat(st ? [st.id] : []), { m: 3, h: 10, p: l.i, c: [okE(T, F.bigbox) ? F.bigbox : X.hold(T.foundEv)], x: { amt: amt, was: was, nn: l.n, yrs: yrs, let: st ? st.id : -1 }, f: -1 }));
     ST.kset(l, 'chain').chain = e; if (h) ST.mv('in', null, 'h', h, amt, 'chainbuy'); ST.newOwner(l, o, null); if (l.on) ST.kdel(l, 'on'); // (still paying for it on a handshake: S19-C)
