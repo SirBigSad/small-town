@@ -350,19 +350,24 @@
   let WK = 1; // 2 while history is being written, when this runs every other week
   const chw = (x) => rnd() < x * WK;
   const HANDS = { quilt: 1, guitar: 1, piano: 1, wood: 1, engine: 1, paint: 1 }; // what arthritis takes away, a little at a time
+  // The names of somebody's hobbies in their order, kept on the bag itself under a symbol (never saved, never listed): asking the
+  // engine for them again every week was the dearest part of this. A new hobby goes in through newHb, which lets the list go.
+  const HBK = Symbol('hobbies'), hbKeys = (hb) => hb[HBK] || (hb[HBK] = Object.keys(hb));
+  ST.anyHb = (p) => hbKeys(p.hb).length > 0;
+  const newHb = (p, k) => { p.hb[k] = 8; p.hb[HBK] = null; };
   function hobbies(p, a) {
-    const hb = p.hb; let n = 0;
+    const hb = p.hb, ks = hbKeys(hb), n = ks.length;
     const stiff = p.hc.length && X.hasCond(p, 'arth');
     // Reserve 9 (PLAN 1.7.1): the cap is worked out only where it is read (it is pure: no dice), and a skill at its cap
     // of 100 or more is passed by without it. Same rolls in the same order.
-    for (const k in hb) { n++; const v = hb[k]; if (stiff && HANDS[k]) { if (v > 10) hb[k] = r1(v - WK * 0.15); } else if (v < 100) { const c = hcap(p, k); if (v < c && rnd() < 0.5) hb[k] = r1(v + WK * (0.5 + p.t[TR.wit] / 200) * (1 - v / c)); } }
+    for (let i = 0; i < n; i++) { const k = ks[i], v = hb[k]; if (stiff && HANDS[k]) { if (v > 10) hb[k] = r1(v - WK * 0.15); } else if (v < 100) { const c = hcap(p, k); if (v < c && rnd() < 0.5) hb[k] = r1(v + WK * (0.5 + p.t[TR.wit] / 200) * (1 - v / c)); } }
     if (p.job && p.js < 92) p.js = r1(p.js + WK * (0.07 + p.t[TR.wit] / 1200) * (p.md < -50 ? 0.5 : 1) * (p.tl > 40 ? ST.talFit(p, p.job.role) : 1)); // a low mood learns half as fast (S2-A); a gift for it a fifth faster (S4-C)
     if (a >= 9 && n < (a < 16 ? 1 : a < 35 ? 2 : 3) && chw(a < 18 ? 0.02 : 0.003)) {
       const par = p.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && x.hb);
       let k = null, by = null;
       if (par.length && ch(0.5)) { by = pick(par); const ks = Object.keys(by.hb).filter((x) => by.hb[x] > 40 && !hb[x]); if (ks.length) k = pick(ks); else by = null; }
       if (!k) { k = pick(HK); if (hb[k] || (stiff && HANDS[k]) || (k === 'bowl' && (X.hasCond(p, 'knees') || X.hasCond(p, 'back')))) return; }
-      hb[k] = 8;
+      newHb(p, k);
       if (by) { (p.hbBy = p.hbBy || {})[k] = by.id; ST.bump(p, by, 6, 4); const te = mom([p.id, by.id], D.TEACH[k], 'family'); if (k === 'hunt' && te > 0) p.why.huntby = X.hold(te); } // (a first deer cites who taught them, S5-C)
     }
   }
@@ -584,12 +589,12 @@
     const T = ST.T, sore = X.hasCond(p, 'knees') || X.hasCond(p, 'back'), pl = T.L[p.job.pl];
     const g = X.group('bowl');
     if (!sore && a < 66 && (!g || (g.m.length < D.GROUPS.bowl.max && g.m.indexOf(p.id) < 0)) && find('alley')) {
-      p.hb.bowl = Math.max(p.hb.bowl || 0, 22); if (g) joinG(g, p); p.n[3] = Math.min(100, p.n[3] + 10);
+      if (!p.hb.bowl) newHb(p, 'bowl'); p.hb.bowl = Math.max(p.hb.bowl, 22); if (g) joinG(g, p); p.n[3] = Math.min(100, p.n[3] + 10);
       mom([p.id], '{0} has been restless at ' + pn(pl) + '. ' + cap1(he(p)) + ' joined the Thursday league to have something to look forward to.', 'town', { p: find('alley').i, h: 20 });
       return;
     }
     const k = ['fish', 'garden', 'wood', 'read', 'cards'].filter((x) => !p.hb[x])[0];
-    if (k) { p.hb[k] = 8; p.n[3] = Math.min(100, p.n[3] + 8); mom([p.id], '{0} has been restless at ' + pn(pl) + '. Took up ' + D.HOBBY[k].toLowerCase() + ' on the weekends.', 'town'); }
+    if (k) { newHb(p, k); p.n[3] = Math.min(100, p.n[3] + 8); mom([p.id], '{0} has been restless at ' + pn(pl) + '. Took up ' + D.HOBBY[k].toLowerCase() + ' on the weekends.', 'town'); }
   }
   // A jobless man or woman calls in a favor from someone who owns a business.
   function jobFavor(p) {
@@ -709,12 +714,12 @@
     const j0 = p.job; let tg = null; // (whether the home is tight, worked out at most once a turn unless something changed)
     if (h && h.m[0] === p.id && h.sav < 1500 && (n[1] < 40 || (tg = tight(h))) && chw(0.008)) { askKin(p, h); tg = null; }
     // Adrift: the purpose bar is low, or retired with nothing at all to fill the days. Something to do: a new hobby.
-    const have = p.st === 'jobless' || p.st === 'retired' || p.st === 'home' ? Object.keys(p.hb).length : -1;
+    const have = p.st === 'jobless' || p.st === 'retired' || p.st === 'home' ? hbKeys(p.hb).length : -1;
     if (have >= 0 && (n[3] < 40 || (p.st === 'retired' && !have)) && chw(0.03)) {
       // Nothing a body can no longer do: no hand work with arthritis, no bowling on bad knees or a bad back.
       const stiff = X.hasCond(p, 'arth') || X.hasCond(p, 'hand'), sore = X.hasCond(p, 'knees') || X.hasCond(p, 'back');
       const can = have < 4 ? HK.filter((k) => !p.hb[k] && !(stiff && HANDS[k]) && !(sore && k === 'bowl')) : [];
-      if (can.length) { const k = can[Math.floor(rnd() * can.length)]; p.hb[k] = 8; n[3] = Math.min(100, n[3] + 12); mom([p.id], '{0} took up ' + D.HOBBY[k].toLowerCase() + (HANDS[k] ? ' to have something to do with {0h} hands.' : ' to fill the days.'), 'town'); }
+      if (can.length) { const k = can[Math.floor(rnd() * can.length)]; newHb(p, k); n[3] = Math.min(100, n[3] + 12); mom([p.id], '{0} took up ' + D.HOBBY[k].toLowerCase() + (HANDS[k] ? ' to have something to do with {0h} hands.' : ' to fill the days.'), 'town'); }
     }
     if (n[0] < 40 && p.job && chw(0.02)) {
       // Worn out: it shows at work.

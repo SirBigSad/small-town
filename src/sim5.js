@@ -468,7 +468,7 @@
     for (let i = 0; i < arguments.length; i++) {
       const k = arguments[i];
       if (typeof k === 'string') { let s = 0x811c9dc5; for (let j = 0; j < k.length; j++) s = Math.imul(s ^ k.charCodeAt(j), 0x01000193); h = hmix(h, s); h = hmix(h, k.length); n += 2; }
-      else { const v = +k || 0; h = hmix(h, v | 0); h = hmix(h, Math.floor(v / 4294967296) | 0); n += 2; }
+      else { const v = +k || 0, w = v | 0; h = hmix(h, w); h = hmix(h, w === v ? (w < 0 ? -1 : 0) : Math.floor(v / 4294967296) | 0); n += 2; }
     }
     h ^= n; h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
     return (h >>> 0) / 4294967296;

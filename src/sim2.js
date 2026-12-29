@@ -1492,6 +1492,9 @@
     p.ill = { k: k, until: until, ev: e, fate: fate, cost: ST.illCost(k) };
     ST.rumor('health', [p.id], e, HH(p) ? HH(p).m.slice() : [p.id]);
   }
+  // The most that having no doctor (2.1 in 1966), grief (2), conditions (3.3; 1 without any), a heat wave (1.6), 2020 (1.5), the creek (3), a cold
+  // house (1.4) and the month (1.2) can make of a week's chance together, over 52: 166 / 52, and some to spare.
+  const RISKMAX = 3.5;
   function health(p, a) {
     const T = ST.T, C = ST.C;
     if (p.ill) {
@@ -1510,10 +1513,13 @@
     }
     // Something is wrong and they are putting off the doctor (S16-B, D5: p.sy, sim18.js).
     if (p.sy !== null) { if (ST.syWeek(p)) { const s = p.sy; p.sy = null; named(p, a, s[0], ST.docFor(p), [s[2]], s[4], s[5]); } return; }
-    const doc = ST.docFor(p); // a doctor at the clinic (only on Tuesdays once the county cut the rest, S10-B, R74)
     let q = a < 30 ? ST.TUNE.ill.v : ST.TUNE.illo.v * Math.exp(ST.TUNE.illk.v * (a - 30));
     if (p.sex === 'm') q *= ST.tuneAt('illM', a); // men fall ill more (S7-D, Y4)
     if (a < 85) q *= medEra(ST.WY(C.y).med, ST.TUNE.illera.v); // and everyone more before medicine got better
+    // (The week's roll comes first: what else weighs on it, looked up below, never makes it more than RISKMAX times as likely,
+    // so nearly every week ends here without looking. The same roll as before, so the same town.)
+    const roll = rnd(); if (a < 106 && roll >= q * (1 + p.drink * 0.5) * (p.hc && p.hc.length ? RISKMAX : RISKMAX / 3)) return;
+    const doc = ST.docFor(p); // a doctor at the clinic (only on Tuesdays once the county cut the rest, S10-B, R74)
     q *= (1 + p.drink * 0.5) * (doc ? 1 : ST.noDoc(C.y)) * (p.grief > 150 && a > 70 ? 2 : 1) * ST.X.risk(p) * (ST.creekRisk ? ST.creekRisk(p) : 1) * ST.coldRisk(p, C); // (a house with no heat, S15-A; the creek below the mill, S3 review)
     // Winter is hardest on the old (S5-D, Y11: D.DMO, mean 1 over the year): the sudden deaths of those over 60 come
     // more in the cold months, while a long illness starts as often in any month (it ends months later, so weighting its
@@ -1522,7 +1528,7 @@
     // more of the roll there is a sudden death.
     const cw = a >= 60 && a < 106 ? ST.cal('die', C.m) : 1;
     if (a >= 106) q = 52; // past 106 the body gives out within weeks (S1.2-C, the law b-old: nobody lives past 110)
-    if (!ch(q * cw / 52)) return;
+    if (roll >= q * cw / 52) return;
     if (a > 45 && ch(0.5 / (cw * cw))) {
       // A long illness follows a long condition (I28): a weak heart gives out, bad lungs get worse.
       const fit = ST.X.hasCond(p, 'heart') ? ['a bad heart', 'heart'] : ST.X.hasCond(p, 'lungs') ? ['lung trouble', 'lungs'] : null, follows = fit && ch(0.7);

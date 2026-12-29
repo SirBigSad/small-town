@@ -484,7 +484,7 @@
     if (p.g) for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && !g.gone && !(g.sk && g.sk[p.id]) && meetsWeek(g)) { f += 2; break; } }
     if (t[TR.faith] > 60) f += 1;
     if (p.sp >= 0 && p.r[p.sp] && p.r[p.sp][0] > 50) f += 1;
-    if (p.hb) for (const k in p.hb) if (k) { f += 1; break; }
+    if (p.hb && ST.anyHb(p)) f += 1;
     // While the cause lasts, what eases it takes off at most half the week's rise (whole points); once the cause is
     // gone it all comes off, and time alone takes off one a week.
     d = d ? d - Math.floor(Math.min(f, d) / 2) : -(f || 1);
@@ -647,13 +647,15 @@
     return worryOf(p, T, a, 1);
   };
   const ok = (T, x) => (x != null && x > 0 && T.ei[x] ? x : -1);
+  // (The heaviest so far, kept outside the function: it is asked for everybody every week, so it makes nothing until the end.)
+  let wK = '', wE = -1, wO = -1, wS = 0;
+  const put = (k, sc, ev, o) => { if (sc > wS) { wS = sc; wK = k; wE = ev > 0 ? ev : -1; wO = o != null ? o : -1; } };
   function worryOf(p, T, a, fresh) {
-    let best = null, bs = 0;
-    const put = (k, sc, ev, o) => { if (sc > bs) { bs = sc; best = { k: k, ev: ev > 0 ? ev : -1, o: o != null ? o : -1 }; } };
+    wK = ''; wS = 0;
     const w = p.why, h = p.hh >= 0 ? T.H[p.hh] : null;
     if (p.job && p.job.pl === T.millId && p.job.role !== 'owner') { const e = millWorry(T, fresh); if (e) put('layoff', 75, e); }
-    const kin = [p.sp >= 0 && !p.sep ? p.sp : -1].concat(p.kids, p.pa);
-    for (let i = 0; i < kin.length; i++) { const q = kin[i] >= 0 ? T.P[kin[i]] : null; if (q && !q.d && !q.aw && q.ill && ok(T, q.ill.ev) > 0) { put('sick', 80, q.ill.ev, q.id); break; } if (i === 0 && q && q.sy !== null && !q.d && !q.aw && T.day - q.sy[1] > 13 && ok(T, q.sy[2]) > 0) put('sick', 60, q.sy[2], q.id); } // (a husband who won’t see the doctor about it: S16-B)
+    const nk = p.kids.length, kn = 1 + nk + p.pa.length; // (their husband or wife, the children, the parents)
+    for (let i = 0; i < kn; i++) { const id = i === 0 ? (p.sep ? -1 : p.sp) : i <= nk ? p.kids[i - 1] : p.pa[i - 1 - nk], q = id >= 0 ? T.P[id] : null; if (q && !q.d && !q.aw && q.ill && ok(T, q.ill.ev) > 0) { put('sick', 80, q.ill.ev, q.id); break; } if (i === 0 && q && q.sy !== null && !q.d && !q.aw && T.day - q.sy[1] > 13 && ok(T, q.sy[2]) > 0) put('sick', 60, q.sy[2], q.id); } // (a husband who won’t see the doctor about it: S16-B)
     const gm = ST.griefMax(p); if (gm > 100 && ok(T, w.grief) > 0) put('grief', 50 + gm / 6, w.grief);
     const r = secret(p);
     if (p.pill && ok(T, w.pills) > 0) put('secret', 72, w.pills);
@@ -681,7 +683,7 @@
     else if (head && h.sav < 2500 && kidsHome(p)) put('bills', 26, -1);
     if (p.job && p.job.role !== 'owner') { const l = T.L[p.job.pl], b = l && l.biz; if (b && !b.closed && !b.pub && b.red >= 3 && l.k !== 'mill') put('staff', 44, -1, l.own >= 0 ? l.own : -1); }
     if (h && h.m.length === 1 && p.wid != null && T.P[p.wid] && T.P[p.wid].d) { const d = T.P[p.wid]; put('alone', 32, d.dEv > 0 && T.ei[d.dEv] ? d.dEv : -1, d.id); }
-    return best;
+    return wK ? { k: wK, ev: wE, o: wO } : null;
   }
   // Have they told the one closest to them (a husband or wife they trust)? Never for a secret. Pure.
   ST.worryShared = (p, wo) => {

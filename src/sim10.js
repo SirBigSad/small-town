@@ -858,7 +858,7 @@
   });
   // A table key of ST.TUNE (rows [from, value]): the value of the last row at or below x, else 1 (S7-D: illM by age).
   // A row may end with an age it holds up to (S8-D: wedYoung by year, under 23): past it, 1.
-  ST.tuneAt = (key, x, a) => { const v = ST.TUNE[key].v; let out = 1; for (let i = 0; i < v.length; i++) if (x >= v[i][0]) out = a != null && v[i][2] != null && a >= v[i][2] ? 1 : v[i][1]; return out; };
+  ST.tuneAt = (key, x, a) => { const v = ST.TUNE[key].v; if (a == null) { for (let i = v.length - 1; i >= 0; i--) if (x >= v[i][0]) return v[i][1]; return 1; } let out = 1; for (let i = 0; i < v.length; i++) if (x >= v[i][0]) out = a != null && v[i][2] != null && a >= v[i][2] ? 1 : v[i][1]; return out; };
 
   // ======================= S8-A: babies don't always come easy (R40; I12), family secrets (R23) =======================
   // What each woman's body allows (40 to 99, from a hash, never saved): it scales the chance of a baby (sim2.js marriage).

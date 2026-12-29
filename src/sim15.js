@@ -53,6 +53,8 @@
   const atHome = (q, h) => q && here(q) && !q.jail && q.hh === h.i;
   // The day it starts to go downhill: when the illness begins, else two to six months before the end.
   ST.failDay = (a) => (a.fx.il ? a.fx.il : a.fx.life - 60 - Math.floor(ST.hashK(ST.T.seed, a.uid, 'fail') * 121));
+  // Has that day come? (The hash is only worked out in the months it can be.)
+  const failing = (a, day) => (a.fx.il ? day >= a.fx.il : day >= a.fx.life - 180 && day >= ST.failDay(a));
   // Why it is here, for an event that needs a cause: the day it came, else what brought its family here.
   const root = (a, h) => { const T = ST.T; if (okE(T, a.ev)) return a.ev; return h ? ST.hhRoot(T, h, null) : T.foundEv; };
 
@@ -293,8 +295,10 @@
   ST.feeder = (h) => { let b = null, v = -1; for (let i = 0; i < h.m.length; i++) { const p = P(h.m[i]); if (!here(p) || p.out || age(p) < 18) continue; const s = homeness(p); if (s > v) { b = p; v = s; } } return b; };
   // How close it would get to someone in the house in the end (D45): who feeds it, who walks it, who is home, children, and
   // people who like its kind; a chemistry nobody can explain; and it keeps clear of a drinker who yells.
-  const target = (a, p, feed, one) => {
-    const T = ST.T, y = age(p); let t = 28 + homeness(p) * 9 + (feed === p ? 17 : 0) + (a.k === 'dog' && X.rtHas(p, 'dog') ? 15 : 0) + (y >= 6 && y < 15 ? 10 : 0) + (y >= 5 ? (likes(p, a.k) ? 10 : NOPET(p) ? -14 : 0) : 0) + (a.by === p.id ? 8 : 0) + Math.floor(ST.hashK(T.seed, a.uid, p.id, 'bond') * 18);
+  // (That chemistry never changes, so it is kept on the pair's own row under a symbol: never saved, never read by anything else.)
+  const CHEM = Symbol('chemistry'), chem = (a, b) => (b[CHEM] === undefined ? (b[CHEM] = Math.floor(ST.hashK(ST.T.seed, a.uid, b[0], 'bond') * 18)) : b[CHEM]);
+  const target = (a, p, feed, one, b) => {
+    const T = ST.T, y = age(p); let t = 28 + homeness(p) * 9 + (feed === p ? 17 : 0) + (a.k === 'dog' && X.rtHas(p, 'dog') ? 15 : 0) + (y >= 6 && y < 15 ? 10 : 0) + (y >= 5 ? (likes(p, a.k) ? 10 : NOPET(p) ? -14 : 0) : 0) + (a.by === p.id ? 8 : 0) + chem(a, b);
     for (let i = 0; i < a.tt.length; i++) if (a.tt[i][1] === p.id) t += 5; // (S13-B: every trick they worked at together)
     if ((p.t[TR.temper] > 70 && p.drink >= 2) || hits(ST.T.H[a.hh], p)) t -= 45;
     if (a.k !== 'dog') t -= 8;
@@ -305,7 +309,7 @@
   const hits = (h, p) => { const e = h && h.hard != null ? ST.T.ei[h.hard] : null; return !!e && e.w[0] === p.id; };
   const bonds = (a, h) => {
     const feed = ST.feeder(h), t0 = top(a), one = t0 ? t0[0] : -1;
-    for (let i = a.bo.length - 1; i >= 0; i--) { const b = a.bo[i], q = P(b[0]); if (atHome(q, h)) { const t = target(a, q, feed, one); b[1] = b[1] < t ? Math.min(t, b[1] + 3) : Math.max(t, b[1] - 3); } else if (b !== t0) { b[1] -= 1; if (b[1] < 8 || q.d) a.bo.splice(i, 1); } }
+    for (let i = a.bo.length - 1; i >= 0; i--) { const b = a.bo[i], q = P(b[0]); if (atHome(q, h)) { const t = target(a, q, feed, one, b); b[1] = b[1] < t ? Math.min(t, b[1] + 3) : Math.max(t, b[1] - 3); } else if (b !== t0) { b[1] -= 1; if (b[1] < 8 || q.d) a.bo.splice(i, 1); } }
     for (let i = 0; i < h.m.length; i++) {
       const p = P(h.m[i]); if (!atHome(p, h) || age(p) < 2 || a.bo.some((b) => b[0] === p.id)) continue;
       if (a.bo.length < BOMAX) { a.bo.push([p.id, 10]); continue; }
@@ -710,7 +714,7 @@
       const l = h.pl >= 0 ? T.L[h.pl] : null;
       if (a.k === 'horse' && !(l && (l.k === 'farm' || l.z === 'creek'))) { const w = ST.feeder(h) || P(h.m[0]); ev('pet', [w.id], { m: 1, h: 11, c: [root(a, h)], x: { k: 'sold', n: a.n, a: a.k, an: a.i, sx: a.sx } }); goAway(a, -2); continue; }
       X.anSettle(a, C.day); bonds(a, h); pine(a, h); weigh(a, h);
-      if (!a.fx.fl && C.day >= ST.failDay(a)) {
+      if (!a.fx.fl && failing(a, C.day)) {
         a.fx.fl = C.day; a.bd[2] = 3; const q = P(ST.favOf(a)), w = q && atHome(q, h) ? q : ST.feeder(h) || P(h.m[0]);
         const fe = ev('failing', [w.id], { m: 1, h: 20, c: [root(a, h)], x: { n: a.n, a: a.k, an: a.i, sx: a.sx, il: a.fx.il ? 1 : 0, br: a.br, v: Math.floor(ST.hashK(T.seed, a.uid, 'how') * 3) } });
         if (a.fx.il) callVet(a, h, fe);
@@ -822,7 +826,7 @@
     for (let i = 0; i < T.A.length; i++) {
       const a = T.A[i]; if (a.d || a.hh !== -1 || a.i === T.tdog) continue;
       if (a.col >= 0 && (!back || back.i !== a.col)) { a.col = -1; a.hx.push([-1, C.day]); if (a.hx.length > 6) a.hx.splice(1, 1); } const from = a.hx.length ? a.hx[a.hx.length - 1][1] : a.g;
-      X.anSettle(a, C.day); weigh(a, null); if (!a.fx.fl && C.day >= ST.failDay(a)) a.fx.fl = C.day;
+      X.anSettle(a, C.day); weigh(a, null); if (!a.fx.fl && failing(a, C.day)) a.fx.fl = C.day;
       if (C.day >= a.fx.life) { a.d = C.day; a.gd = 0; thin(a); continue; }
       if (ch(a.k === 'dog' ? 0.1 : a.col < 0 ? 0.06 : C.day - a.b < 200 ? 0.03 : 0.003)) { // (a grown cat born wild hardly ever)
         const h = T.H[ri(T.H.length)]; let by = null; if (h && !h.gone && h.pl >= 0 && !h.tmp && h.an.length < 2 && !ST.hasPet(h, a.k)) for (let j = 0; j < h.m.length && !by; j++) { const p = P(h.m[j]); if (here(p) && age(p) >= 18 && p.t[TR.kind] > 45 && likes(p, a.k)) by = p; }
