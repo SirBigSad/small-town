@@ -1994,7 +1994,7 @@
   const rsnText = (T, e, a, b, code) => {
     const P = T.P, nm = (i) => (P[i] ? ST.full(P[i]) : 'somebody'), x = e.x || {};
     if (code === 'evicted' || e.k === 'evicted') return 'Put {his} family out of the house';
-    if (code === 'killing' || e.k === 'killing') return e.k === 'crash' ? 'Was drunk at the wheel in the wreck that killed ' + nm(e.w[1]) : 'Killed ' + nm(e.w[1]);
+    if (code === 'killing' || e.k === 'killing') return e.k === 'crash' ? 'Was drunk and driving in the wreck that killed ' + nm(e.w[1]) : 'Killed ' + nm(e.w[1]);
     if (code === 'stole') return P[e.w[1]] ? 'Took up with {his} ' + (P[e.w[1]].sex === 'm' ? 'husband' : 'wife') + ', ' + P[e.w[1]].fn : '';
     if (code === 'wrong') return e.k === 'confess' ? 'Let {A} be convicted of the ' + (ST.CASEWORD[x.k] || 'crime') : '';
     if (e.k === 'confront') return x.true ? 'Was seeing somebody else' : 'Got accused of an affair that never was';

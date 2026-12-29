@@ -159,7 +159,7 @@
   const INJACHE = [0, 14, 16, 22, 0];
   const injPain = (T, p, x) => { let v = INJACHE[x[3]]; if (v && x[0] === 'knee' && X.hasCond(p, 'knees')) v = 8; return v; };
   // Once a year, on the person's own day (ST.calDays): from fifty an old knee, hip, back or neck may come back; from
-  // sixty-five a limp may turn into a cane; and a knee or a hip can be replaced in Milford, from 1975, when there is the money.
+  // sixty-five a limp may turn into a cane; and a knee or a hip can be replaced in Milford, from 1975, when there is the money (never in the weeks of Thanksgiving and Christmas).
   const NEWJOINT = 3600; // 1990 dollars; Medicare or the insurance at work pays most of it
   const injYear = (T, p, C) => {
     const a = (C.day - p.b) / YR, L = p.inj;
@@ -169,7 +169,7 @@
       if (x[3] === 4 || a < 50) continue;
       if (x[3] === 0) { const y = C.day - x[1]; if (y > 1095 && ch(y > 7305 ? 0.13 : 0.05)) { x[3] = b; x[4] = C.day; if (b === 1) tdAdd(p, 'knee', x[2], 90); } continue; }
       if (x[3] === 1 && a >= 65 && ch(0.12)) { x[3] = 3; x[4] = C.day; }
-      if (b !== 1 || C.y < 1975 || a >= 84 || C.day - x[1] < 1095 || p.ill || p.out || p.jail || p.sy || tdHas(p, 'knee') || C.dow === 0 || C.dow === 6 || !ch(0.26)) continue;
+      if (b !== 1 || C.y < 1975 || a >= 84 || C.day - x[1] < 1095 || p.ill || p.out || p.jail || p.sy || tdHas(p, 'knee') || C.dow === 0 || C.dow === 6 || (C.m === 10 && C.d > 17) || (C.m === 11 && C.d > 16) || !ch(0.26)) continue;
       const h = p.hh >= 0 ? T.H[p.hh] : null; if (!h) continue;
       const cost = a >= 65 && C.y >= 1967 ? NEWJOINT / 4 : ST.insured(h) ? NEWJOINT / 5 : NEWJOINT; if (h.sav < cost + 1200) continue; // (not this year)
       const e = ev('replaced', [p.id], { m: 2, h: 9, c: [x[2]], x: { part: x[0], side: ST.injSide(T, p, x), yrs: Math.round((C.day - x[1]) / YR), amt: Math.round(cost) }, f: 1 });

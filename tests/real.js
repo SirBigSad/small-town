@@ -1796,7 +1796,7 @@ let playT = null;
       T.live.forEach((id) => { const p = T.P[id]; if (p.aw || (day - p.b) / 365.25 < 18 || !p.job || p.job.pl < 0) return; const w = ST.whereIs(p, day, 16), h = ST.HH(p);
         if (w.pl === p.job.pl && (!h || h.pl !== p.job.pl) && !/Thanksgiving/.test(w.act || '')) { S5P.work++; /* (dinner at the family farm one works on is dinner, not work) */ if (!OKW[T.L[p.job.pl].k] && S5P.bad.length < 5) S5P.bad.push(ST.full(p) + ' is ' + w.act + ' at ' + ST.plName(T.L[w.pl]) + ' at four on Thanksgiving ' + y); } });
       for (const k in T.tg || {}) { const t = T.tg[k], host = T.P[t.h]; if (t.y !== y || !host || !ST.HH(host)) continue; /* (a host who died that night has no home the day after) */ S5P.tables++; const hp = ST.HH(host).pl;
-        t.g.forEach((id) => { const q = T.P[id]; if (q.d || q.aw) return; S5P.seated++; const w = ST.whereIs(q, day, 16), z = ST.Z ? ST.Z.where(T, q, day, 16) : w, atWork = (q.job && w.pl === q.job.pl) || (q.ill && !q.d) || (q.out && T.E.some((e) => e.d >= day && e.w[0] === q.id && e.k !== 'thanksgiving')) /* (to the hospital that night or this morning: p.out has no first day, so yesterday reads as away too) */ || ((day - q.b) / 365.25 >= 16 && ST.homeBound(q, day, T));
+        t.g.forEach((id) => { const q = T.P[id]; if (q.d || q.aw) return; S5P.seated++; const w = ST.whereIs(q, day, 16), z = ST.Z ? ST.Z.where(T, q, day, 16) : w, atWork = (q.job && w.pl === q.job.pl) || (q.ill && !q.d) || ((day - q.b) / 365.25 >= 16 && ST.homeBound(q, day, T));
           if (!atWork && (w.pl !== hp || (z && z.pl !== hp)) && S5P.bad.length < 5) S5P.bad.push(ST.full(q) + ' sits at ' + ST.full(host) + '’s table but at four is ' + (z || w).act + ' (Thanksgiving ' + y + ')'); }); }
       watchMs += cpu() - w0;
     }

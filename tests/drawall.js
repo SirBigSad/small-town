@@ -118,6 +118,9 @@ function drawList(H) {
   T.L.filter((l) => l.k !== 'lot').forEach((l) => draw('history ' + l.i + ' ' + l.k, () => UI.history(A), () => { V.arg = l.i; }));
   T.P.filter((p) => ST.nameTrail(p).length > 2).slice(0, 8).forEach((p) => draw('names ' + ST.full(p), () => UI.person(A), () => { V.arg = p.id; V.tab = 'life'; }));
   T.P.filter((p) => p.sh && p.sh.length).slice(0, 20).forEach((p) => draw('mind ' + ST.full(p), () => UI.person(A), () => { V.arg = p.id; V.tab = 'mind'; }));
+  // (A shop sold on a handshake and not yet paid for: the page of both sides broke on it in build 35, night issue #76. Made up on
+  // a copy of the list, taken off again.)
+  if (adult && gone !== adult) { const D0 = T.D, b = T.P[T.live.find((i) => i !== adult.id)], l = T.L.find((x) => x.biz); T.D = (D0 || []).concat([{ a: adult.id, b: b.id, amt: 9000, left: 4000, d: T.day - 400, paid: 0, bad: 0, hs: l.i, ev: -1 }]); [adult, b].forEach((p) => draw('handshake ' + ST.full(p), () => UI.person(A), () => { V.arg = p.id; V.tab = 'mind'; })); T.D = D0; }
   T.follow.forEach((id) => draw('footprint ' + id, () => UI.person(A), () => { V.arg = id; V.tab = 'now'; }));
   [adult, kid].forEach((p) => draw('diary back ' + ST.full(p), () => UI.diary(A), () => { V.arg = p.id + ':' + (T.day - 20); }));
   T.H.filter((h) => !h.gone && h.hl && h.hl.length).slice(0, 10).forEach((h) => draw('heirlooms ' + h.i, () => UI.hh(A), () => { V.arg = h.i; }));

@@ -727,9 +727,9 @@
   const canHost = (T, p, C, t) => here(p) && !p.jail && !p.ill && ageAt(p, C.day) > (t && t.in ? 25 : 60) && p.hh >= 0 && T.H[p.hh] && T.H[p.hh].pl >= 0;
   const SEATS = 24;
   // A table: the host and husband or wife, then their family here; a table handed down (t.in) also seats the host's
-  // brothers and sisters and theirs, unless the family split. 24 chairs at most.
+  // brothers and sisters and theirs, unless the family split. 24 chairs at most. Whoever is in the hospital that day (p.out) has no chair.
   const tableOf = (T, t, host, seated, C) => {
-    const g = [], add = (q) => { if (g.length < SEATS && q && here(q) && !q.jail && !seated[q.id] && q.hh >= 0) { seated[q.id] = 1; g.push(q.id); return true; } return false; };
+    const g = [], add = (q) => { if (g.length < SEATS && q && here(q) && !q.jail && (q === host || !q.out || q.out[0] < C.day) && !seated[q.id] && q.hh >= 0) { seated[q.id] = 1; g.push(q.id); return true; } return false; };
     add(host); const sp = host.sp >= 0 ? T.P[host.sp] : null; if (sp) add(sp);
     if (t.in) for (let i = 0; i < 2; i++) if (host.pa[i] >= 0) add(T.P[host.pa[i]]); // the old mother at her daughter's table
     const seen = {}, ds = descHere(T, host, sp, [], seen);

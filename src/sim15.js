@@ -231,7 +231,7 @@
     if (ch(ST.WY(C.y).fix * 0.7)) a.fixd = 1; else if (L.length < 3 && C.day - a.b < 2400 && ch(0.35)) a.fx.lit = C.day + 330 + ri(500);
   };
   // A mother in town with young of this kind still to place, the oldest litter first; never the house that asks. null: none.
-  const waiting = (T, k, h) => { let b = null, bd = 1e9; const day = ST.C.day; for (let i = 0; i < T.A.length; i++) { const a = T.A[i]; if (!a.lt || a.d || a.k !== k || a.hh < 0 || a.hh === h.i) continue; const r = a.lt[a.lt.length - 1]; if (r[3] > 0 && day - r[0] >= WEANED - 10 && r[0] < bd) { b = a; bd = r[0]; } } return b; };
+  const waiting = (T, k, h) => { let b = null, bd = 1e9; const day = ST.C.day; for (let i = 0; i < T.A.length; i++) { const a = T.A[i]; if (!a.lt || a.d || a.k !== k || a.hh < 0 || a.hh === h.i || !T.H[a.hh].m.length) continue; /* (the last of that house left this week, and the dog is not rehomed yet: nobody there to give one away, night issue #75) */ const r = a.lt[a.lt.length - 1]; if (r[3] > 0 && day - r[0] >= WEANED - 10 && r[0] < bd) { b = a; bd = r[0]; } } return b; };
   // One of hers goes to a home (h, taken by by): it has a mother and, mostly, a father on record, and looks and acts like them.
   const pupHome = (ma, h, by) => {
     const T = ST.T, C = ST.C, r = ma.lt[ma.lt.length - 1], pa = r[2] >= 0 ? ST.animal(r[2]) : null, mh = T.H[ma.hh], keep = mh === h, giver = owner(ma, mh), k = ma.k; r[3]--;
