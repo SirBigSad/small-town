@@ -229,7 +229,10 @@ function run(seed) {
     // with 340 to 370 people. The owner's "I'm not too worried about speed and size".)
     // (PREP before S14: it had crept to 16.2 to 17.4 MB. The record is written as rows and old dead talk forgets where it
     // was heard, ST.packLight: about 14 MB again, with nothing lost that a screen shows.)
-    if (packKB > 15 * 1024) if (!stop(y, 'the save is ' + packKB + ' KB, over 15 MB')) return false;
+    // (18 MB from S20: at S19 200 years ended at 13.5 to 14.1 MB. The long dead's needs, fears and empty school days went, 0.2 MB,
+    // the last there was that no screen shows; the rest is lives and what happened in them, and S20 and S21 add more of both.
+    // The owner's wish on size again: "I'm not too worried about speed and size".)
+    if (packKB > 18 * 1024) if (!stop(y, 'the save is ' + packKB + ' KB, over 18 MB')) return false;
     const msDay = Math.round(median(ms.slice(-5)) * 1000) / 1000;
     const sum = (k) => yearly[k].slice(-5).reduce((a, x) => a + x, 0);
     const row = [ST.year(T.day), n.people, n.households, n.age0_17, n.age18_64, n.age65, sum('births'), sum('deaths'), sum('weddings'), n.shops, n.budget, n.bank, n.surnames, n.cousins1, n.cousins2, n.open, packKB, saveMs, msDay];

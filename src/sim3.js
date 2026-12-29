@@ -1230,8 +1230,8 @@
   // The list of names in use is saved too: a reopened town must pick the same names as one left running.
   ST.pack = () => JSON.stringify(ST.plainTown(ST.T));
   // The lighter save the app writes. Everything is the same as ST.pack except three things nothing reads any more:
-  // people who died more than 30 years ago drop what only the living use (their reasons, what they were after and
-  // their old commitments; their ties, memories and favors stay, because obituaries and pages still show them),
+  // people who died more than 30 years ago, here or away, drop what only the living use (their reasons, needs and fears, what
+  // they were after, their old commitments, and that they had no best friend at school; their ties, memories and favors stay, because obituaries and pages still show them),
   // and talk that started more than ten years ago and has died down (all talk does within 520 days) forgets who
   // heard it and where. The screens are the same whether or not the app has been reopened (tests/screens.js compares them;
   // UI.rumor says so for old talk either way). A town opened from it goes on exactly like one left running
@@ -1277,7 +1277,8 @@
   };
   ST.packLight = () => {
     const T = ST.T, cut = T.day - ST.LONG, rcut = T.day - 3650, D = T.day;
-    const short = (p) => { if (!p.d || p.d > cut || p.aw) return p; const q = Object.assign({}, p); q.why = {}; q.goal = null; q.com = null; return q; };
+    const none = (c) => { for (const k in c) if (c[k] !== -1) return false; return true; };
+    const short = (p) => { if (!p.d || p.d > cut) return p; const q = Object.assign({}, p); q.why = {}; q.goal = null; q.com = null; q.n = 0; q.fear = ''; if (q.ch && none(q.ch)) q.ch = {}; return q; };
     const o = ST.plainTown(T, (k, v) => {
       if (k === 'rd') return null;
       if (k === 'P') return T.P.map((p) => { const q = ST.slim(short(p)); if (q.r) q.r = tiesOut(q.r, D); return q; });
