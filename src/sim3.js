@@ -493,6 +493,7 @@
       if (h.gone || !h.m.length || 1 + h.i % 28 !== C.d) return;
       const mem = h.m.map(P), mo = ST.X.hhMoney(h, C.day), drinkers = mo.drinkers; // money in and out: sim4.js
       if (h.mort > 0) h.mort--;
+      if (mo.jn) ST.jarEat(h, mo.jn); // (jars off the shelf: S21-B, D94, sim17.js)
       // The bills first. Most of what is left gets spent too, at the shops, on the kids, on a night out; careful families
       // put more by, and money in the bank gets spent a little at a time. Then, now and then, a bill nobody planned for.
       const bill = ch(0.03) ? 600 + ri(30) * 100 : 0;

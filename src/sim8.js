@@ -1165,9 +1165,11 @@
     ST.lostHunter(T, C, hunters, e); // someone overdue on the Monday (S8-C, R44)
     // The buck.
     let best = null, bv = -1; for (let i = 0; i < hunters.length; i++) { const v = hunters[i].hb.hunt * (0.3 + 1.2 * ST.rnd()); if (v > bv) { bv = v; best = hunters[i]; } }
-    const pts = clamp(5 + Math.round(bv / 35) + ri(3), 6, 12), wl = wallLot(T);
+    // (S21-B, D58, sim15.js: the herd, and the big one, when it was him.)
+    const bg = ST.buckDay(T, C, hunters, best, e), pts = bg >= 0 ? 14 + ri(4) : clamp(5 + Math.round(bv / 35) + ri(3), 6, 12), wl = wallLot(T);
     // (In the past a buck is m 1: kept while it is on the wall, let go with its opener once it comes down.)
-    const be = ev('buck', [best.id], { m: ST.coarse ? 1 : 2, p: wl ? wl.i : undefined, h: 7, c: [e], x: { pts: pts, wall: wl ? 1 : 0 } });
+    const be = ev('buck', [best.id], { m: ST.coarse ? 1 : 2, p: wl ? wl.i : undefined, h: 7, c: [e], x: bg >= 0 ? { pts: pts, wall: wl ? 1 : 0, big: bg } : { pts: pts, wall: wl ? 1 : 0 } }); if (bg >= 0) ST.buckShot(T, C, hunters, best, e);
+    if (HH(best)) ST.kset(HH(best), 'jar').jar = Math.min(90, (HH(best).jar || 0) + 10); // (venison, put up: S21-B, D94)
     best.rep = clamp(best.rep + 3, -100, 100); best.n[3] = Math.min(100, best.n[3] + 15);
     if (wl) { const w = wl.wall || (ST.kset(wl, 'wall').wall = []); if (!T.ei[be].keep) T.ei[be].keep = 2; /* (2: kept for the wall alone; anything citing it makes it 1) */ w.push([best.id, pts, C.y, be]); if (w.length > 8) letGo(T, w.shift()[3]); }
     // The feed store's day (corn, salt licks, orange vests).
@@ -1196,11 +1198,12 @@
   };
   ST.hook('day', (C) => { if (C.m === 10 && C.dow === 6 && C.d <= 7) opener(ST.T, C); });
   // A deer on the county road after dark, in November and December (rare): a wreck at the bend.
-  // (On a day of the month from a hash, S5-D: not every deer on the 1st.)
+  // (On a day of the month from a hash, S5-D: not every deer on the 1st.) As often as there are deer (S21-B, D58), and on
+  // Route 9 by the feed store too.
   ST.hook('day', (C) => {
-    if (C.m !== 10 && C.m !== 11) return; const T = ST.T; if (C.d !== 1 + Math.floor(ST.hashK(T.seed, 'deer', C.y, C.m) * 28) || !ch(0.06)) return;
+    if (C.m !== 10 && C.m !== 11) return; const T = ST.T; if (C.d !== 1 + Math.floor(ST.hashK(T.seed, 'deer', C.y, C.m) * 28) || !ch(0.06 * ST.deerX() * (ST.TEST.deer || 1))) return;
     const p = T.P[T.live[ri(T.live.length)]]; if (!here(p) || p.jail || ageAt(p, C.day) < 17 || ageAt(p, C.day) > 80 || !ST.drives(p)) return;
-    const e = ST.crash(p, false, { at: 'county', h: 17 + ri(6) }); if (e > 0 && T.ei[e]) { T.ei[e].x.deer = 1; ST.verDeer(T.ei[e]); }
+    const e = ST.crash(p, false, { at: ST.hashK(T.seed, 'deerat', C.y, C.m) < 0.35 ? 'route9' : 'county', h: 17 + ri(6) }); if (e > 0 && T.ei[e]) { T.ei[e].x.deer = 1; ST.verDeer(T.ei[e]); }
   });
 
   // ---------- Every argument starts on a porch (S5-C, R66) ----------

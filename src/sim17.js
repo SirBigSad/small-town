@@ -647,7 +647,7 @@
     { k: 'less', ok: (h, ad) => [4 + ad[0].t[TR.trad] / 6, null], do: (h, ad, mo, w, x) => { const y = ST.C.y, L = LESS.filter((r) => y >= r[1] && y <= r[2] && (r[0] !== 'heat' || ST.C.m >= 9 || ST.C.m <= 3) && (r[0] !== 'walk' || h.truck) && (r[0] !== 'milk' || h.m.some((i) => age(P(i)) < 12))); x.v = L[ri(L.length)][0]; ST.mv('in', null, 'h', h, 90, 'saved'); } }
   ];
   ST.shortMonth = (h, ad, mo, mem) => {
-    const T = ST.T, C = ST.C; if (h.sav > mo.out * 1.2 || h.sav < -9000 || (h.sm !== undefined && C.day - h.sm < 720) || (mo.inc - mo.out > mo.out * 0.35 && h.sav > 0) || !ch(0.035 * (ST.TEST.short || 1))) return;
+    const T = ST.T, C = ST.C; if (h.sav > mo.out * 1.2 || h.sav < -9000 || (h.sm !== undefined && C.day - h.sm < 720) || (mo.inc - mo.out > mo.out * 0.35 && h.sav > 0) || !ch(0.035 * ST.shelfX(h) * (ST.TEST.short || 1))) return; // (a full shelf keeps most of them away: S21-B, D94)
     const c = ST.tightCause(h, mem, ad); if (!c) return;
     let best = null, bv = -1; const can = []; for (let i = 0; i < ST.SHORTWAYS.length; i++) { const w = ST.SHORTWAYS[i], r = w.ok(h, ad, mo); if (!r) continue; const v = r[0] + rnd() * 34; can.push([r[0], w.k]); if (v > bv) { bv = v; best = [w, r[1]]; } }
     const w = best[0], who = best[1] && best[1].hist ? P(best[1].own) : best[1] && best[1].b !== undefined && best[1].hh === h.i ? best[1] : ad[0], kin = w.k === 'kin' ? best[1] : null;
@@ -1164,7 +1164,8 @@
   ST.foodLb = (h) => { const L = h.dish; if (!L) return 0; let n = 0; for (let i = 0; i < L.length; i++) n += D.DISHES[L[i][0]][1]; n = n > 10 ? 10 : n < -10 ? -10 : n; return h.sav < 0 ? n * 0.5 - 4 : n; };
   // How much a home buys at the grocery next to the same home anywhere (sim4.js, sim16.js): beans in a bad month, a pot roast on
   // Sunday otherwise; nobody to cook eats out of cans and at the diner. About 1 over the whole town.
-  ST.tableX = (h) => (h.sav < 0 ? 0.9 : ST.cookOf(h) ? 1.02 : 0.86);
+  // Less again while the garden comes in, and while there are jars to open (S21-B, D94).
+  ST.tableX = (h) => (h.sav < 0 ? 0.9 : ST.cookOf(h) ? 1.02 : 0.86) * (h.jar > 0 && (ST.C.m < 4 || ST.C.m > 9) ? 0.93 : ST.C.m > 5 && ST.C.m < 9 && h.pl >= 0 && ST.T.L[h.pl].gdn ? 0.95 : 1);
   // The day of the week they do the shopping (display: the errands in close.js). Thursday to Saturday for most. Pure.
   const GDAYS = [5, 6, 6, 4, 5, 3, 2, 1];
   ST.groceryDay = (h) => GDAYS[Math.floor(ST.hashK(ST.T.seed, h.i, 'grocery') * 8)];
@@ -1179,6 +1180,107 @@
     try { for (let i = 0; i < T.H.length; i++) { const h = T.H[i]; if (h.gone || !h.m.length) continue; if (!h.ch && shared(h)) dealt(T, h, h.since || T.day); if (!h.dish) setTable(T, h); } } finally { ST.C = was; }
   };
   { const s = X.VSTEP[27]; X.VSTEP[27] = (T) => { if (s) s(T); v27(T); }; }
+  }
+
+  // ======================= S21-B: gardens and the canning shelf (D94) =======================
+  // l.gdn, a garden behind a house: [who keeps it, 1 a few rows to 3 half the yard, since what year, the last year it was
+  // planted, what got at it this year (GOT: 1 frost, 2 deer, 4 raccoons, added up), that frost's 'frostkill' or -1]. It is
+  // theirs only while they live there (ST.gardenOf). Somebody bold plants on their own day in April and may lose it to a late
+  // frost ('frost', a root, from the day's own low: ST.C.day's T.wx); the careful plant in May. Picked in September by the
+  // rain and the heat of the summer (T.wxl): the rest goes to the neighbors, or into jars.
+  // l.asp: the asparagus bed of a gardener who is gone, [who, since what year]: it still comes up. (Seen only.)
+  // h.jar: quarts on the shelf, 90 at most. From November to April a home eats from them and buys that much less
+  // (ST.jarSave, X.hhMoney's jr and jn), a home with nothing left faster; a full shelf (FULL) keeps most short months away.
+  // The simulation reads all of it: any change here changes towns, raise ST.SIM.
+  {
+  const FULL = ST.JARFULL = 20, JARMAX = 90, QUART = 2.5, WINTER = [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1];
+  const keeps = (p, h) => here(p) && !p.d && !p.jail && p.hh === h.i && age(p) < 88 && !(p.ill && p.ill.k !== 'the flu') && !p.out;
+  const yardOk = (l) => l.k === 'home' || l.k === 'farm';
+  // The garden that is really there: its row, or null when whoever kept it has moved, died or never planted this year. Pure.
+  ST.gardenOf = (l, y) => { const g = l && l.gdn; if (!g || !l.hh.length) return null; const p = P(g[0]); return !p || p.d || p.aw || p.hh < 0 || ST.T.H[p.hh].pl !== l.i || (y != null && g[3] !== y) ? null : g; };
+  const skill = (p) => (p.hb && p.hb.garden) || 0;
+  // Who would take one up: whoever gardens, else somebody set in the old ways. How likely, by who they are and the year.
+  const digs = (p, y) => { const s = skill(p), v = (s > 25 ? 0.5 : s > 0 ? 0.3 : 0) + Math.max(0, p.t[TR.trad] - 52) / 170; return v * clamp(1.35 - (y - 1950) / 110, 0.6, 1.35); };
+  const bold = (T, p) => ST.hashK(T.seed, p.id, 'early') < 0.75 - p.t[TR.nerve] / 110;
+  const april = (T, C, h, l) => {
+    const g = l.gdn; let p = g ? P(g[0]) : null;
+    if (g && !keeps(p, h)) {
+      let b = null, bv = 0.12; for (let i = 0; i < h.m.length; i++) { const q = P(h.m[i]); if (q === p || age(q) < 18 || !keeps(q, h)) continue; const v = digs(q, C.y) + (q.sp === p.id || q.wid === p.id || q.pa.indexOf(p.id) >= 0 ? 0.1 : 0); if (v > bv) { bv = v; b = q; } }
+      if (b) { g[0] = b.id; if (!(b.sp === p.id || b.wid === p.id || b.pa.indexOf(p.id) >= 0)) { if (C.y - g[2] >= 6 && !l.asp) ST.kset(l, 'asp').asp = [p.id, g[2]]; g[2] = C.y; } }
+      else if (p.hh === h.i && !p.d && !p.jail) return; // (laid up: nothing goes in this year)
+      else { if (C.y - g[2] >= 6) ST.kset(l, 'asp').asp = [p.id, g[2]]; ST.kdel(l, 'gdn'); }
+      p = b;
+    }
+    if (!l.gdn) {
+      if (!ch(0.45)) return; let b = null, bv = 0; for (let i = 0; i < h.m.length; i++) { const q = P(h.m[i]); if (age(q) < 21 || !keeps(q, h)) continue; const v = digs(q, C.y); if (v > bv) { bv = v; b = q; } }
+      if (!b || !ch(Math.min(0.9, bv * (h.sav < 1500 ? 1.3 : 1)))) return; p = b;
+      ST.kset(l, 'gdn').gdn = [p.id, l.k === 'farm' ? 3 : 1 + (ST.hashK(T.seed, l.i, 'plot') < 0.45 ? 1 : 0) + (h.m.length > 4 ? 1 : 0), C.y, 0, 0, -1];
+    }
+    if (bold(T, p)) { l.gdn[3] = C.y; l.gdn[4] = 0; l.gdn[5] = -1; }
+  };
+  // What the summer was like for tomatoes, from the last ninety days of the log: too little rain, or far too much, or heat.
+  const summer = (T) => { const w = T.wxl || ''; let r = 0, hot = 0; for (let i = Math.max(0, w.length - 90); i < w.length; i++) { const k = w.charCodeAt(i); if (k === 114 || k === 116) r++; else if (k === 104) hot++; } return clamp((r < 16 ? 0.55 : r < 22 ? 0.8 : r > 45 ? 0.75 : 1) - hot * 0.015, 0.35, 1); };
+  ST.gardenYear = summer;
+  // The ones who put it up in jars: the old way, less every year. A freezer does it now.
+  const canner = (h, p, y) => { let t = p.t[TR.trad]; for (let i = 0; i < h.m.length; i++) { const q = P(h.m[i]); if (age(q) >= 40 && q.t[TR.trad] > t) t = q.t[TR.trad]; } return clamp(0.3 + (t - 45) / 130 + (1980 - y) / 210 + (h.sav < 1500 ? 0.12 : 0), 0.05, 0.75); };
+  const pick9 = (T, C, h, l) => {
+    const g = l.gdn; if (!g || g[3] !== C.y) return; const p = P(g[0]); if (p.d || p.hh !== h.i) return;
+    let n = g[1] * 44 * (0.65 + skill(p) / 160) * summer(T); if (g[4] & 1) n *= 0.55; if (g[4] & 2) n *= 0.6; if (g[4] & 4) n *= 0.8; if (p.ill || p.out) n *= 0.5;
+    const up = Math.min(JARMAX, Math.round((h.jar || 0) * 0.6 + n * canner(h, p, C.y))); if (up > 0) ST.kset(h, 'jar').jar = up; else if (h.jar) ST.kdel(h, 'jar');
+    p.n[3] = Math.min(100, p.n[3] + 6); if (p.hb && p.hb.garden && p.hb.garden < 90) p.hb.garden = Math.round((p.hb.garden + 1.5) * 10) / 10;
+    // The rest goes over the fence, wanted or not.
+    const rest = Math.round(n * (1 - canner(h, p, C.y))); if (rest < 14 || p.t[TR.kind] < 35 || T.H.length < 2) return;
+    const nb = ST.nbAdults(p); let to = null, k = 0; for (let i = 0; i < nb.length && k < 6; i++) { const q = nb[i]; if (!(ST.aff(q, p) > -20)) continue; ST.bump(q, p, 3, 2); k++; if (!to || ST.aff(q, p) > ST.aff(to, p)) to = q; }
+    if (to && !ST.coarse && ch(0.3)) ev('moment', [p.id, to.id], { m: 1, h: 17, p: l.i, c: [ST.hhRoot(T, h, null)], x: { t: rest > 30 ? GIVE[ri(GIVE.length)].replace('#', String(rest)) : GIVES[ri(GIVES.length)], c: 'family' }, f: 1 });
+  };
+  const GIVE = ['{0} gave away # zucchini. People on that street started locking their cars.', '{0} left a sack of zucchini on {1}’s porch, rang the bell and ran. That makes # so far.', '{0} gave {1} tomatoes, beans and more squash than anybody asked for.'], GIVES = ['{0} brought {1} the first ripe tomatoes.', '{0} passed a basket of beans over the fence to {1}.'];
+  // Deer and raccoons get in, on a summer day of the home's own (sim15.js: how many deer, which streets the raccoons have found).
+  const july = (T, C, h, l) => {
+    const g = l.gdn; if (!g || g[3] !== C.y) return; const dog = h.an.length && ST.hasPet(h, 'dog'), edge = l.k === 'farm' || l.z === 'creek' || /Ridge|Orchard|Creek/.test(l.st || '');
+    const d = (edge ? 0.3 : 0.09) * ST.deerX() * (dog ? 0.4 : 1), r = ST.coonSt(T, l.st, C.y) ? 0.3 * (dog ? 0.5 : 1) : 0.02, u = rnd(); const w = u < d ? 2 : u < d + r ? 4 : 0; if (!w) return; g[4] |= w;
+    if (!ST.coarse && ch(0.5)) ev('moment', [g[0]], { m: 1, h: 7, p: l.i, c: [ST.hhRoot(T, h, null)], x: { t: w === 2 ? ['Deer got into {0}’s beans overnight.', '{0} came out with the coffee and found the deer had been in the garden.'][ri(2)] : ['Raccoons had {0}’s sweet corn the night before {0} meant to pick it.', 'Something with small hands got into {0}’s garden.'][ri(2)], c: 'family' }, f: -1 });
+  };
+  ST.hook('hh', (h) => {
+    const m = ST.C.m; if (m < 3 || m > 8 || m === 5 || m === 7) return; if (h.gone || !h.m.length || h.pl < 0) return; const T = ST.T, l = T.L[h.pl]; if (!yardOk(l)) return;
+    if (m === 3) april(T, ST.C, h, l); else if (!l.gdn) return;
+    else if (m === 4) { const g = l.gdn, p = P(g[0]); if (g[3] !== ST.C.y && keeps(p, h)) { g[3] = ST.C.y; g[4] = 0; g[5] = -1; } }
+    else if (m === 6) july(T, ST.C, h, l); else pick9(T, ST.C, h, l);
+  });
+  // The frost after the first of April, once something is in the ground. Some go out at night with every bedsheet in the house.
+  ST.hook('day', (C) => {
+    if (C.m < 3 || C.m > 4 || (C.m === 3 && C.d < 2)) return; const T = ST.T; if (!(T.wx.lo <= 31)) return;
+    let e = -1; const far = C.far; for (let i = 0; i < T.L.length; i++) {
+      const l = T.L[i], g = l.gdn; if (!g || g[3] !== C.y || g[4] & 1 || !ST.gardenOf(l)) continue; const p = P(g[0]);
+      if (!far && e < 0) { e = ev('frost', [], { m: 1, h: 5, x: { lo: T.wx.lo } }); }
+      if (ch(0.25 + skill(p) / 250)) continue; // (covered in time)
+      g[4] |= 1; if (far) continue; const k = ev('frostkill', [p.id], { m: 1, h: 7, p: l.i, c: [e], x: { lo: T.wx.lo }, f: -1 }); if (T.ei[k]) ST.keepTo(k, C.day + 400); g[5] = k; p.n[3] = Math.max(0, p.n[3] - 6);
+    }
+    if (e > 0 && T.ei[e] && T.ei[e].keep) T.ei[e].keep = C.day + 401; // (as long as whatever it killed is on record)
+  });
+  // Once a year: the jars of a home that is gone, and a garden behind a house that is not there or has stood empty.
+  ST.hook('year', () => {
+    const T = ST.T, y = ST.C.y; for (let i = 0; i < T.H.length; i++) { const h = T.H[i]; if (h.gone && h.jar) ST.kdel(h, 'jar'); }
+    for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.asp && (!yardOk(l) || y - l.asp[1] > 80)) ST.kdel(l, 'asp'); const g = l.gdn; if (!g) continue; if (g[5] > 0 && !T.ei[g[5]]) g[5] = -1; if (!yardOk(l) || (!l.hh.length && y - g[3] > 1)) { if (yardOk(l) && y - g[2] >= 6) ST.kset(l, 'asp').asp = [g[0], g[2]]; ST.kdel(l, 'gdn'); } }
+  });
+  // What a month's groceries are lighter by, in dollars and in quarts: a garden in the summer, the shelf in the winter. Pure.
+  const JS = [0, 0];
+  ST.jarSave = (h, m, y) => {
+    JS[0] = JS[1] = 0; if (WINTER[m]) { if (h.jar > 0) { const n = Math.min(h.jar, Math.round((3 + h.m.length * 1.5) * (h.sav < 1500 ? 1.7 : 1))); JS[0] = n * QUART; JS[1] = n; } }
+    else if (m >= 6 && m <= 8 && h.pl >= 0) { const l = ST.T.L[h.pl]; if (l.gdn) { const g = ST.gardenOf(l, y); if (g) JS[0] = Math.round(8 + g[1] * 9 * (g[4] ? 0.5 : 1)); } }
+    return JS;
+  };
+  ST.jarEat = (h, n) => { const k = (h.jar || 0) - n; if (k > 0) ST.kset(h, 'jar').jar = k; else ST.kdel(h, 'jar'); };
+  // How much less likely a month comes up short with a full shelf (ST.shortMonth above).
+  ST.shelfX = (h) => (WINTER[ST.C.m] && h.jar >= FULL ? 0.3 : 1);
+  // And a way through one, for a shelf that is not full: nothing but what is in the jars.
+  ST.SHORTWAYS.push({ k: 'jars', ok: (h, ad) => (WINTER[ST.C.m] && h.jar >= 8 ? [48 + ad[0].t[TR.trad] / 6, h] : null), do: (h, ad, mo, w, x) => { x.n = Math.min(h.jar, 14); ST.jarEat(h, x.n); ST.mv('in', null, 'h', h, 70, 'saved'); } });
+  // The fair (sim11.js): only somebody with a garden this year wins with vegetables, and what the frost and the deer left counts.
+  ST.tomatoes = (T, p, y) => { const h = HH(p), g = h && h.pl >= 0 ? ST.gardenOf(T.L[h.pl], y) : null; return !g || g[0] !== p.id ? null : g[4] & 1 ? -18 : g[4] ? -8 : 4; };
+  // Two who keep taking it from each other: the ribbon's winner and last time's.
+  ST.tomatoRival = (T, C, w) => {
+    let q = null; for (let n = 1; n <= 3 && !q; n++) { const o = T.fy[C.y - n], r = o ? o.ribbons.find((x) => x[1] === 'garden' && x[0] !== w.id && C.day - P(x[0]).b > 6574 + n * 366) : null; if (r) q = P(r[0]); } if (!q || !here(q) || q.jail) return;
+    ST.bump1(q, w, -6, -3); if (!ST.coarse) ev('moment', [w.id, q.id], { m: 1, h: 12, p: ST.firstLot('park') ? ST.firstLot('park').i : undefined, c: [HH(w) ? ST.hhRoot(T, HH(w), null) : T.foundEv], x: { t: ['{0}’s tomatoes took the ribbon. {1} looked at them for a long time and said they were very red.', '{0} beat {1} for the tomato ribbon at the fair. {1} asked, twice, what {0} feeds them.'][ri(2)], c: 'town' }, f: 1 });
+  };
   }
 
   // ---------- Old saves (T.v 21) ----------

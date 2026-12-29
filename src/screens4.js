@@ -73,6 +73,18 @@
       + r.rows.map((q) => '<div class="krow">' + (q.ph > 0 ? btn('photo', q.ph, 'nm', esc(q.t)) : q.ev > 0 ? btn('event', q.ev, 'nm', esc(q.t)) : q.an >= 0 ? btn('animal', q.an, 'nm', esc(q.t)) : esc(q.t)) + '</div>').join('') + '</div>').join('');
     return o + '<p class="hint">What’s in each room comes from what really happened to them. Looking changes nothing.</p>' + btn('hh', x.h.i, 'wide', LOOK.icon('home', 'sm') + 'The ' + esc(ST.hhName(x.h)) + ' household');
   };
+  // The garden behind a house (S21-B, D94), and how the woods are doing, on the Town tab (D58).
+  UI.gardenCard = (A, l) => {
+    const g = ST.gardenOf && (l.k === 'home' || l.k === 'farm') ? W.garden(l) : null; if (!g) return '';
+    return ST.LOOK.label('The garden') + '<div class="card gardencard">' + (g.p ? '<div class="ctext">' + esc(g.t).replace('kept by ' + esc(g.p.fn), 'kept by ' + btn('person', g.p.id, 'nm', esc(g.p.fn))) + '</div>' : '') + g.rows.map((t, i) => '<div class="krow">' + (g.ev && !i ? btn('event', g.ev, 'nm', esc(t)) : esc(t)) + '</div>').join('')
+      + (g.asp ? '<div class="krow">' + btn('person', g.asp.p.id, 'nm', esc(g.asp.t)) + '</div>' : '') + '</div>';
+  };
+  UI.woods = (A) => {
+    W.use(A); const o = W.woods(); if (!o) return ''; const b = o.buck, k2 = (k, v, s) => kv(esc(k) + (s ? '<br><span class="muted">' + esc(s) + '</span>' : ''), esc(v));
+    return ST.LOOK.label('Out in the woods') + '<div class="card woodscard">' + k2('Deer', 'about ' + ST.num(Math.round(o.deer / 10) * 10), cap(o.dw)) + k2('Coyotes', o.coy ? (o.coy === 1 ? 'one' : 'about ' + W.numw(o.coy).toLowerCase()) : 'none') + k2('Fish in the creek', o.fish, o.fsub)
+      + (o.sts.length ? k2('Raccoons', 'in the trash', 'On ' + ST.list(o.sts)) : '')
+      + (b ? '<div class="krow"><b>' + esc(b.n) + '</b></div><p class="ctext">' + (b.ev ? btn('event', b.ev, 'nm', esc(b.t)) : esc(b.t)) + '</p>' + b.said.map((s) => '<div class="krow">“' + esc(s.t) + '” ' + btn('person', s.p.id, 'nm', esc(ST.full(s.p))) + '</div>').join('') : '') + '</div>';
+  };
   const CARC = ['#C7514C', '#5B8FD0', '#E6E3D8', '#5E9A63', '#3A3F3D', '#C2A878', '#93999A']; // (one for each of D.COLORS)
   // The same signs drawn on the Map, small, on the edges of the block so no name is covered.
   UI.yardProps = (l, now) => {
@@ -86,6 +98,8 @@
       else if (s.k === 'ramp') g += '<path d="M' + (x + w * 0.3) + ' ' + (b + 5) + 'h15v-5z" fill="#B9A37C"/>';
       else if (s.k === 'sale') g += '<g transform="translate(' + (x + 6) + ' ' + (b - 9) + ')"><rect width="9" height="6" rx="1" fill="#F2EBD6"/><path d="M4.5 6v6" stroke="#F2EBD6" stroke-width="1.2"/></g>';
     });
+    // A garden, from planting to the last of it (S21-B, D94): three rows of green, brown before it comes up.
+    { const c = ST.ymd(now.day), q = c.m > 3 && c.m < 10 ? ST.gardenOf(l, c.y) : null; if (q) for (let i = 0; i < 3; i++) g += '<path class="plot" d="M' + (x + 3) + ' ' + (b - 3 - i * 3.4).toFixed(1) + 'h' + (6 + q[1] * 5) + '" stroke="' + (c.m < 5 ? '#7A5B3C' : '#5FA05A') + '" stroke-width="1.7" stroke-dasharray="2 1.2"/>'; }
     return g ? '<g class="yard" aria-hidden="true">' + g + '</g>' : '';
   };
   // Smoke from the chimneys in the cold months, so a house without any is easy to see.
@@ -339,6 +353,7 @@
     const o = W.whoDoes(h0), d = W.dishes(h0), T = ST.T; let h = '';
     if (o && o.rows.length) h += ST.LOOK.label('Who does what') + '<div class="card whocard">' + o.rows.map((r) => btn('person', r.p.id, 'kv', '<span>' + esc(r.n) + '</span><b>' + esc(r.p.fn) + (r.w ? '<small>since ' + esc(r.w) + '</small>' : r.y ? '<small>since ' + r.y + '</small>' : '') + '</b>')).join('')
       + (o.un ? '<p class="ctext ink">' + esc(o.un.t) + '</p>' + (o.un.ev > 0 ? btn('event', o.un.ev, 'strainwhy', 'They had it out about the dishes') : '') : '') + '</div>';
+    { const j = W.jars(h0); if (j) h += ST.LOOK.label('On the shelf') + '<div class="card">' + kv('Canned', esc(j)) + '<p class="hint" style="padding:0">Tomatoes, beans and pickles from the garden. A full shelf keeps the groceries down from November to April.</p></div>'; } // (S21-B, D94)
     if (d.rows.length || d.lost.length) h += ST.LOOK.label('Family dishes') + '<div class="card dishcard">' + (d.cook ? '<p class="ctext">' + esc(d.cook.fn) + ' does the cooking.' + (h0.sav < 0 ? ' It’s mostly beans this month.' : '') + '</p>' : '') + d.rows.map((r) => '<p class="ctext ink">' + esc(r.n) + '. <span class="faint">' + esc(r.sub) + '</span></p>' + (r.ev > 0 ? btn('event', r.ev, 'strainwhy', 'The day it came out right') : '')).join('')
       + d.lost.map((r) => '<p class="ctext ink">' + esc(r.n) + '. <span class="faint">' + esc(r.sub) + '</span></p>' + (T.ei[r.ev] ? btn('event', r.ev, 'strainwhy', 'Why it stopped') : '')).join('') + '</div>';
     return h;

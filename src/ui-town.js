@@ -34,6 +34,7 @@
     h += UI.chars(A);
     h += UI.famNames(A);
     h += UI.streets(A);
+    h += UI.woods ? UI.woods(A) : ''; // (S21-B, D58)
     h += UI.lostCard(A);
     if ((ST.ymd(now.day).m >= 7 && ST.ymd(now.day).m <= 10)) h += UI.teamCard(A); // the football season, August to November (S9-B)
     // The town in numbers (E34).

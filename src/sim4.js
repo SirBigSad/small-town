@@ -59,6 +59,7 @@
     gtitle: ['The girls won it on a free throw with no time left.', 'The girls won it by thirty, and the other coach shook every hand.', 'The girls won it in Milford’s own gym, and Milford still won’t talk about it.'],
     bypasscancel: ['The town signed a petition, the council stood firm, and the state gave up on the bypass.', 'They say the mayor sat on the hood of the surveyor’s truck until it turned around.', 'They say the governor ate one slice of pie at the diner and tore up the bypass plans himself.'],
     huntaccident: ['Brown coat, first light. That was all it took.', 'They say the shot went clean through two trees first.', 'Nobody from that camp has hunted the north ridge since.'],
+    bigbuck: ['He had fourteen points and one bad ear.', 'He had twenty points, and he had been shot at by every man in the county.', 'They say he walked through deer camp one night and ate the pancakes.'], // (S21-B, D58)
     strike: ['Nobody at the gate said a word when somebody walked through it.', 'The burn barrel at the mill gate never went out, day or night, till it was over.', 'Brothers who stood on two sides of that gate were buried at two ends of Hillside.'],
     search: ['There were a hundred flashlights in that field.', 'The whole town turned out, and the diner sent coffee.', 'They walked arm to arm across the bottom field, calling one name.'],
     lockdown: ['The whole town stood on their porches at seven every night and banged pots.', 'You could lie down in the middle of Main St at noon. Somebody did.', 'They say Route 9 went eleven days without a single truck.'],
@@ -290,7 +291,9 @@
     const bk = ST.bankOwed ? ST.bankOwed(h) : null, mb = h.own && h.mort > 0 && h.pay > 0;
     const housing = !pl ? 300 : pl.k === 'trailer' ? 240 : h.own ? (h.mort > 0 ? (mb ? bk.mort + ST.ESC : 520) : 70) : 430;
     const rent = !h.own && pl && pl.k === 'home' ? housing : 0, lord = rent && ST.lordHH ? ST.lordHH(pl, h) : null;
-    const out = 430 + 245 * h.m.length + housing + drinkers * 160 + pills * 70 + (T.flags.levy ? 30 : 0) - keeper * 150;
+    // What the garden or the jars on the shelf save on groceries this month, jn quarts eaten (S21-B, D94: ST.jarSave, sim17.js).
+    const js = ST.jarSave(h, ST.ymd(day).m, ST.ymd(day).y), jr = js[0], jn = js[1];
+    const out = 430 + 245 * h.m.length + housing + drinkers * 160 + pills * 70 + (T.flags.levy ? 30 : 0) - keeper * 150 - jr;
     // Most of what is left after the bills gets spent too, at the shops, on the kids, on a night out; careful families,
     // and homes where someone keeps house and the books, put more by, and money in the bank gets spent a little at a time.
     const head = h.m.map((id) => T.P[id]).find((p) => age(p) >= 18) || T.P[h.m[0]], keep = head ? clamp(ST.TUNE.keep.v + (head.t[TR.trad] - 50) / 400 + (head.t[TR.amb] - 50) / 500 + keeper * 0.1, 0.02, 0.4) : ST.TUNE.keep.v;
@@ -307,7 +310,7 @@
     const fix = h.fix > 0 ? Math.min(h.fix, Math.round(left * 0.6)) : 0, spend = left - fix + hid;
     // (S20-A) Pocket money is part of what is spent, never more than most of it: pk what it comes to this month, pkw what it would be.
     const pk = live ? Math.min(pkw, spend * 0.7) * pf : 0;
-    return { pk: pk, pkw: pkw * pf, inc: inc, got: got, out: out, spend: spend, heat: heat, fuel: fuel, med: med, fix: fix, drinkers: drinkers, cut: cut, j2: j2, bank: bank, mort: mb ? bk.mort : 0, miss: bk ? bk.miss : 0, m0: h.mort, hs: housing, pl: pills * 70, lv: T.flags.levy ? 30 : 0, rent: rent, lord: lord, rb: rent && !lord ? 1 : 0 };
+    return { jr: jr, jn: jn, pk: pk, pkw: pkw * pf, inc: inc, got: got, out: out, spend: spend, heat: heat, fuel: fuel, med: med, fix: fix, drinkers: drinkers, cut: cut, j2: j2, bank: bank, mort: mb ? bk.mort : 0, miss: bk ? bk.miss : 0, m0: h.mort, hs: housing, pl: pills * 70, lv: T.flags.levy ? 30 : 0, rent: rent, lord: lord, rb: rent && !lord ? 1 : 0 };
   };
   X.hasCond = (p, k) => { const a = p.hc; if (!a) return false; for (let i = 0; i < a.length; i++) if (a[i][0] === k) return true; return false; };
   X.risk = (p) => { if (!p.hc || !p.hc.length) return 1; let m = 1; const bf = ST.bodyRisk(p); /* (a big or a worn-out body, S16-A) */ p.hc.forEach((c) => { m += c[0] === 'heart' ? 0.6 * bf : c[0] === 'lungs' ? 0.4 : c[0] === 'sugar' ? 0.2 * bf : c[0] === 'bp' ? 0.15 : c[0] === 'mem' && c[2] >= 3 ? 0.6 : 0; }); return m; };
@@ -1346,10 +1349,10 @@
   }
 
   // ---------- legends and traditions ----------
-  const SOON = { bypasscancel: 1800, lockdown: 1100 }; // the year we stopped the bypass is told as a legend within five years
+  const SOON = { bigbuck: 2200, bypasscancel: 1800, lockdown: 1100 }; // the year we stopped the bypass is told as a legend within five years
   function lore() {
     const T = ST.T, C = ST.C, have = {}; T.lore.forEach((l) => { have[l.ev] = 1; }); ST.loreYear(); // (S11-A, R78: a legend grows only while somebody tells it, sim12.js)
-    T.E.forEach((e) => { if ((e.m >= 4 || (e.k === 'soldout' && e.x.lg && !T.lore.some((l) => T.ei[l.ev] && T.ei[l.ev].k === 'soldout'))) && D.LORE[e.k] && !(e.k === 'worldday' && !D.WLORE[e.x.k]) && !have[e.i] && C.day - e.d > (SOON[e.k] || 5500) && ch(0.25) && ST.lorable(e)) { T.lore.push(ST.lore0(e.i, C.y)); have[e.i] = 1; } });
+    T.E.forEach((e) => { if ((e.m >= 4 || (e.k === 'soldout' && e.x.lg && !T.lore.some((l) => T.ei[l.ev] && T.ei[l.ev].k === 'soldout')) || (e.k === 'bigbuck' && e.x.e && T.lore.filter((l) => T.ei[l.ev] && T.ei[l.ev].k === 'bigbuck').length < 2)) && D.LORE[e.k] && !(e.k === 'worldday' && !D.WLORE[e.x.k]) && !have[e.i] && C.day - e.d > (SOON[e.k] || 5500) && ch(0.25) && ST.lorable(e)) { T.lore.push(ST.lore0(e.i, C.y)); have[e.i] = 1; } });
     if (!have[T.foundEv] && C.y > T.founded + 20 && T.ei[T.foundEv]) T.lore.push(ST.lore0(T.foundEv, C.y));
     const has = (n) => T.trad.some((t) => t.n === n);
     if (C.y >= T.founded + 11 && !has('Founders Day')) T.trad.push({ n: 'Founders Day', m: 3, d: 1, since: T.founded + 11, ev: T.foundEv != null && T.ei[T.foundEv] ? T.foundEv : -1 });

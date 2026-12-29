@@ -847,6 +847,16 @@
   Object.assign(CAT, { handmedown: 'family', onblocks: 'town' });
   // What's for supper and who does what (S21-A, D86, D87). ST.dishName: "Grandma Voss’s chili" in a home where she is somebody's
   // grandmother, "Ruth’s chili" where she lives herself, "Ruth Voss’s chili" anywhere else. h: whose table, or null.
+  // Gardens and the woods (S21-B, D94, D58, sim17.js and sim15.js). x.n on 'bigbuck' is a place in D.BUCKN.
+  const bkN = ST.buckName = (n, up) => { const t = D.BUCKN[n] || 'the big one'; return up ? t.replace(/^./, (c) => c.toUpperCase()) : t; }, manyT = (n) => (n > 20 ? 'More times than anybody can count' : nWord(n) + ' times');
+  Object.assign(TXT, {
+    frost: () => 'A late frost.',
+    frostkill: (e, F) => 'A late frost got ' + F.p(e.w[0]) + '’s ' + (e.x.lo < 27 ? 'whole garden' : 'tomatoes') + '.',
+    coyote: (e, F) => (e.x.hens ? 'Coyotes got ' + (e.x.hens > 4 ? 'most' : nWord(e.x.hens).toLowerCase()) + ' of ' + F.p(e.w[0]) + '’s hens.' : 'Coyotes got ' + F.p(e.w[0]) + '’s ' + e.x.a + ', ' + e.x.n + '.'),
+    bigbuck: (e, F) => (e.x.e === 'shot' ? F.p(e.w[0]) + ' got ' + bkN(e.x.n) + ', the big buck everybody’s been after' + (e.x.y > 0 ? ' for ' + (e.x.y === 1 ? 'a year' : nWord(e.x.y).toLowerCase() + ' years') : '') + '.' : e.x.e === 'died' ? (e.w.length ? F.p(e.w[0]) + ' found ' : 'Somebody found ') + bkN(e.x.n) + ', the big buck, dead of old age up on the ridge. Nobody ever got him.' : 'Everybody’s seen the big buck on the ridge. Nobody’s got him. They call him ' + bkN(e.x.n) + '.')
+  });
+  Object.assign(CAT, { frost: 'weather', frostkill: 'weather', coyote: 'loss', bigbuck: 'town' });
+  shortDid.jars = (e, F) => F.p(e.w[0]) + ' fed the family out of the jars on the shelf';
   ST.dishName = (c, o, h) => {
     const p = P(o), d = D.DISHES[c][0]; if (!p) return d; const kin = h && h.m.indexOf(o) < 0 && h.m.some((i) => P(i).pa.some((a) => a >= 0 && P(a) && P(a).pa.indexOf(o) >= 0));
     return (h && h.m.indexOf(o) >= 0 ? p.fn : kin ? (p.sex === 'f' ? 'Grandma ' : 'Grandpa ') + p.ln : ST.full(p)) + '’s ' + d;
@@ -1025,7 +1035,7 @@
   };
   // What an old day is called when somebody brings it up ("the flood", "the year we won it all").
   const OLDW = { flood: 'the flood', tornado: 'the tornado', title: 'the year we won it all', gtitle: 'the year the girls won state', millclosed: 'the day the mill closed', blizzard: 'the blizzard', fire: 'the fire', millaccident: 'the accident at the mill', schoolclosed: 'the school closing', killing: 'that night at the bar',
-    bypasscancel: 'the year we stopped the bypass', lockdown: 'the spring everything shut down', soldout: 'the winter the shelves were bare', strike: 'the strike', search: 'the night everybody went out searching', huntaccident: 'what happened up at deer camp', founded: 'the first year' };
+    bypasscancel: 'the year we stopped the bypass', lockdown: 'the spring everything shut down', bigbuck: 'the big buck', soldout: 'the winter the shelves were bare', strike: 'the strike', search: 'the night everybody went out searching', huntaccident: 'what happened up at deer camp', founded: 'the first year' };
   ST.oldWhat = (e) => (e.k === 'crash' ? 'the wreck ' + ST.spotAt(e.x && e.x.at) : e.k === 'worldday' ? ST.WDNAME[e.x.k] || 'that day' : e.k === 'honored' ? 'how ' + D.HONK[e.x.hk][1] + ' got its name' : OLDW[e.k] || 'the old days');
   // How the story has grown, by how many hands it has been through (x.g).
   const GREW = {
@@ -1038,8 +1048,9 @@
     hard: [['The worst part was left out.', 'The telling stopped short, as it always does.'], ['The worst part was still left out.', 'It was told quieter this time.'], ['Nobody is sure any more how much of it is so.', 'It has turned into a warning by now.']]
   };
   GREW.gtitle = GREW.title;
+  GREW.bigbuck = [['He had two more points this time.', 'He was a little bigger this time.'], ['By now he had twenty points.', 'This time he looked right at them and winked.'], ['By now he was the size of a horse.', 'This time he took the rifle with him.']];
   const HARDL = { crash: 1, killing: 1, millaccident: 1, search: 1, huntaccident: 1, fire: 1, honored: 1, worldday: 1 };
-  const LASTW = { flood: 'who saw the water', tornado: 'who saw it come down the street', founded: 'who came here the first year', blizzard: 'who dug out of that snow', strike: 'who stood at the mill gate that year', millclosed: 'who heard the last whistle', schoolclosed: 'who was here when the school closed', title: 'who was here the year they won it', gtitle: 'who was here the year the girls won it', bypasscancel: 'who stopped the bypass',
+  const LASTW = { bigbuck: 'who hunted the big buck', flood: 'who saw the water', tornado: 'who saw it come down the street', founded: 'who came here the first year', blizzard: 'who dug out of that snow', strike: 'who stood at the mill gate that year', millclosed: 'who heard the last whistle', schoolclosed: 'who was here when the school closed', title: 'who was here the year they won it', gtitle: 'who was here the year the girls won it', bypasscancel: 'who stopped the bypass',
     crash: 'who was there at the wreck', killing: 'who was at the bar that night', millaccident: 'who was on the floor the day of the accident', search: 'who walked that field with a flashlight', huntaccident: 'who was up at deer camp', fire: 'who watched it burn' };
   const legendOf = (e) => ST.causes(e).find((x) => D.LORE[x.k]) || null;
   Object.assign(TXT, {
@@ -1460,6 +1471,9 @@
     leftbroken: (e, p) => (!mine(e, p) ? '' : e.x.ld ? 'Called about the ' + ST.PARTW[e.x.pt].n + ' again. “This week,” they said. They said that last month.' : e.x.sl ? 'I’ll get to the ' + ST.PARTW[e.x.pt].n + '. I said that already, I know.' : 'Added it up three times. We can’t do the ' + ST.PARTW[e.x.pt].n + ' this year.'),
     mowed: (e, p) => (e.w[1] === p.id ? 'Somebody mowed the yard. I watched from the window. It was ' + nm1(e.w[0]) + '. I couldn’t go out and say it.' : 'Did ' + nm1(e.w[1]) + '’s grass while I had the mower going. ' + (e.x && e.x.il ? ST.pro(P(e.w[1]), 'He') + ' can’t, not till ' + ST.pro(P(e.w[1]), 'he') + '’s better.' : 'Nobody has touched it since the funeral.')),
     vfdjoin: (e, p) => (mine(e, p) ? 'They gave me a coat with somebody else’s name in the collar. I’m with the fire department now.' : ''),
+    frost: () => '', frostkill: (e, p) => (e.w[0] === p.id ? 'Frost last night. Everything I planted is black this morning. I knew better, too.' : ''),
+    coyote: (e, p) => (e.w[0] !== p.id ? '' : e.x.hens ? 'Something got in with the hens last night. Feathers all the way to the fence.' : 'I called ' + e.x.n + ' from the back step till dark. A neighbor heard coyotes. I know what that means.'),
+    bigbuck: (e, p) => (e.x.e === 'shot' ? (e.w[0] === p.id ? 'I got him. Ten men have been after that deer, and I got him. I sat down in the leaves for a while.' : '') : e.x.e === 'died' && e.w[0] === p.id ? 'Found the big buck up on the ridge. Old age. I took my hat off.' : ''),
     coldsnap: () => 'So cold the porch boards cracked like gunshots. Left the taps dripping.',
     soldout: (e, p) => 'Not one ' + ST.goodOf(e.x.g)[2] + ' left by ' + ST.hourW(e.h) + '. People were looking at me like I ate it.',
     lostsupplier: (e, p) => 'With ' + e.x.sn + ' gone I’m sending to Milford for ' + ST.supplyW(e.x.k, e.x.g) + '. It costs more and it isn’t as good.',

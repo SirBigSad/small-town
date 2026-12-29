@@ -212,7 +212,7 @@ One line a stage. The full entries are in `docs/HISTORY.md`.
 - S16 and S17 (`deep6`, SIM 23): bodies that sleep, gain, tire and hurt; old injuries, flu in real rooms, doctors put off; what people notice, habits, the list on the fridge; reasons that last, arguments that climb, sayings; everyone's own version, words that stick, speeches; the supper table and what a person keeps not saying.
 - S18 and S19 (`deep8`, SIM 25): litters and bloodlines, who gets the dog, the vet bill, lost dogs, bites and barking, the town dog and the shelter; shops that carry families on the book, where homes shop and why, machines that quit, the inspector, payroll, the till at a wedding, talk at the counter, the rules of the bar, shops handed over on a handshake.
 - S20 (`deep10`, building; `ST.SIM` rises with the last part of S20 and S21): real paydays, pocket money, late paychecks, the coffee can, the month that comes up short; things with a past, moving day, estate sales, the kitchen-table month; cars and trucks with a whole life, and the papers a story leaves.
-- S21 (`deep10` too, building; `X.VSTEP[27]`): who does what in a house and what an unfair split costs, family dishes that stop with their cook.
+- S21 (`deep10` too, building; `X.VSTEP[27]`): who does what in a house and what an unfair split costs, family dishes that stop with their cook; gardens, late frosts and the canning shelf; deer, coyotes, raccoons and the big buck.
 
 ## Ideas the owner kept for later
 

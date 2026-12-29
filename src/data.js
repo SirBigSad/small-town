@@ -520,6 +520,8 @@
   D.CHORES = [['the cooking', 'done the cooking', 18], ['the dishes', 'done the dishes', 12], ['the laundry', 'done the laundry', 15], ['the yard', 'kept up the yard', 12], ['the bills', 'paid the bills', 18], ['the animals', 'fed the animals', 10], ['looking after {n}', 'looked after {n}', 18]];
   // Family dishes (S21-A, D86): [the dish, how much a table that eats it every week puts on or keeps off, in pounds].
   D.DISHES = [['chili', 2], ['meatloaf', 3], ['pot roast', 3], ['chicken and dumplings', 5], ['fried chicken', 6], ['potato salad', 3], ['venison stew', -2], ['vegetable soup', -5], ['baked beans', -1], ['split pea soup', -4], ['macaroni and cheese', 6], ['stuffed peppers', -3], ['pork chops', 1], ['cabbage rolls', -2], ['tuna casserole', 1], ['goulash', 1], ['lima bean soup', -5], ['salmon patties', -3], ['biscuits and gravy', 6], ['corn chowder', 2], ['chicken noodle soup', -5], ['roast chicken', -2], ['green bean casserole', 1], ['beef stew', -1], ['peach cobbler', 5], ['ham and bean soup', -3], ['skillet potatoes', 2], ['baked trout', -5]];
+  // What people call the big buck nobody can get (S21-B, D58). T.buck keeps the place in this list: only ever add at the end.
+  D.BUCKN = ['Old Crooked', 'the Ghost', 'Old Split Ear', 'the Mayor', 'Grandpa', 'Old Moses', 'the Judge', 'Lightning', 'Old Three Legs', 'the Professor', 'the Acrobat', 'the Bishop', 'Old Smoky', 'Crowbar'];
   D.AFTERDEATH = { learneddish: 1, /* whose dish it was (S21-A) */ handmedown: 1, /* whose truck it was (S20-C) */ estatesale: 1, /* whose things they were (S20-B) */ lastpayment: 1, /* who it was bought from (S19-C) */ tornout: 1, leftstore: 1, tabcalled: 1, /* what they owed at the store (S19-A) */ towndog: 1, towndogdied: 1, barking: 1, /* whose animal it was (S18-C) */ nevertold: 1, /* what they never got to say, or to hear (S17-C) */ litter: 1, pupto: 1, rehomed: 1, walkedback: 1, vetbill: 1, lostdog: 1, founddog: 1, /* an animal’s story names whoever had it (S18-A) */ predcheck: 1, /* what somebody said once, looked up after they are gone (S17-B) */ toolate: 1, closedfor: 1, notthesame: 1, saidorder: 1, pet: 1, pining: 1, putdown: 1, diedold: 1, named: 1, honored: 1, lastwitness: 1, // (S11-A: a bend, a ball field, the last who saw it)
     adopted: 1, bench: 1, memorial: 1, // (S10-A: a name on a bench, a name on the stone)
     funeral: 1, // the burial, a few days after
@@ -605,7 +607,7 @@
   D.TALKSUB = {};
   {
     const sub = {
-      sport: 'title gtitle titlerun season gteam gseason rivalry injured champion offer coachfired buck firstdeer countyrace llseason',
+      sport: 'title gtitle titlerun season gteam gseason rivalry injured champion offer coachfired buck bigbuck firstdeer countyrace llseason',
       council: 'vote election announce countyrace budget cuts cutback serviceloss petition recall bypassprop bypassbuilt named honored newstreet staked repaved boughtout pancake jubilee capsule',
       work: 'layoffs millnotice millclosed millreopen millreprieve shortweeks fullweeks strike unionvote nplant nplantopen millshift recession recovery promoted retired lastshift passedover walkedoff opened closed tookover handover lastpayment expand dollaropen sideshop farmback fired',
       money: 'tornout boughthome builthome sold foreclosed evicted boughtrent farmauction auction farmsold landsold gasprices bankbought pricewar chainbuy bigbox soldtruck benefit fundraiser estatesale',
@@ -616,7 +618,7 @@
       wed: 'wedding engaged wedanniv',
       family: 'birth adoption returned cameback left arrived graduated reunion movedin fairqueen homeplace fair towndog towndogdied',
       trouble: 'fight burglary charged verdict jailed released dui feud tablefight argue dogbite rooster barking henskilled claim outburst fire spotted fender truckclip',
-      weather: 'flood recordwx outage blizzard heatwave drought tornado snowday icestorm fishkill wellsdry creeklow dryend'
+      weather: 'frost flood recordwx outage blizzard heatwave drought tornado snowday icestorm fishkill wellsdry creeklow dryend'
     };
     // (An engagement is news for the salon and for the bar; a county race is politics first.)
     for (const s in sub) sub[s].split(' ').forEach((k) => { (D.TALKSUB[k] || (D.TALKSUB[k] = [])).push(s); });

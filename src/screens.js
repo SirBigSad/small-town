@@ -482,6 +482,7 @@
     if (l.k === 'home') h += '<div class="card">' + (deal ? '<div class="ctext">' + esc(deal.line) + '</div>' : '') + (ho ? kv(ho.k, ho.who >= 0 ? btn('person', ho.who, 'nm', esc(ho.text)) : esc(ho.text)) : '') + (l.pt ? '' : kv('Built', l.b ? ST.year(l.b) : 'Unknown')) + (ST.W && ST.W.houseFamilies ? '' : kv('Families who’ve lived here', esc(l.was.filter((x, i, a) => a.indexOf(x) === i).join(', ')) || 'None yet')) + (l.hh.length ? '' : l.hold ? kv('Standing empty', 'while the ' + esc(P(l.hold.o) ? P(l.hold.o).ln : '') + ' children argue over it') : l.sold && !l.ab ? kv('Sold in', ST.year(l.sold) + ', nobody living there yet') : l.sale && !l.ab ? kv('For sale since', ST.year(l.sale)) : kv('Standing empty since', l.v ? ST.year(l.v) : '')) + '</div>';
     h += UI.streetCard ? UI.streetCard(A, l) : ''; // (S15-C, D83, D84)
     h += UI.houseCard ? UI.houseCard(A, l) : '';
+    h += UI.gardenCard ? UI.gardenCard(A, l) : ''; // (S21-B, D94)
     // This house (S3-C, R50, R51): how it is holding up, what it has been through, and who lived here, with the years.
     if (l.k === 'home' && ST.W && ST.W.houseFamilies) {
       const mk = ST.W.houseMarks(l), fam = ST.W.houseFamilies(l);

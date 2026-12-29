@@ -723,10 +723,10 @@
       }
       if (C.day >= a.fx.life) { lastDay(a, h); continue; }
       if (a.fx.lit && C.day >= a.fx.lit) litter(a, h); if (a.lt && a.lt[a.lt.length - 1][3] > 0) homes(a, h); if (a.ob) goBack(a, h);
-      if (a.k === 'dog') { if (chase(a, h, l)) continue; tricks(a, h); if (l) { bites(a, h, l); barks(a, h, l); } } else if (a.k === 'cat') roams(a, h);
+      if (a.k === 'dog') { if (chase(a, h, l)) continue; tricks(a, h); if (l) { bites(a, h, l); barks(a, h, l); } } else if (a.k === 'cat') { if (snatched(a, h)) continue; roams(a, h); }
       if (a.k === 'dog' && (gate(a, h))) continue; if (a.k === 'cat' && ch(0.003)) { const f = P(T.live[ri(T.live.length)]); if (f.hh !== h.i && age(f) > 8) { ev('pet', [h.m[0], f.id], { m: 1, h: 17, c: [root(a, h)], x: { k: 'found', n: a.n, a: a.k, an: a.i, sx: a.sx } }); h.m.map(P).forEach((p) => ST.bump(p, f, 8, 8)); } }
     }
-    if (h.hens) hensHit(h);
+    if (h.hens) { hensHit(h); henhouse(h); } cans(h); // (coyotes and raccoons: S21-B, D58)
     if (!ST.coarse && h.hard != null && h.an.length) cower(h);
     want(h);
   });
@@ -841,6 +841,60 @@
     colony(T, back, cats, n);
     if (n < STRAYMAX && ch(0.24)) { const a = make(ch(0.6) ? 'dog' : 'cat', 'loose', null, null); a.hx.push([-1, C.day]); if (near()) sighted(T, a); }
   });
+  // ======================= S21-B: deer, coyotes and raccoons (D58) =======================
+  // T.deer: how many deer live in the woods and fields around the town, about 400. More after a wet year, fewer after a hard
+  // winter and when there are too many for the ground, less whatever the hunters take. T.coy: the coyotes, hardly any in the
+  // 1950s, more since, and more where there are deer. T.buck: the big one, [his name (a place in D.BUCKN), the year he was
+  // born, how often he was seen, the day he died or 0, the 'bigbuck' event that made him the talk of the town or -1, who got
+  // him or -1], or null. They change once a year and on opening day; the streets the raccoons have found come from the hash.
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  const HERD = 400;
+  ST.deerX = () => (ST.T.deer || HERD) / HERD;
+  ST.coonSt = (T, st, y) => !!st && ST.hashK(T.seed, st, y >> 1, 'coons') < 0.22;
+  // The creek's fish, 0 to 100: fewer the more the mill lets into it, and in a dry year (R56). Pure.
+  ST.fishN = (T) => { const ml = T.L[T.millId], d = ml && ml.biz && !ml.biz.closed ? ml.biz.dirt || 0 : 0; return clamp(Math.round(92 - d * 0.85 + (T.wy ? Math.min(0, T.wy.wet) * 14 : 0)), 3, 100); };
+  ST.hook('year', (y) => {
+    const T = ST.T, w = ST.wyOf(T, y - 1); if (T.deer === undefined) return; let g = 0.25 + (ST.hashK(T.seed, y, 'fawns') - 0.5) * 0.12;
+    if (w) g += (w.w === 'w' ? 0.09 : w.w === 'd' ? -0.08 : 0) - (w.s >= 3 ? 0.2 : w.s === 2 ? 0.07 : 0) - (w.t === 'c' ? 0.05 : 0);
+    ST.kset(T, 'deer').deer = clamp(Math.round(T.deer * (1 + g - 0.13 * T.deer / HERD) - T.coy / 2), 120, 900);
+    const to = clamp(1 + (y - 1950) * 0.12, 1, 9) * Math.sqrt(T.deer / HERD); ST.kset(T, 'coy').coy = clamp(Math.round(T.coy + (to - T.coy) * 0.4 + (ST.hashK(T.seed, y, 'pups') - 0.5) * 3), 0, 16);
+    const b = T.buck; if (b && !b[3]) { const a = y - b[1]; if (a >= 11 || (a >= 7 && w && w.s >= 3 && ch(0.25))) { if (b[4] > 0) ST.todo(ST.C.day + 60 + ri(40), 'buckdied', { b: b[4] }); else ST.kset(T, 'buck').buck = null; } }
+  });
+  // Opening day (sim8.js): what everybody took, and whether anybody saw the big one. Back comes his number when the best
+  // hunter of the day got him, else -1.
+  ST.buckDay = (T, C, hunters, best, e) => {
+    if (T.deer === undefined) return -1; const x = T.deer / HERD; ST.kset(T, 'deer').deer = Math.max(100, T.deer - Math.round(hunters.length * 0.8 * x + 9 * x));
+    let b = T.buck; if (!b || b[3]) { if ((b && C.day - b[3] < 1400) || !ch(0.12 * x)) return -1; let n = ri(D.BUCKN.length); if (b && n === b[0]) n = (n + 1) % D.BUCKN.length; b = [n, C.y - 4 - ri(2), 0, 0, -1, -1]; ST.kset(T, 'buck').buck = b; }
+    const u = rnd(); b[2] += Math.min(6, Math.floor(hunters.length * (0.1 + u * 0.35) + 0.4));
+    if (b[4] < 0) { if (b[2] >= 5) { b[4] = X.hold(ev('bigbuck', [], { m: 2, h: 18, c: [e], x: { n: b[0], s: b[2] } })); T.ei[e].x.u = 1; } return -1; }
+    if (!okE(T, b[4])) b[4] = -1;
+    if (!ch(clamp(0.04 + hunters.length * 0.006 + (C.y - b[1] - 5) * 0.012, 0.03, 0.2) * (ST.TEST.bigbuck || 1))) return -1;
+    b[3] = C.day; b[5] = best.id; return b[0];
+  };
+  // He got him: on record, and in the memory of everybody who was up there (sim4.js lore(): a legend one day).
+  ST.buckShot = (T, C, hunters, best, e) => {
+    const b = T.buck, k = X.hold(ev('bigbuck', [best.id], { m: ST.coarse ? 2 : 3, h: 8, c: [b[4], e], x: { n: b[0], s: b[2], e: 'shot', y: C.y - b[1] - 4 }, f: 3 })); T.ei[e].x.u = 1;
+    best.rep = clamp(best.rep + 4, -100, 100); ST.mem(best, k, 3); for (let i = 0; i < hunters.length; i++) if (hunters[i] !== best) ST.mem(hunters[i], k, 1); return k;
+  };
+  ST.TODO.buckdied = (t) => {
+    const T = ST.T, C = ST.C, b = T.buck; if (!b || b[3] || b[4] !== t.b || !okE(T, t.b)) return; let q = null, v = 15;
+    for (let i = 0; i < T.live.length; i++) { const p = P(T.live[i]); if (!p.hb || !(p.hb.hunt > v) || age(p) < 18 || p.jail || p.ill || p.out) continue; v = p.hb.hunt; q = p; }
+    b[3] = C.day; const e = X.hold(ev('bigbuck', q ? [q.id] : [], { m: 2, h: 10, c: [t.b], x: { n: b[0], s: b[2], e: 'died', y: C.y - b[1] - 4 }, f: 0 })); if (q) ST.mem(q, e, 1);
+  };
+  // Coyotes: a cat that is out at night, or somebody's hens. (A cat's own household day, or the hens'.)
+  const snatched = (a, h) => {
+    if (a.in || !ch(0.0011 * ST.T.coy / 6 * (ST.TEST.coy || 1))) return false; const T = ST.T, w = ST.feeder(h) || P(h.m[0]);
+    const e = ev('coyote', [w.id], { m: 1, p: h.pl, h: 6, c: [root(a, h)], x: { n: a.n, a: a.k, an: a.i, sx: a.sx }, f: -1 }); if (!ST.C.far) ST.keepTo(e, ST.C.day + 1100); end(a, h, e, w.id); return true;
+  };
+  const henhouse = (h) => {
+    if (!ch(0.004 * ST.T.coy / 6 * (ST.hasPet(h, 'dog') ? 0.4 : 1) * (ST.TEST.coy || 1))) return; const w = ST.feeder(h) || P(h.m[0]); if (!okE(ST.T, h.hens[1])) return;
+    const n = 2 + ri(5); ev('coyote', [w.id], { m: 1, p: h.pl, h: 6, c: [h.hens[1]], x: { hens: n }, f: -1 }); ST.mv('h', h, 'out', null, n * 5, 'hens');
+  };
+  // Raccoons in the cans on a street that puts them out the night before: each side blames the other's.
+  const cans = (h) => {
+    const T = ST.T, C = ST.C; if (C.m < 3 || C.m > 9 || h.pl < 0 || !ch(0.012 * (ST.TEST.coons || 1)) || !ST.coonSt(T, T.L[h.pl].st, C.y)) return; const nb = ST.nbHH(h), me = ST.adults(h)[0]; if (!nb.length || !me || !atHome(me, h)) return;
+    const o = T.H[nb[ri(nb.length)]], q = o && !o.gone ? ST.adults(o)[0] : null; if (q && atHome(q, o)) ST.argue(me, q, 'the trash cans');
+  };
   // Once a year the ones gone longest are let go: the dead after 15 years, those who left town after 5, unless a son or
   // daughter of theirs is still here; and never more than 150.
   ST.hook('year', () => {
@@ -869,7 +923,7 @@
 
   // ---------- old saves (T.v 19) ----------
   // Every pet of a household becomes one of T.A: its breed, temper and days from the hash, never the dice.
-  const init19 = X.init; X.init = (T) => { init19(T); T.A = []; T.ai = 0; T.fa = []; T.lan = []; T.tdog = -1; }; // (T.fa: the animals the player follows, S13-B; display only, never read here)
+  const init19 = X.init; X.init = (T) => { init19(T); T.A = []; T.ai = 0; T.fa = []; T.lan = []; T.tdog = -1; ST.kset(T, 'deer').deer = HERD; ST.kset(T, 'coy').coy = 2; ST.kset(T, 'buck').buck = null; }; // (T.fa: the animals the player follows, S13-B; display only, never read here)
   const fromPet = (T, h, x, j) => {
     const H = (k) => ST.hashK(T.seed, h.i, 'pet', j, x.n, k), k = x.k === 'cat' ? 'cat' : 'dog', B = D.BREEDS, dj = dec(ST.year(x.b)); let s = 0, br = -1; for (let i = 0; i < B.length; i++) if (B[i][1] === k) s += B[i][7][dj]; let r = H('breed') * s; for (let i = 0; i < B.length && br < 0; i++) if (B[i][1] === k && (r -= B[i][7][dj]) < 0) br = i; if (br < 0) br = B.findIndex((b) => b[1] === k);
     const mx = k === 'dog' && H('mix') < 0.6 ? 1 : 0, sx = B[br][0] === 'calico' ? 'f' : D.PETN[k].f.indexOf(x.n) >= 0 && D.PETN[k].m.indexOf(x.n) < 0 ? 'f' : D.PETN[k].m.indexOf(x.n) >= 0 && D.PETN[k].f.indexOf(x.n) < 0 ? 'm' : H('sex') < 0.5 ? 'm' : 'f';
@@ -900,6 +954,8 @@
       if (on && a.k !== 'horse' && a.sx === 'f' && !a.fixd && !a.in && H('lit') < LITP) { const d = Math.max(T.day + 40, a.b + 380) + Math.floor(H('litd') * 1300); if (d < a.b + 3000) a.fx.lit = d; }
     });
   };
+  // Deer, coyotes and no big buck yet in an older town (T.v 27, S21-B). No dice; safe to run twice.
+  X.VSTEP[27] = (T) => { if (T.deer === undefined) { ST.kset(T, 'deer').deer = HERD; ST.kset(T, 'coy').coy = 6; ST.kset(T, 'buck').buck = null; } };
   X.VMAX = 19;
 
   (ST.simLoaded = ST.simLoaded || {}).sim15 = 1;

@@ -255,10 +255,10 @@
     h += label('How it came to this');
     h += ch.length ? '<div class="chain story">' + ch.map((x, n) => step(x, n && x.d > ch[n - 1].d ? W.gap(x.d - ch[n - 1].d) : '')).join('')
       + (e.d > ch[ch.length - 1].d ? '<div class="gap">' + esc(W.gap(e.d - ch[ch.length - 1].d)) + '</div>' : '') + '<div class="it now"><span class="t-small num frog">' + ST.dateStr(e.d) + ' · This story</span><span class="etext">' + UI.linked(thisLine(e)) + '</span></div></div>'
-      : note(e.k === 'windfall' ? 'Out of the blue. Luck has no cause.' : e.k === 'drawershort' ? 'Nobody at the shop knows yet.' : e.k === 'partfail' || e.k === 'leftbroken' ? 'Nothing did it. It got old, and things wear out.' : e.k === 'gotfixed' ? 'It broke a while back. Nobody wrote down the day.' : e.k === 'coldsnap' || e.k === 'hailstorm' ? 'Weather. It has no cause.' : 'No single cause on record. Some things just happen.');
+      : note(e.k === 'windfall' ? 'Out of the blue. Luck has no cause.' : e.k === 'drawershort' ? 'Nobody at the shop knows yet.' : e.k === 'partfail' || e.k === 'leftbroken' ? 'Nothing did it. It got old, and things wear out.' : e.k === 'gotfixed' ? 'It broke a while back. Nobody wrote down the day.' : e.k === 'coldsnap' || e.k === 'hailstorm' || e.k === 'frost' ? 'Weather. It has no cause.' : 'No single cause on record. Some things just happen.');
     // What came of it (E26): how things stand now, then what it led to, each with how long after.
     const af = W.after(e, now);
-    const none = !af.lines.length && !af.fx.length, wx = e.k === 'coldsnap' || e.k === 'hailstorm'; // (weather whose page has counted what it did already, or did nothing)
+    const none = !af.lines.length && !af.fx.length, wx = e.k === 'coldsnap' || e.k === 'hailstorm' || e.k === 'frost'; // (weather whose page has counted what it did already, or did nothing)
     if (!none || !wx) h += label('What came of it');
     if (af.lines.length) h += '<div class="card flat after"><p>' + UI.linked(af.lines.join(' ')) + '</p></div>';
     if (af.fx.length) h += '<div class="chain story">' + af.fx.slice(0, UI.lim(A, 30)).map((x) => tap('event', x.i, 'it', '<span class="t-small gold num">' + esc(W.gap(x.d - e.d)) + (x.d - e.d >= 365 ? ', in ' + ST.year(x.d) : '') + '</span><span class="etext">' + textL(x) + sec(x) + '</span>')).join('') + '</div>' + UI.moreBtn(A, af.fx.length, 30);

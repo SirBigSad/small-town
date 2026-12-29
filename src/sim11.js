@@ -337,8 +337,8 @@
     const an = kids.filter((p) => LIVE[p.fp.k]), rk = X.ranked(an.length ? an : kids, sc, 50), w = rk[0];
     X.ranked(kids.filter((p) => p !== w), sc, 40).slice(0, 2).forEach((p) => b.ribbons.push([p.id, p.fp.k]));
     ['quilt', 'garden', 'wood', 'bake'].forEach((k) => {
-      let best = null, bv = 25; for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]]; if (!p.hb || !(p.hb[k] > 15) || ageAt(p, C.day) < 18 || p.jail || p.ill) continue; const v = p.hb[k] + ST.rnd() * 30; if (v > bv) { bv = v; best = p; } }
-      if (best) { b.ribbons.push([best.id, k]); best.rep = clamp(best.rep + 1, -100, 100); }
+      let best = null, bv = 25; for (let i = 0; i < T.live.length; i++) { const p = T.P[T.live[i]]; if (!p.hb || !(p.hb[k] > 15) || ageAt(p, C.day) < 18 || p.jail || p.ill) continue; let v = p.hb[k] + ST.rnd() * 30; if (k === 'garden') { const g = ST.tomatoes(T, p, C.y); if (g === null) continue; v += g; } if (v > bv) { bv = v; best = p; } } // (vegetables: only from a garden that was planted this year, S21-B, D94)
+      if (best) { b.ribbons.push([best.id, k]); best.rep = clamp(best.rep + 1, -100, 100); if (k === 'garden') ST.tomatoRival(T, C, best); }
     });
     if (!w) return;
     const e = ev('champion', [w.id], { m: oldFair() ? 1 : 3, h: 11, p: fairPl(), c: [w.fp.ev], x: { k: w.fp.k }, f: 3 });
