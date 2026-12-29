@@ -1545,6 +1545,23 @@ EXPECT.push(
     return S19A.job < S19A.n * 0.5 ? 'only ' + S19A.job + ' of ' + S19A.n + ' cite a layoff or a strike' : S19A.there > Math.max(1, S19A.feud * 0.05) ? S19A.there + ' of ' + S19A.feud + ' feuding homes shop there all the same' : null;
   }, 'half the tabs come of a job lost, and a feud keeps a family out of the store']
 );
+// Forced: three homes that shop at a store fall out with the family that owns it. Within two months none of them goes there.
+FORCE.push(['S19', 'a feud and the store', (C) => {
+  const s = C.s19f = { H: [], f: [] };
+  for (const l of C.L) {
+    const o = l.biz && !l.biz.closed && !l.biz.pub && ST.SHOPK[l.k] && l.own >= 0 ? C.P[l.own] : null; if (!o || o.d || !ST.here(o)) continue;
+    for (const h of C.H) {
+      if (s.H.length >= 3) return; if (h.gone || !h.m.length || h.i === o.hh || s.H.some((x) => x[0] === h.i) || ST.storeOf(C, h, l.k) !== l.i) continue;
+      const A = h.m.map((i) => C.P[i]).filter((p) => ST.age(p, C.day) >= 18), p = A[0]; if (!p || A.some((q) => q.bn === o.bn || ST.kin(q, o)) || ST.ffOf(p.bn, o.bn)) continue;
+      const f = ST.ffAdd(p, o, C.foundEv); if (!f) continue; f.heat = 95; s.f.push([p.bn, o.bn]); s.H.push([h.i, l.i, l.k]); ST.kdel(l.biz, 'lv'); break;
+    }
+  }
+}, 0.17, (C) => {
+  const s = C.s19f; if (!s.H.length) return 'no home to fall out with a shop';
+  let n = 0, there = 0, said = 0; s.H.forEach((x, i) => { const h = C.H[x[0]], l = C.L[x[1]], f = ST.ffOf(s.f[i][0], s.f[i][1]); if (h.gone || !h.m.length || l.biz.closed || !f || f.heat < 40 || !h.m.some((q) => C.P[q].bn === s.f[i][0] && ST.age(C.P[q], C.day) >= 18)) return; n++; if (ST.storeOf(C, h, x[2]) === l.i) there++; if (C.E.some((e) => e.k === 'leftstore' && e.p === l.i && e.x.k === x[2] && e.d > C.day - 63 && h.m.indexOf(e.w[0]) >= 0)) said++; });
+  console.log('S19-A forced: ' + n + ' homes fell out with the family of their store; two months on ' + there + ' still shop there, ' + said + ' of the moves are on record.');
+  return !n ? 'every feud was over before they next shopped' : there ? there + ' of ' + n + ' homes still shop with the family they are feuding with' : !said ? 'nobody left a store on record' : null;
+}]);
 // Forced: a strike month with families on the book: the shops lay out their own money, to the dollar; then a death with a bill on it.
 FORCE.push(['S19', 'a strike month on the book', (C) => {
   const mill = C.L[C.millId], out = ST.D.TABK, s = C.s19 = { out: {}, bk: {}, c0: {}, mv: ST.mv }, sh = C.L.filter((l) => l.biz && !l.biz.closed && out[l.k] && l.own >= 0); C.C = C.C || ST.C;
@@ -1580,8 +1597,8 @@ EXPECT.push(
   ['S19', (T) => { if (!ST.Z || !ST.Z.storeYear) return null; const y = ST.year(T.day); for (const l of T.L) for (let i = 1; i < 5; i++) { const m = ST.Z.CHECK.storeYear(T, ST.Z.storeYear(l, y - i)); if (m) return m; } return null; }, 'the year at a shop is the one in its book']
 );
 // ---- S19-C (D66, D74): the rules of the bar, and a shop's whole life ----
-const S19C = { r: {}, on: 0, sh: 0, own: 0, jar: 0, dr: [0, 0, 0, 0] };
-ST.hook('ev', (e) => { if (e.k === 'barrule') S19C.r[e.x.r] = (S19C.r[e.x.r] || 0) + 1; else if (e.k === 'handover') { S19C.sh++; if (e.x.on) S19C.on++; } else if (e.k === 'help' && e.x.k === 'jar') S19C.jar++; });
+const S19C = { took: 0, tbad: 0, r: {}, on: 0, sh: 0, own: 0, jar: 0, dr: [0, 0, 0, 0] };
+ST.hook('ev', (e) => { if (e.k === 'barrule') S19C.r[e.x.r] = (S19C.r[e.x.r] || 0) + 1; else if (e.k === 'handover') { S19C.sh++; if (e.x.on) S19C.on++; } else if (e.k === 'help' && e.x.k === 'jar') S19C.jar++; else if (e.k === 'moment' && e.x && /keys in the jar/.test(e.x.t)) { S19C.took++; if (!(e.p >= 0) || !(e.c || []).length) S19C.tbad++; } });
 { const d0 = ST.driveRoll; ST.driveRoll = (p, x) => { const r = d0(p, x), i = ST.atBar(ST.T, p); if (i >= 0) { const k = ST.barRule(ST.T.L[i], 'keys') ? 0 : 2; S19C.dr[k]++; if (r === 1) S19C.dr[k + 1]++; } return r; }; }
 EXPECT.push(
   ['S19', 'barrule', 2, 0, 'a night at the bar makes a rule'], ['S19', 'handover', 3, 0, 'the clerk buys the shop on a handshake'], ['S19', 'lastpayment', 2, 0, 'and pays it off'],
@@ -1590,12 +1607,20 @@ EXPECT.push(
   ['S19', (T) => { for (const l of T.L) { const b = l.biz, R = b && b.rules; if (R && (l.k !== 'bar' || b.closed || R.length > 5 || new Set(R.map((r) => r[0])).size !== R.length || R.some((r) => r.length !== 4 || !T.ei[r[1]] || !T.ei[r[3]] || r[2] < (T.P[l.own] && T.P[l.own].job ? T.P[l.own].job.since : 0)))) return ST.plName(l) + ' has the rules ' + JSON.stringify(R); if (l.on && (!b || b.closed || l.on.length !== 3 || l.on[0] === l.n || T.day - l.on[1] > 41 * 365.25)) return ST.plName(l) + ' keeps the name ' + JSON.stringify(l.on); if (b && b.shk != null && (!T.D[b.shk] || T.D[b.shk].hs !== l.i || T.D[b.shk].b !== l.own || T.D[b.shk].paid || T.D[b.shk].bad)) return ST.plName(l) + ' is being paid for by nobody'; } const d = T.D.find((x) => x.hs != null && ((x.paid && x.left) || x.left < 0 || x.left > x.amt || (!x.paid && !x.bad && T.L[x.hs].biz.shk !== x.i))); return d ? 'a handshake reads ' + JSON.stringify(d) : null; }, 'the rules, the old names and the payments are in order'],
   ['S19', (T) => { if (!ST.Z || !ST.Z.shopLife) return null; for (const l of ST.Z.shops(T)) { const m = ST.Z.CHECK.shopLife(T, ST.Z.shopLife(l)); if (m) return m; } return null; }, 'a shop’s whole life is its own']
 );
-// Forced: the keys in the jar. The same drinkers drive home four thousand times with the rule and without it.
+// Forced: the keys in the jar. The same drinkers drive home four thousand times with the rule and without it; then a season in
+// which they drive home drunk most weeks, so the bartender takes the keys in the town's own week too, and it says why.
 FORCE.push(['S19', 'a jar for the keys', (C) => {
-  const l = C.L.find((x) => x.k === 'bar' && x.biz && !x.biz.closed && x.own >= 0); C.s19k = null; if (!l) return; const L = C.live.map((i) => C.P[i]).filter((p) => ST.atBar(C, p) === l.i).slice(0, 20), r = C.s19k = { n: L.length, a: 0, b: 0, t: 0 }; if (!L.length) return;
+  const l = C.L.find((x) => x.k === 'bar' && x.biz && !x.biz.closed && x.own >= 0), r = C.s19k = { n: 0, a: 0, b: 0, t: 0, took: S19C.took, dui: ST.TUNE.dui.v }; if (!l) return;
+  const L = C.live.map((i) => C.P[i]).filter((p) => ST.atBar(C, p) === l.i).slice(0, 20); r.n = L.length; if (!L.length) return;
   const run = () => { let n = 0; for (let i = 0; i < 4000; i++) { const w = ST.driveRoll(L[i % L.length], 0.08); if (w === 1) n++; else if (w === 2) r.t++; } return n; };
   ST.kdel(l.biz, 'rules'); r.a = run(); ST.kset(l.biz, 'rules').rules = [['keys', C.foundEv, C.day, C.foundEv]]; r.b = run();
-}, 0.01, (C) => { const s = C.s19k; return !s ? null : !s.n ? 'nobody drinks there' : s.b > s.a * 0.7 || s.b < s.a * 0.3 ? s.b + ' wrecks with the rule, ' + s.a + ' without' : s.t < 60 ? 'the bartender took the keys only ' + s.t + ' times' : null; }]);
+  L.forEach((p) => { if (ST.age(p, C.day) >= 21) p.drink = Math.max(2, p.drink); }); ST.TUNE.dui.v = 1;
+}, 0.4, (C) => {
+  const s = C.s19k; ST.TUNE.dui.v = s.dui; if (!s.n) return 'nobody drinks at a bar in this town';
+  const m = S19C.took - s.took; // (counted as they are made: a small moment fades from the record in weeks)
+  console.log('S19-C forced: 4,000 drives home without the jar ended in ' + s.a + ' wrecks, with it in ' + s.b + ' (' + s.t + ' sets of keys taken); then ' + m + ' taken in a season of the town’s own weeks.');
+  return s.b > s.a * 0.7 || s.b < s.a * 0.3 ? s.b + ' wrecks with the rule, ' + s.a + ' without' : s.t < 60 ? 'the bartender took the keys only ' + s.t + ' times' : !m ? 'nobody was driven home in the town’s own weeks' : S19C.tbad ? 'it does not say where, or cite the night' : null;
+}]);
 // Forced: an owner retires and the clerk shakes on it; two payments are left; then the old name goes when nobody knew the owner.
 FORCE.push(['S19', 'ten years on a handshake', (C) => {
   const s = C.s19h = { l: -1 }, l = C.L.find((x) => x.biz && !x.biz.closed && !x.biz.pub && x.own >= 0 && ST.D.BIZ[x.k] && ST.D.BIZ[x.k].own && x.k !== 'farm' && !x.chain && x.biz.shk == null && x.biz.staff.some((i) => { const p = C.P[i], o = C.P[x.own]; return p !== o && ST.here(p) && !p.jail && p.hh !== o.hh && p.hh >= 0 && ST.age(p, C.day) > 22 && ST.age(p, C.day) < 55 && p.drink < 3 && p.ln !== o.ln; })); if (!l) return;
