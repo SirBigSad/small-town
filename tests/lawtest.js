@@ -188,6 +188,7 @@ const LAWTEST = {
   'n-floors': (ST, T) => { T.bud.hist = T.bud.hist.concat([-1, -1, -1, -1, -1, -1, -1, -1, -1, -1]); },
   'm-move-why': (ST, T) => { const e = first(T.E, (x) => (x.k === 'left' || x.k === 'arrived') && x.w.length && x.d > T.day - 3650, 'a move'); e.x.rs = 'nope'; },
   'census-n': (ST, T) => { const r = T.cen[T.cen.length - 1]; r.n += 400; r.age[5] += 400; },
+  'p-cars': (ST, T) => { const h = T.H.filter((x) => !x.gone && x.truck); h[1].truck = { v: h[0].truck.v }; },
   'p-animals': (ST, T) => { const a = T.A.find((x) => !x.d && x.hh >= 0); T.H[a.hh].an = T.H[a.hh].an.filter((i) => i !== a.i); },
   'n-households': (ST, T) => { const l = emptyHome(T); T.H.push({ i: T.H.length, m: [], pl: l.i, sav: 0, own: 0, an: [], ten: 0, since: T.day, gone: 0, why: {}, cg: -1, truck: null, hl: [], pg: [] }); l.hh.push(T.H.length - 1); },
   'n-groups': (ST, T) => { const p = first(live(T), (x) => ageOf(T, x) > 30, 'grown-up'), g = first(T.G, (x) => !x.gone && x.m.indexOf(p.id) < 0, 'circle'); p.g = (p.g || []).concat([g.i]); }

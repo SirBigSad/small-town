@@ -341,9 +341,9 @@
   // Write a late field with ST.kset(h, 'truck').truck = ..., and take it away with ST.kdel(h, 'truck'), never delete.
   // A new late field goes at the end of its list here (one not listed still works, only slower).
   const LATE = ST.LATE = {
-    T: 'wxn wxd mused mwho hhs coop seatGap vand crime emp ll noTeam lastTor gt gtSince gtEv droughtY droughtEv mapY gtNo war warY lastBliz local mergeEv dr bo cgs say qt pds thg thn'.split(' '),
+    T: 'wxn wxd mused mwho hhs coop seatGap vand crime emp ll noTeam lastTor gt gtSince gtEv droughtY droughtEv mapY gtNo war warY lastBliz local mergeEv dr bo cgs say qt pds thg thn V vn'.split(' '),
     H: 'truck hl unw truck2 fd pr pay hens mort hard j2 pg rem remTo blow under tmp ck tech fix lo sup shop pf sm'.split(' '),
-    L: 'cd wy cap biz db gr ac fam fs fh wall mk dbx ow lord sale ruin lp sold side hold hedge hgl hge corp fl bo bench chain nick hon ppr ag yb kh pt br add sd pe pf mw fence on left'.split(' '),
+    L: 'cd wy cap biz db gr ac fam fs fh wall mk dbx ow lord sale ruin lp sold side hold hedge hgl hge corp fl bo bench chain nick hon ppr ag yb kh pt br add sd pe pf mw fence on left blk'.split(' '),
     B: 'pr rin ev mkt size low sh2 shifts so dirt dev pay rz fair vd uv union ct sw rum fought notice laid cev open2 loan stk se dw tn shut short sus st sx sup sig box wl wr tab lv eq sgn hs cut lic dry rules jar shk tcl nol orl lp'.split(' ')
   };
   const ORD = Symbol('order'), LATEIN = {}, SHAPE = {};
@@ -395,7 +395,7 @@
     const T = ST.T, old = p.hh >= 0 ? T.H[p.hh] : null;
     if (old === h) return;
     // The last one out brings what the household had: its savings and its pictures. (Family things belong to a person and go where that person goes: T.thg, S20-B.)
-    if (old) { old.m = old.m.filter((x) => x !== p.id); ST.hhSince(old); if (old.m.length) ST.HQ.push([old.i, p.id]); if (!old.m.length) { if (old.sav > 0) ST.mv('h', old, 'h', h, old.sav, 'joined'); if (ST.photosMove) ST.photosMove('h' + old.i, 'h' + h.i); if (old.an && old.an.length) ST.anAll(old, h, p.id); ST.dissolve(old, 'joined'); } }
+    if (old) { old.m = old.m.filter((x) => x !== p.id); ST.hhSince(old); if (old.m.length) ST.HQ.push([old.i, p.id]); if (!old.m.length) { if (old.sav > 0) ST.mv('h', old, 'h', h, old.sav, 'joined'); if (ST.photosMove) ST.photosMove('h' + old.i, 'h' + h.i); if (old.an && old.an.length) ST.anAll(old, h, p.id); if (old.truck || old.truck2) ST.carsJoin(old, h, p); ST.dissolve(old, 'joined'); } }
     p.hh = h.i; h.m.push(p.id);
     // Leaving home (S8-D, Y5): p.lh the first day, from 16 on, in a household with no parent of theirs. A parent moving
     // in the same day (a whole family put in a house one by one) takes it back.
@@ -407,7 +407,7 @@
   // What a household still holds as it ends goes with it (S1.2-C, the law m-gone-cash): out of town with whoever left, or,
   // for an estate, what the heirs were not paid (they are paid from the household first). A debt goes with it too.
   ST.dissolve = (h, why) => {
-    const T = ST.T; if (h.sav) ST.mv('h', h, 'out', null, h.sav, why || 'gone'); ST.mvEnd('h', h, why || 'gone'); h.gone = ST.C.day; if (h.an && h.an.length) ST.anLeft(h, why); if (ST.photosMove) ST.photosMove('h' + h.i, ''); // (S11-C: what nobody took is off the wall)
+    const T = ST.T; if (h.sav) ST.mv('h', h, 'out', null, h.sav, why || 'gone'); ST.mvEnd('h', h, why || 'gone'); h.gone = ST.C.day; if (h.truck || h.truck2) ST.carsLeft(h, why); if (h.an && h.an.length) ST.anLeft(h, why); if (ST.photosMove) ST.photosMove('h' + h.i, ''); // (S11-C: what nobody took is off the wall)
     const pl = h.pl >= 0 ? T.L[h.pl] : null;
     // An owned house left empty keeps its last owner on record (S3-B, R47: l.ow); with the family gone it is the bank's
     // to sell (l.lord -2). A landlord's rentals go to the heirs or the bank (ST.lordGone, sim7.js).

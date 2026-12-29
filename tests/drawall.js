@@ -124,6 +124,8 @@ function drawList(H) {
   T.follow.forEach((id) => draw('footprint ' + id, () => UI.person(A), () => { V.arg = id; V.tab = 'now'; }));
   [adult, kid].forEach((p) => draw('diary back ' + ST.full(p), () => UI.diary(A), () => { V.arg = p.id + ':' + (T.day - 20); }));
   (T.thg || []).slice(0, 60).concat((T.thg || []).filter((t) => t.k === 'bible' || t.at || t.hist.length > 1).slice(0, 40)).forEach((t) => draw('thing ' + t.i, () => UI.thing(A), () => { V.arg = t.i; })); // (S20-B, D89)
+  (T.V || []).slice(-60).concat((T.V || []).filter((v) => v.at || v.wr.length).slice(0, 60)).forEach((v) => draw('vehicle ' + v.i, () => UI.vehicle(A), () => { V.arg = v.i; })); // (S20-C, D88)
+  { const pk = {}; T.E.forEach((e) => { if ((pk[e.k] || 0) >= 4 || (ST.Z.papers(T, e) || {}).none) return; pk[e.k] = (pk[e.k] || 0) + 1; draw('paper ' + e.i, () => UI.paperSheet(A, e.i)); }); } // (S20-C, D91)
   T.H.filter((h) => !h.gone && ST.thingsOf(h).length).slice(0, 10).forEach((h) => { const f0 = T.follow; T.follow = [h.m[0]]; try { draw('heirlooms ' + h.i, () => UI.hh(A), () => { V.arg = h.i; }); } finally { T.follow = f0; } });
   T.live.slice(0, 40).forEach((id) => { const p = P(id); Object.keys(p.r).slice(0, 2).forEach((k) => draw('tie ' + id + ':' + k, () => UI.tieSheet(A, p, P(+k)))); });
   if (ST.pack() !== before) { H.fails++; console.log('FAIL drawing the new screens changed the town'); }

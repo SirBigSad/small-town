@@ -1370,12 +1370,10 @@
     const was = p.drv; test8(p, a, cause);
     if (was > 0 || !(p.drv > 0) || a >= 18.5) return;
     const h = HH(p), T = ST.T, C = ST.C; if (!h || h.truck2 || !(h.sav > 2500 || p.job) || !ch(0.4)) return;
-    const c = X.newTruck(pick(D.TRUCKS), C.y - 9 - ST.ri(8), 20 + ST.ri(30)), cost = Math.min(Math.max(0, Math.round(h.sav)), 400 + ST.ri(7) * 100); if (cost > 0) ST.mv('h', h, 'out', null, cost, 'truck');
-    c.who = p.id; ST.kset(h, 'truck2').truck2 = c;
-    if (okE(T, p.drv)) { const e = ev('firstcar', [p.id], { m: 1, h: 16, c: [p.drv], x: { mk: c.mk, y: c.y, col: c.col }, f: 2 }); ST.mem(p, e, 2); }
+    if (ST.handCar(p, p.drv)) return; // (one the family had, S20-C, D88)
+    const c = ST.buyTruck(h, C.y - 9 - ST.ri(8), 20 + ST.ri(30), 2, p.id), cost = Math.min(Math.max(0, Math.round(h.sav)), 400 + ST.ri(7) * 100); if (cost > 0) ST.mv('h', h, 'out', null, cost, 'truck');
+    if (okE(T, p.drv)) { const e = ev('firstcar', [p.id], { m: 1, h: 16, c: [p.drv], x: ST.vehX(c), f: 2 }); ST.mem(p, e, 2); }
   };
-  // The car goes when they do.
-  ST.hook('hh', (h) => { if (h.truck2) { const p = P(h.truck2.who); if (!p || p.d || p.hh !== h.i || age(p) > 21) ST.kset(h, 'truck2').truck2 = null; } });
   // The gravel pit: a party on a weekend night in the summer, one crowd's. A first kiss for two of 15 to 17 in one band,
   // rarely a wreck on the way home, and the deputy.
   ST.hook('month', (C) => {
@@ -1625,7 +1623,7 @@
       const ms = ST.memStage(p);
       if (!p.ill && ch(0.0011 * (1 + (a - 75) / 12) * (ms ? 2 : 1))) {
         const cz = frailEv(T, p) > 0 ? frailEv(T, p) : okE(T, p.why.retired) ? p.why.retired : okE(T, p.bEv) ? p.bEv : -1;
-        if (cz > 0) { const fe = X.hold(ev('fender', [p.id], { m: 2, h: 9 + ST.ri(8), c: [cz], x: { w: oneOf(ST.D.OLDFENDER), old: 1 }, f: -1 })); ST.mv('h', h, 'out', null, 200 + ST.ri(5) * 100, 'wreck'); p.why.oldfender = fe; }
+        if (cz > 0) { const fe = X.hold(ev('fender', [p.id], { m: 2, h: 9 + ST.ri(8), c: [cz], x: { w: oneOf(ST.D.OLDFENDER), old: 1 }, f: -1 })); ST.mv('h', h, 'out', null, 200 + ST.ri(5) * 100, 'wreck'); ST.vehHit(h, null, fe, 1, ST.T.ei[fe].x.w, 6, 5); p.why.oldfender = fe; }
       }
       if (okE(T, p.why.oldfender)) { if (ch(0.35)) { if (!takeKeys(T, p, p.why.oldfender) && ch(0.3)) delete p.why.oldfender; } }
       else if (ms >= 2 && ch(0.12)) { const c = p.hc.find((x) => x[0] === 'mem'); takeKeys(T, p, c && c[3]); }

@@ -102,12 +102,12 @@
   // ---------- a household's belongings ----------
   UI.hhMore = (A, h0, pl) => {
     const now = A.now(); let h = '<div class="shead"><span class="lbl">Belongings</span></div><div class="card">';
-    h += kv('In the driveway', h0.truck ? (ST.W && ST.W.truck ? ST.W.truck(h0) : 'A ’' + String(h0.truck.y).slice(2) + ' ' + h0.truck.mk) + /* S6-B: the colour the town knows it by */ (h0.truck.c < 25 ? ', on its last legs' : h0.truck.c < 55 ? ', rough but running' : ', runs fine') : 'Nothing. They walk or catch rides.');
+    { const v = ST.veh(h0); h += v ? btn('vehicle', v.i, 'kv', '<span>In the driveway</span><b>' + esc(ST.W.truck(h0) + (v.c < 25 ? ', on its last legs' : v.c < 55 ? ', rough but running' : ', runs fine')) + '</b>') : kv('In the driveway', 'Nothing. They walk or catch rides.'); } // (tap it for its whole life, S20-C)
     { const tc = ST.W.hasTech(h0); if (tc) h += kv('Has', esc(tc)); } // (S10-B, R69)
     // A teen's first car (S8-B, R39).
-    if (h0.truck2 && P(h0.truck2.who)) h += kv(esc(P(h0.truck2.who).fn) + '’s first car', cap(ST.truckW(h0.truck2)));
+    { const v = ST.veh2(h0); if (v && P(h0.truck2.who)) h += btn('vehicle', v.i, 'kv', '<span>' + esc(P(h0.truck2.who).fn) + '’s first car</span><b>' + esc(cap(ST.truckW(v))) + '</b>'); }
     if (pl && (pl.k === 'home' || pl.k === 'farm') && pl.cd != null) h += kv('The house', pl.cd > 75 ? 'Well kept' : pl.cd > 50 ? 'Lived in' : pl.cd >= 35 ? 'Showing its age' : '<span class="tag role" style="margin-left:0">' + (pl.cd > 25 ? 'Needs work' : 'Falling apart') + '</span>') + bar(pl.cd, pl.cd < 30 ? 'var(--trouble)' : 'var(--family)') + (pl.k === 'home' ? kv('Worth about', money(X.value(pl))) + (h0.own ? kv('Property tax', money(Math.round(X.value(pl) * 0.0165 * ST.T.bud.rate)) + ' a year') : '') : '');
-    return h + '</div>' + UI.thingRows(ST.thingsOf(h0), true) + (pl && pl.k === 'home' && UI.inside ? btn('inside', pl.i, 'wide', ST.LOOK.icon('home', 'sm') + 'Step inside') : '') + UI.supperRow(A, h0, now) + UI.photoWall(A, 'h' + h0.i);
+    return h + '</div>' + UI.thingRows(ST.thingsOf(h0), true) + (pl && pl.k === 'home' && UI.inside ? btn('inside', pl.i, 'wide', ST.LOOK.icon('home', 'sm') + 'Step inside') : '') + UI.supperRow(A, h0, now) + UI.xmasRow(A, h0, now) + UI.photoWall(A, 'h' + h0.i);
   };
   // The school's crowds, this year's craze and the class lists (S8-B, R38, R39, D42).
   const W8 = () => ST.W;

@@ -50,7 +50,7 @@
     wander: (e, F) => (e.x && e.x.k === 'child' ? F.p(e.w[0]) + ' didn’t come home for supper.' : e.x && e.x.k === 'hunt' ? F.p(e.w[0]) + ' didn’t come back from deer camp.' : e.x && e.x.k && e.w[1] == null ? F.p(e.w[0]) + ' wasn’t in bed at three in the morning, and the front door stood open.' : F.p(e.w[0]) + ' was found walking Creek Rd at three in the morning.' + (e.w[1] != null ? ' ' + F.p(e.w[1]) + ' drove ' + him(P(e.w[0])) + ' home.' : '')),
     will: (e, F) => F.p(e.w[0]) + '’s will left ' + (e.x.house ? 'the house and ' : '') + 'most of what there was to ' + F.p(e.w[1]) + '.' + (e.x.sold ? ' ' + ST.pro(P(e.w[1]), 'He') + ' lives away, and put the house up for sale.' : '') + (e.x.cut ? ' ' + list(e.w.slice(2).map((id) => F.f(id))) + ' got nothing.' : ''),
     heirloom: (e, F) => F.p(e.w[0]) + ' wanted ' + (e.x.ph ? ST.photoW(ST.T.ei[e.x.ph]) : e.x.thing) + '. ' + F.p(e.w[1]) + ' kept it.',
-    soldtruck: (e, F) => F.p(e.w[0]) + ' sold the ' + e.x.mk + ' to cover the bills.',
+    soldtruck: (e, F) => F.p(e.w[0]) + ' sold the ' + ST.truckMk(e.x.mk, e.x.y) + (e.x.to != null && P(e.x.to) ? ' to ' + F.p(e.x.to) : '') + ' to cover the bills.', // (x.to: who in town bought it, S20-C)
     loan: (e, F) => F.p(e.w[0]) + ' lent ' + F.p(e.w[1]) + ' ' + ST.cash(e.x.amt, e.d) + '.',
     repaid: (e, F) => F.p(e.w[0]) + ' paid ' + F.p(e.w[1]) + ' back the ' + ST.cash(e.x.amt, e.d) + '.',
     unpaid: (e, F) => F.p(e.w[0]) + ' asked ' + F.p(e.w[1]) + ' about the ' + ST.cash(e.x.amt, e.d) + '. It did not go well.',
@@ -570,7 +570,7 @@
   Object.assign(CAT, { dredged: 'gossip', confided: 'gossip', betrayed: 'gossip', denied: 'love', lieout: 'love', planted: 'trouble', covered: 'trouble' });
   // Stage S6-B (R24, R25, R22, R29, D85): a truck seen, witnesses and alibis, leaning on someone, an officer's favour, a hedge.
   // "a red ’09 Ford" (x.col, x.y, x.mk on a 'seen' event).
-  ST.truckW = (x) => (x && x.mk ? (ST.D.COLORS[x.col] || '') + (x.y ? ' ’' + String(x.y).slice(2) : '') + ' ' + (ST.truckMk ? ST.truckMk(x.mk, x.y) : x.mk) : 'truck').replace(/^ /, '');
+  ST.truckW = (x) => (x && x.mk != null ? (ST.D.COLORS[x.col] || '') + (x.y ? ' ’' + String(x.y).slice(2) : '') + ' ' + (ST.truckMk ? ST.truckMk(x.mk, x.y) : x.mk) : 'truck').replace(/^ /, '');
   const SEENAT = { bar: ['outside the bar again in the middle of the afternoon', 'going into the bar again in the middle of the afternoon'], clinic: ['at the clinic again', 'going into the clinic again'] };
   const NIGHTW = (h) => (h >= 21 || h < 6 ? 'that night' : 'that day');
   const ALIBIAT = { bar: 'at the bar', mill: 'on shift at the mill', church: 'at church', diner: 'at the diner', school: 'at the school', home: 'at home with the family' };
@@ -838,6 +838,13 @@
     toolatesale: (e, F) => F.p(e.w[0]) + ' drove in for ' + ST.thingW(e.x, e.w[0], F.p) + '. It had sold that morning.'
   });
   Object.assign(CAT, { pawned: 'money', gotback: 'family', lostthing: 'loss', soldthing: 'money', movehelp: 'family', foundpiano: 'family', estatesale: 'town', toolatesale: 'loss' });
+  // Cars and trucks (S20-C, D88). ST.yrMk: "’79 Ford".
+  const yrMk = ST.yrMk = (x) => '’' + String(x.y).slice(2) + ' ' + ST.truckMk(x.mk, x.y);
+  Object.assign(TXT, {
+    handmedown: (e, F) => F.p(e.w[0]) + ' got ' + F.p(e.w[1]) + '’s old ' + yrMk(e.x) + '.',
+    onblocks: (e) => 'The ' + yrMk(e.x) + ' has gone up on blocks behind the ' + e.x.ln + ' place.'
+  });
+  Object.assign(CAT, { handmedown: 'family', onblocks: 'town' });
   // What sold at the estate sale: one row of x.it.
   const ESTW = { tools: 'The tools', table: 'The kitchen table and chairs', bed: 'A bed and a dresser', dishes: 'A box of dishes', rods: 'The fishing rods', mower: 'The mower', sewing: 'The sewing machine', books: 'Three boxes of books', chair: 'The good chair', jars: 'Forty canning jars' };
   ST.estW = (r) => (r[0] === 'th' ? D.THING[r[4]][0].replace(/^./, (c) => c.toUpperCase()) : r[0] === 'truck' ? 'The ’' + String(r[3]).slice(2) + ' ' + ST.truckMk(r[4], r[3]) : ESTW[r[0]]);
@@ -865,7 +872,7 @@
     champion: (e, F) => F.p(e.w[0]) + '’s ' + (e.x.k === 'quilt' ? 'quilt took best in show.' : e.x.k === 'garden' ? 'vegetables took best in show.' : FAIRW[e.x.k] + ' took grand champion at the fair.'),
     auction: (e, F) => F.p(e.w[1]) + ' bid ' + ST.cash(e.x.amt, e.d) + ' on ' + F.p(e.w[0]) + '’s ' + FAIRW[e.x.k] + ', and everyone knew why.',
     fairqueen: (e, F) => F.p(e.w[0]) + byYear(e, [' was crowned fair queen.', ' is this year’s fair queen.', ' won fair queen, and rode in on the hay wagon.', ' was named fair queen, and cried, and laughed about crying.', ' took the fair queen’s crown. The sash was too long and nobody minded.', ' is fair queen. The band played it twice.']),
-    derby: (e, F) => (e.x.win ? F.p(e.w[0]) + ' won the demolition derby in the family’s old ' + e.x.mk + '.' : F.p(e.w[0]) + ' drove the family’s old ' + e.x.mk + ' in the demolition derby.') + ' ' + byYear(e, ['It will not run again.', 'They towed what was left.', 'The front end came home in the back of a pickup.', 'You could hear it on Main Street.', 'It went out on three wheels.', 'The radio still works. Nothing else does.', 'It caught fire a little, at the end.'], e.w[0]),
+    derby: (e, F) => (e.x.win ? F.p(e.w[0]) + ' won the demolition derby in the family’s old ' + ST.truckMk(e.x.mk, e.x.y) + '.' : F.p(e.w[0]) + ' drove the family’s old ' + ST.truckMk(e.x.mk, e.x.y) + ' in the demolition derby.') + ' ' + byYear(e, ['It will not run again.', 'They towed what was left.', 'The front end came home in the back of a pickup.', 'You could hear it on Main Street.', 'It went out on three wheels.', 'The radio still works. Nothing else does.', 'It caught fire a little, at the end.'], e.w[0]),
     // Shops (S14-A, D60, D67, sim16.js).
     tooknothing: (e, F, T) => F.p(e.w[0]) + ' took home nothing from ' + ST.pnEv(e, T) + ' this month.',
     drawershort: (e, F, T) => 'The drawer at ' + ST.pnEv(e, T) + ' came up ' + ST.cash(e.x.n, e.d) + ' short' + (e.x.ag ? ' again' : '') + ' on a ' + DAYFULL[ST.ymd(e.d).dow] + '.',
@@ -1406,7 +1413,7 @@
     champion: (e, p) => (e.x.k === 'quilt' || e.x.k === 'garden' ? 'Best in show. They put the ribbon right on it.' : 'Grand champion! I cried into his neck a little. Nobody saw.'),
     auction: (e, p) => (mine(e, p) ? 'Sold him today. ' + ST.cash(e.x.amt, e.d) + '. ' + nm1(e.w[1]) + ' kept bidding. The barn is too quiet.' : 'Paid too much for a ' + FAIRW[e.x.k] + ' today. I’d do it again.'),
     fairqueen: (e, p) => 'They called my name for fair queen. The crown is plastic and I’m sleeping with it on the lamp.',
-    derby: (e, p) => (mine(e, p) && e.x.win ? 'Won the derby. The old ' + e.x.mk + ' went out like a champion.' : 'Drove in the derby tonight. The truck is done and so is my neck.'),
+    derby: (e, p) => (mine(e, p) && e.x.win ? 'Won the derby. The old ' + ST.truckMk(e.x.mk, e.x.y) + ' went out like a champion.' : 'Drove in the derby tonight. The truck is done and so is my neck.'),
     summerjob: (e, p) => 'Started my summer job. My feet hurt.',
     onbook: (e, p) => (e.w[0] === p.id ? 'Put the ' + (e.x.k === 'bar' ? 'drinks' : e.x.k === 'pharmacy' ? 'pills' : e.x.k === 'feed' ? 'feed' : e.x.k === 'hardware' ? 'nails and paint' : e.x.k === 'diner' ? 'lunch' : e.x.k === 'garage' ? 'the work on the truck' : 'groceries') + ' on the book. ' + (P(e.w[1]) ? P(e.w[1]).fn : 'They') + ' just wrote it down and asked about ' + (p.kids.length ? 'the kids' : 'my back') + '.' : e.w[1] === p.id ? 'Wrote the ' + ST.plural(e.x.ln) + ' in the book. They’ll be good for it.' : ''),
     tabcalled: (e, p) => (e.w[0] === p.id ? 'They want the whole ' + ST.cash(e.x.n, e.d) + ' at ' + ST.pnEv(e, ST.T) + '. Asked me for it at the counter.' : e.w[1] === p.id ? 'Asked the ' + ST.plural(e.x.ln) + ' for the money today. I have bills too.' : ''),
@@ -1417,6 +1424,8 @@
     soldthing: (e, p) => 'The dealer counted it out on the kitchen table. I didn’t watch him carry it out.',
     movehelp: (e, p) => (e.w[3] === p.id ? 'They got all of it up the steps before dark. I owe them more than sandwiches.' : 'Helped ' + nm1(e.w[3]) + ' move. My back will have something to say tomorrow.'),
     foundpiano: () => 'There’s a piano in the basement. Out of tune. Ours now, I suppose.',
+    handmedown: (e, p) => { const g = P(e.w[1]); return e.w[0] === p.id ? (g && g.d ? 'I drive ' + nm1(g.id) + '’s old ' + ST.truckMk(e.x.mk, e.x.y) + ' now. I haven’t moved the seat.' : 'The old ' + ST.truckMk(e.x.mk, e.x.y) + ' is mine now. ' + (g ? nm1(g.id) : 'They') + ' told me three things not to do with it.') : g === p ? 'Gave ' + nm1(e.w[0]) + ' the keys to the old ' + ST.truckMk(e.x.mk, e.x.y) + '. Checked the oil twice first.' : ''; },
+    onblocks: () => 'The truck is up on blocks out back. I’ll get to it.',
     estatesale: (e, p) => (e.w[1] === p.id ? 'Stood in the yard all morning selling ' + nm1(e.w[0]) + '’s things a dollar at a time.' : ''),
     toolatesale: (e, p) => (e.w[0] === p.id ? 'It was gone. Sold before I got there. It was the one thing I wanted.' : nm1(e.w[0]) + ' came for one thing, and I’d sold it.'),
     foundstash: (e, p) => (e.w[1] === p.id ? 'There was a coffee can ' + ST.canAt(e.x.g) + '. ' + ST.cash(e.x.n, e.d) + ' in it. I keep thinking about how long that takes.' : nm1(e.w[1]) + ' found the can. I had a reason. It didn’t sound like one out loud.'),
@@ -1637,7 +1646,7 @@
   const VERB1 = { is: 'am', has: 'have', was: 'was', seems: 'seem', does: 'do', turns: 'turn', 'doesn’t': 'don’t', 'isn’t': 'am not', 'hasn’t': 'haven’t' };
   ST.firstPerson = (e, p) => {
     const i = e.w.indexOf(p.id), other = (j) => (P(e.w[+j]) ? P(e.w[+j]).fn : 'someone');
-    let t = e.x.t.replace(/\{0h\} (said fine|had no idea)/g, '{0E} $1');
+    let t = ST.momT(e).replace(/\{0h\} (said fine|had no idea)/g, '{0E} $1');
     if (i < 0) return ST.text(e);
     if (i > 0 && /never say it out loud/.test(t)) return null;
     const me = '\\{' + i + 'f?\\}';

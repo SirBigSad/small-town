@@ -365,11 +365,11 @@
   };
   // Saturday night: the derby. A family whose truck is about done may send it out in style; the truck never drives again.
   const derby = (C) => {
-    const T = ST.T, c = T.H.filter((h) => !h.gone && h.truck && h.truck.c < 25 && h.sav > 2500 && !h.m.some((id) => P(id).st === 'commute')).map((h) => [h, h.m.map(P).filter((p) => here(p) && !p.out && !p.ill && !p.jail && !p.preg && ageAt(p, C.day) >= 18 && ageAt(p, C.day) < 62 && p.t[TR.nerve] + p.t[TR.temper] > 85)[0]]).filter((x) => x[1] && ch(0.6)).slice(0, 5);
+    const T = ST.T, c = T.H.filter((h) => !h.gone && h.truck && ST.veh(h).c < 25 && h.sav > 2500 && !h.m.some((id) => P(id).st === 'commute')).map((h) => [h, h.m.map(P).filter((p) => here(p) && !p.out && !p.ill && !p.jail && !p.preg && ageAt(p, C.day) >= 18 && ageAt(p, C.day) < 62 && p.t[TR.nerve] + p.t[TR.temper] > 85)[0]]).filter((x) => x[1] && ch(0.6)).slice(0, 5);
     if (!c.length) return;
-    const w = X.ranked(c, (x) => x[1].t[TR.nerve] / 2 + ((x[1].hb && x[1].hb.engine) || 0) / 2, 60)[0], win = c.length > 1 || ch(0.35), t = w[0].truck;
-    ev('derby', [w[1].id].concat(c.filter((x) => x !== w).map((x) => x[1].id)), { m: 1, h: 20, p: fairPl(), x: { n: c.length, mk: ST.truckMk(t.mk, t.y), y: t.y, win: win ? 1 : 0 }, f: 1 });
-    c.forEach((x) => { x[0].truck = null; }); if (win) { ST.mv('in', null, 'h', w[0], 150, 'derby'); w[1].rep = clamp(w[1].rep + 1, -100, 100); }
+    const w = X.ranked(c, (x) => x[1].t[TR.nerve] / 2 + ((x[1].hb && x[1].hb.engine) || 0) / 2, 60)[0], win = c.length > 1 || ch(0.35), t = ST.veh(w[0]);
+    ev('derby', [w[1].id].concat(c.filter((x) => x !== w).map((x) => x[1].id)), { m: 1, h: 20, p: fairPl(), x: Object.assign({ n: c.length, win: win ? 1 : 0 }, ST.vehX(t)), f: 1 });
+    c.forEach((x) => { ST.veh(x[0]).at = ['d', C.day]; ST.kset(x[0], 'truck').truck = null; }); if (win) { ST.mv('in', null, 'h', w[0], 150, 'derby'); w[1].rep = clamp(w[1].rep + 1, -100, 100); }
   };
   ST.hook('day', (C) => {
     if (C.m === 0) { if (C.d > 2) project(C); return; }

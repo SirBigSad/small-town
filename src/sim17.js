@@ -343,6 +343,7 @@
       for (let i = 0; i < h.m.length; i++) { const p = P(h.m[i]), hc = p.hc && age(p) >= 74 ? p.hc.find((a) => LAME[a[0]] && T.day - a[1] > 1826) : null, hip = p.ill && /^a broken (hip|leg)/.test(p.ill.k) && age(p) >= 65; if ((hc && ST.hashK(T.seed, p.id, 'ramp') < 0.6) || hip) { const e = hip ? p.ill.ev : hc[3]; out.push({ k: 'ramp', ev: okE(T, e) ? e : -1, who: p.id }); break; } }
     }
     if (l.br) for (let n = 0; n < l.br.length; n++) { const b = l.br[n], k = b[0] === ROOF ? 'tarp' : b[0] === 4 ? 'paint' : b[0] === 5 ? 'porch' : null; if (k) out.push({ k: k, ev: okE(T, b[2]) ? b[2] : -1, who: -1 }); }
+    if (l.blk) out.push({ k: 'blocks', ev: -1, who: -1, x: l.blk }); // (S20-C, D88)
     // The hoop on the garage, up when a boy of the house is ten; the next family leaves it there to rust.
     if (ST.hashK(T.seed, l.i, 'hoop') < 0.55) {
       const boy = h ? h.m.map(P).find((p) => p.sex === 'm' && age(p) >= 10 && age(p) < 18) : null; let gone = null;
@@ -414,9 +415,10 @@
     let lo = 1e9, hi = -1e9; const homes = T.L.filter((l) => l.k === 'home' && l.pt); homes.forEach((l) => { if (l.x < lo) lo = l.x; if (l.x > hi) hi = l.x; });
     const w = (hi - lo) * 0.24, x0 = lo + ST.hashK(T.seed, C.day, 'hail') * (hi - lo - w), wind = ST.hashK(T.seed, C.day, 'wind') < 0.35, L = homes.filter((l) => l.x >= x0 && l.x <= x0 + w && l.hh.length);
     const hit = L.filter((l) => !isBr(l.br, ROOF) && ch(0.06 + 0.5 * Math.min(1, (now - l.pt[ROOF]) / lifeNow(T, l)[ROOF]))); if (hit.length < 2) return;
-    let tr = 0; L.forEach((l) => { ST.kset(l, 'cd').cd = r1(Math.max(0, l.cd - 5)); l.hh.forEach((i) => { const t = T.H[i].truck; if (t && !wind && ch(0.6)) { t.c = Math.max(5, t.c - 10); tr++; } }); });
+    let tr = 0; const hurt = []; L.forEach((l) => { ST.kset(l, 'cd').cd = r1(Math.max(0, l.cd - 5)); l.hh.forEach((i) => { const t = T.H[i].truck; if (t && !wind && ch(0.6)) { hurt.push(T.H[i]); tr++; } }); });
     const by = {}; hit.forEach((l) => { by[l.st] = (by[l.st] || 0) + 1; });
     const e = ev('hailstorm', [], { m: 3, h: 15 + Math.floor(ST.hashK(T.seed, C.day, 'hailh') * 5), x: { n: hit.length, tr: tr, sts: Object.keys(by).sort((a, b) => by[b] - by[a] || (a < b ? -1 : 1)).slice(0, 3) } }), x = T.ei[e].x;
+    hurt.forEach((h) => ST.vehHit(h, null, e, 2, '', 10, 5)); // (what the hail did to them stays on them, S20-C)
     if (wind) x.w = 1; else x.sz = Math.floor(ST.hashK(T.seed, C.day, 'size') * 4);
     const hs = []; hit.forEach((l) => { const h = T.H[l.hh[0]], ad = ST.adults(h)[0]; if (!ad) return; fail(T, h, l, ROOF, ad, { c: e, h: T.ei[e].h, x: { hl: wind ? 2 : 1 } }); hs.push([h.i, l.i]); });
     ST.todo(C.day + 5 + ri(4), 'adjuster', { ev: e, hs: hs });
@@ -724,6 +726,7 @@
   ST.TODO.redeem = (t0) => {
     const T = ST.T, t = ST.thingOf(t0.th); if (!t || !t.at || t.at[0] !== 'p' || t.at[2] !== t0.ev) return; const p = P(t.own), h = here(p) && !p.jail ? HH(p) : null, cost = Math.round(t.at[3] * 1.25), pe = T.ei[t0.ev];
     if (h && (h.sav >= cost + 100 || (p.t[TR.trad] > 50 && h.sav > -3000 && ch(0.5)))) { ST.mv('h', h, 'out', null, cost, 'redeemed'); t.at = null; if (pe) pe.x.ok = ST.C.day; if (!ST.coarse) ev('gotback', [p.id], { m: 1, h: 11, c: [t0.ev], x: thx(t, { s: 1, n: cost }), f: 2 }); return; }
+    if (p.d) { gone(t, -1, 'pawn'); if (pe) pe.x.ok = -1; return; } // (nobody left to go back for it: no story about it either, S20-C)
     const e = ev('lostthing', [p.id], { m: 1, h: 17, c: [t0.ev], x: thx(t, { s: 1 }), f: -2 }); X.hold(e); gone(t, e, 'pawn'); if (pe) pe.x.ok = -1;
     for (let i = 0; i < p.kids.length; i++) { const k = P(p.kids[i]); if (here(k) && k.t[TR.trad] > 50 && age(k) >= 12) { ST.bump1(k, p, -6, -3); ST.mem(k, e, -1); } }
   };
@@ -771,7 +774,7 @@
     if (old && old.k === 'home' && old.hh.length <= 1 && !old.left && pl.i !== old.i) { const L = ST.thingsOf(h); for (let i = 0; i < L.length; i++) if (L[i].k === 'piano' && ch(0.4)) { L[i].at = ['l', ST.C.day, -1, old.i]; ST.kset(old, 'left').left = L[i].i; break; } }
     if (pl.k !== 'home' || !pl.left) return; const t = ST.thingOf(pl.left); ST.kdel(pl, 'left'); if (!t || !t.at || t.at[0] !== 'l') return;
     const p = ST.adults(h)[0], from = t.own; if (!p || mineN(T, p.id) >= MINE) { gone(t, -1, 'nobody'); return; } if (from === p.id) { t.at = null; return; }
-    ST.giveThing(t, p.id, 7); if (!ST.coarse) ev('foundpiano', [p.id], { m: 1, h: 16, p: pl.i, c: [arrivedBy(T, h)], x: thx(t), f: 2 });
+    ST.giveThing(t, p.id, 7); ev('foundpiano', [p.id], { m: 1, h: 16, p: pl.i, c: [arrivedBy(T, h)], x: thx(t), f: 2 });
   };
   const arrivedBy = (T, h) => { const p = P(h.m[0]); let b = -1; if (p.mem) for (let i = p.mem.length - 1; i >= 0 && b < 0; i--) if (T.ei[p.mem[i][0]]) b = p.mem[i][0]; return b > 0 ? b : T.foundEv; };
 
@@ -781,7 +784,7 @@
   // goes by how they stood with the dead, what they need, and a hash. The money goes to the children away, or the county.
   ST.TODO.estatesale = (t) => {
     const T = ST.T, C = ST.C, p = P(t.p), h = T.H[t.h], A = ST.thingsBy(p.id), H = (a, b) => ST.hashK(T.seed, p.id, a, b, 'sale'), away = p.kids.map(P).filter((k) => k && !k.d && k.aw && !k.jail);
-    const lots = A.map((x) => ['th', D.THING[x.k][2], x.k === 'rifle' || x.k === 'deer' ? ['hunt'] : x.k === 'piano' ? ['piano'] : x.k === 'quilt' ? ['quilt'] : x.k === 'recipe' || x.k === 'skillet' ? ['bake'] : [], x]); if (h.truck) lots.push(['truck', 150 + Math.round(Math.max(0, h.truck.c) * 16), []]);
+    const lots = A.map((x) => ['th', D.THING[x.k][2], x.k === 'rifle' || x.k === 'deer' ? ['hunt'] : x.k === 'piano' ? ['piano'] : x.k === 'quilt' ? ['quilt'] : x.k === 'recipe' || x.k === 'skillet' ? ['bake'] : [], x]); const veh = ST.veh(h); if (veh) lots.push(['truck', 150 + Math.round(Math.max(0, veh.c) * 16), []]);
     const o = Math.floor(H('goods', 0) * D.ESTATE.length); for (let i = 0; i < 3 && lots.length < 6; i++) lots.push(D.ESTATE[(o + i * 3) % D.ESTATE.length]);
     // Who comes: fourteen at most, the ones who knew them first.
     const L = []; for (let i = 0; i < T.live.length; i++) { const q = T.P[T.live[i]]; if (q.hh < 0 || q.jail || q.ill || q.out || C.day - q.b < 7670) continue; const s = T.H[q.hh].sav; if (s < 1500) continue; const r = q.r[p.id]; const v = (r ? r[0] * 0.6 + 12 : 0) + H('who', q.id) * 60; L.push([v, q]); }
@@ -790,12 +793,12 @@
     lots.forEach((x, n) => {
       const amt = Math.max(2, Math.round(x[1] * (0.5 + H('amt', n) * 0.6))); let b = null, bv = -1e9;
       for (let i = 0; i < L.length; i++) { const q = L[i][1], qh = HH(q); if (!qh || qh.sav < amt * 3 + 500 || got[q.id] > 1) continue; let v = L[i][0] * 0.5 + H('want' + n, q.id) * 40 - (got[q.id] ? 25 : 0); for (let j = 0; j < x[2].length; j++) if (q.hb && q.hb[x[2][j]] > 15) v += 35;
-        if (x[0] === 'truck') { if (qh.truck && qh.truck.c > 35) continue; v += qh.truck ? 10 : 60; } if (x[0] === 'th' && mineN(T, q.id) >= MINE) continue; if (v > bv) { bv = v; b = q; } }
+        if (x[0] === 'truck') { const qt = ST.veh(qh); if (qt && (qt.c > 35 || qt.c > veh.c)) continue; v += qt ? 10 : 60; } if (x[0] === 'th' && mineN(T, q.id) >= MINE) continue; if (v > bv) { bv = v; b = q; } }
       if (!b) { if (x[0] === 'th') gone(x[3], -1, 'sale'); return; }
       got[b.id] = (got[b.id] || 0) + 1; ST.mv('h', HH(b), 'out', null, amt, 'estatesale'); it.push(x[0] === 'th' ? ['th', b.id, amt, x[3].i, x[3].k] : [x[0], b.id, amt]);
-      if (x[0] === 'th') { if (!sold) sold = [x[3], b]; ST.giveThing(x[3], b.id, 3); } else if (x[0] === 'truck') { const v = h.truck; ST.kset(HH(b), 'truck').truck = { mk: v.mk, y: v.y, c: v.c, col: v.col, d: C.day }; it[it.length - 1].push(v.y, v.mk); }
+      if (x[0] === 'th') { if (!sold) sold = [x[3], b]; ST.giveThing(x[3], b.id, 3); } else if (x[0] === 'truck') { const t0 = ST.veh(HH(b)); theirs(HH(b), veh, 5, null, p.id); if (t0) vgone(t0, t0.c < 15 ? 's' : 't'); it[it.length - 1].push(veh.y, veh.mk, veh.i); }
     });
-    if (h.truck) ST.kset(h, 'truck').truck = null; if (!it.length) return;
+    if (veh) { ST.kset(h, 'truck').truck = null; if (veh.own[veh.own.length - 1][0] === h.i) vgone(veh, veh.c < 15 ? 's' : 't'); } if (!it.length) return;
     const w = p.will ? P(p.will.m) : null, main = w && away.length > 1 && away.indexOf(w) >= 0 ? w : away.length > 1 ? away[0] : null, run = main || L[0][1], tot = it.reduce((a, x) => a + x[2], 0);
     const e = ev('estatesale', [p.id].concat([run.id]), { m: 2, h: 9, p: t.pl, c: [okE(T, t.ev) ? t.ev : p.dEv], x: { it: it, n: tot }, f: 0 });
     // Somebody who lives away drives in for the one thing they wanted, and it went that morning.
@@ -818,6 +821,182 @@
     });
     (T.todo || []).forEach((t) => { if (t.k === 'rebuild' && t.hl) delete t.hl; });
   };
+
+  // ======================= S20-C: cars and trucks with a whole life (D88) =======================
+  // T.V: every truck and car the town has driven, in the order they came, { i, mk (a place in D.TRUCKS), y, col, c how it runs
+  // 0-100, mi, own, wr, mark, at }: own up to six [household, from day, how they came by it, whose name, who from or -1], the first kept; wr up
+  // to six [event, day, what kind, where] (0 a wreck, by its spot, 1 into something, 2 hail, 3 an axle); mark what a wreck left on
+  // it [D.VMARK, colour] or null; at null while somebody drives it, else ['b', day, lot, the day it is hauled off] up on blocks,
+  // ['s', day] the scrapyard, ['t', day] sold out of town, ['a', day] gone with its people, ['d', day] the derby, ['k', day] in a
+  // relative's yard. T.vn: the next number. h.truck { v } and h.truck2 { v, who } point here; l.blk is what stands behind a house.
+  // How: 0 had it when they came, 1 new, 2 used, from Milford, 3 bought from whoever had it, 4 handed down, 5 an estate sale,
+  // 6 came with somebody who moved in, 7 theirs already, and taken along. The simulation reads all of it.
+  const VMAX = 250;
+  ST.vehAt = (i) => { const V = ST.T.V; if (!V) return null; let a = 0, b = V.length - 1; while (a <= b) { const m = (a + b) >> 1, k = V[m].i; if (k === i) return V[m]; if (k < i) a = m + 1; else b = m - 1; } return null; };
+  ST.veh = (h) => (h && h.truck ? ST.vehAt(h.truck.v) : null);
+  ST.veh2 = (h) => (h && h.truck2 ? ST.vehAt(h.truck2.v) : null);
+  // What an event keeps of one, enough to name it after it is long gone.
+  ST.vehX = (v) => ({ mk: v.mk, y: v.y, col: v.col, vh: v.i });
+  // At 250 the ones gone longest with the least to tell are let go.
+  const forgetVeh = (V, n) => { const L = V.filter((v) => v.at && v.at[0] !== 'b' && v.at[0] !== 'k'); L.sort((a, b) => a.wr.length + a.own.length - b.wr.length - b.own.length || a.at[1] - b.at[1] || a.i - b.i); const off = {}; for (let i = 0; i < n && i < L.length; i++) off[L[i].i] = 1; for (let i = V.length - 1; i >= 0; i--) if (off[V[i].i]) V.splice(i, 1); };
+  const newVeh = (mk, y, c) => {
+    const T = ST.T, V = T.V || (ST.kset(T, 'V').V = []); if (V.length >= VMAX) forgetVeh(V, V.length - VMAX + 1);
+    ST.kset(T, 'vn').vn = (T.vn || 0) + 1; const a = Math.max(0, ST.C.y - y), v = { i: T.vn, mk: ST.truckCode(mk, y), y: y, col: ri(D.COLORS.length), c: c, mi: Math.round(a * (7000 + 5000 * ST.hashK(T.seed, T.vn, 'mi'))), own: [], wr: [], mark: null, at: null };
+    V.push(v); return v;
+  };
+  const nameOn = (h) => { const p = ST.adults(h)[0] || P(h.m[0]); return p ? p.id : -1; };
+  // It is h's now: the household's, or a young person's own (who).
+  const theirs = (h, v, how, who, from) => {
+    v.at = null; v.own.push([h.i, ST.C.day, how, who != null ? who : nameOn(h), from != null ? from : -1]); if (v.own.length > 6) v.own.splice(1, 1);
+    if (who != null) ST.kset(h, 'truck2').truck2 = { v: v.i, who: who }; else ST.kset(h, 'truck').truck = { v: v.i };
+  };
+  const vgone = (v, k) => { v.at = [k, ST.C.day]; };
+  ST.buyTruck = (h, y, c, how, who) => { const v = newVeh(ri(D.TRUCKS.length), y, c); theirs(h, v, how, who); return v; };
+  // A month's driving: more for whoever works in Milford, by the year from the hash.
+  ST.milesAMonth = (v, com, y) => Math.round((5500 + 5000 * ST.hash(v.i, y, 88) + com * 9000) / 12);
+  // The one thing people know it by: what a wreck did to it, else something it has once it is a few years old.
+  const OWNMARK = 6, OLDMARK = 5;
+  ST.vehMark = (v, y) => { if (v.mark) return v.mark; if (y - v.y < OLDMARK) return null; const n = Math.floor(ST.hashK(ST.T.seed, v.i, 'mark') * (D.VMARK.length - OWNMARK) * 1.3); return n + OWNMARK < D.VMARK.length ? [n + OWNMARK, 0] : null; };
+
+  // Something happened to it. p: who was driving (their own car, when they have one), k and where: the row in wr, dmg what it
+  // took. The event remembers which one it was (x.vh).
+  ST.vehHit = (h, p, e, k, where, dmg, low) => {
+    const T = ST.T, own2 = p && h && h.truck2 && h.truck2.who === p.id, v = own2 ? ST.veh2(h) : ST.veh(h), E = T.ei[e]; if (!v) return null;
+    v.wr.push([e, ST.C.day, k, where]); if (v.wr.length > 6) v.wr.splice(1, 1); v.c = r1(Math.max(low || 0, v.c - dmg));
+    const u = ST.hashK(T.seed, v.i, ST.C.day, 'hit'); if (k === 2) { if (u < 0.4) v.mark = [5, 0]; } else if (k < 2 && u < 0.7) { const m = Math.floor(u / 0.7 * 5); v.mark = [m, m ? 0 : (v.col + 1 + Math.floor(ST.hashK(T.seed, v.i, 'door') * (D.COLORS.length - 1))) % D.COLORS.length]; }
+    if (E && k !== 2) (E.x || (E.x = {})).vh = v.i; return v;
+  };
+  // After a wreck: past mending, or somebody died in it. (Until the wreck is told to its end nobody inherits what was in it.)
+  let WRECKED = -1;
+  ST.wreckOn = (v) => { WRECKED = v ? v.i : -1; };
+  ST.vehTotal = (h, v, e, dead) => {
+    WRECKED = -1; if (!v || v.at || (!dead && v.c > 6)) return; const was = v.own[v.own.length - 1][0]; if (was !== h.i) return;
+    if (h.truck2 && h.truck2.v === v.i) ST.kdel(h, 'truck2'); else if (h.truck && h.truck.v === v.i) ST.kset(h, 'truck').truck = null; else return;
+    if (dead || !blocks(h, v, e)) vgone(v, 's');
+  };
+  // Up on blocks behind the house, one at a time. e: the wreck that did it, or -1 (it gave out).
+  const blocks = (h, v, e) => {
+    const T = ST.T, C = ST.C, l = h.pl >= 0 ? T.L[h.pl] : null, ad = h.gone ? null : ST.adults(h)[0]; if (!l || l.k !== 'home' || l.blk || !ad) return false;
+    const x = ST.vehX(v), last = v.wr.length ? v.wr[v.wr.length - 1] : null; let c = okE(T, e) ? e : last && okE(T, last[0]) && C.day - last[1] < 1100 ? last[0] : -1; x.ln = ad.ln;
+    if (c < 0) c = ev('moment', [ad.id], { m: 1, h: 8, x: Object.assign({ t: '{0}’s {v} quit for good on the county road.', c: 'money' }, ST.vehX(v)) });
+    ST.kset(l, 'blk').blk = v.i; v.at = ['b', C.day, l.i, C.day + 1100 + ri(4400)];
+    ev('onblocks', [ad.id], { m: 1, h: 17, p: l.i, c: [c], x: x }); return true;
+  };
+  const offBlocks = (T, v) => { const l = T.L[v.at[2]]; if (l && l.blk === v.i) ST.kdel(l, 'blk'); vgone(v, 's'); };
+
+  // ---------- Where the old one goes ----------
+  const drivesIn = (h) => { for (let i = 0; i < h.m.length; i++) { const p = P(h.m[i]); if (age(p) >= 16 && ST.drives(p)) return true; } return false; };
+  // Whoever in town would take it: no truck, or one that is about done, and the money for it.
+  const buyerOf = (T, h, v, price) => {
+    let b = null, bv = -1; for (let i = 0; i < T.H.length; i++) {
+      const o = T.H[i]; if (o.gone || o === h || o.truck === undefined || o.sav < price + 1500 || !o.m.length) continue; const t = o.truck ? ST.vehAt(o.truck.v) : null; if (t && (t.c > 28 || t.c + 20 > v.c || o.sav < price + 4000)) continue;
+      const s = (t ? 0 : 1) + ST.hashK(T.seed, v.i, o.i, ST.C.day); if (s > bv && drivesIn(o)) { bv = s; b = o; }
+    } return b;
+  };
+  const sellTo = (h, o, v, price, why) => { const t = ST.veh(o); ST.mv('h', o, 'h', h, price, why); theirs(o, v, 3, null, nameOn(h)); if (t) vgone(t, t.c < 15 ? 's' : 't'); };
+  // Sold to pay the bills: to somebody in town when there is somebody, else out of town. Gives the event what it needs.
+  ST.sellTruck = (h, v) => {
+    const T = ST.T, x = ST.vehX(v), o = buyerOf(T, h, v, 1200); ST.kset(h, 'truck').truck = null;
+    if (o) { sellTo(h, o, v, 1200, 'soldtruck'); x.to = nameOn(o); } else { ST.mv('in', null, 'h', h, 1200, 'soldtruck'); vgone(v, 't'); } return x;
+  };
+  // Handed down: to p, from g. c: the event behind it, or 0; cw: a small one, remembered only for a while.
+  const handDown = (v, p, g, c, cw) => {
+    const T = ST.T, h = HH(p), x = ST.vehX(v), young = age(p) < 22 && !h.truck2 && (h.truck || h.m.indexOf(p.pa[0]) >= 0 || h.m.indexOf(p.pa[1]) >= 0); if (cw > 0) x.cw = cw; if (!(c > 0)) c = okE(T, p.drv) ? p.drv : okE(T, p.bEv) ? p.bEv : T.foundEv; v.c = Math.max(v.c, 18); // (a weekend under the hood)
+    if (young) theirs(h, v, 4, p.id, g.id); else { const t = ST.veh(h); theirs(h, v, 4, null, g.id); if (t) vgone(t, t.c < 15 ? 's' : 't'); }
+    const e = ev('handmedown', [p.id, g.id], { m: 1, h: 17, c: c > 0 ? [c] : [], x: x, f: 2 }); ST.mem(p, e, 2); if (!g.d) ST.bump(p, g, 4, 3); return e;
+  };
+  // Somebody in the house of 16 to 21 with a license and nothing to drive, else a grown child in town with no truck.
+  const heirTo = (T, h) => {
+    if (!h.truck2) for (let i = 0; i < h.m.length; i++) { const p = P(h.m[i]), a = age(p); if (a >= 16 && a < 22 && p.drv > 0 && !p.jail && !p.nodrive && p.pa.some((k) => h.m.indexOf(k) >= 0)) return p; }
+    for (let i = 0; i < h.m.length; i++) { const L = P(h.m[i]).kids; for (let j = 0; j < L.length; j++) { const k = P(L[j]), kh = here(k) && !k.jail ? HH(k) : null; if (kh && kh !== h && kh.truck === null && age(k) >= 18 && ST.drives(k)) return k; } } return null;
+  };
+  const giver = (h, p) => { for (let i = 0; i < h.m.length; i++) { const q = P(h.m[i]); if (q !== p && (p.pa.indexOf(q.id) >= 0 || (ST.kin(p, q) === 'grandparent'))) return q; } const q = ST.adults(h)[0]; return q && q !== p ? q : null; };
+  // h has no more use for v (its pointer is already off it): handed down, sold in town, left on blocks, or gone. cw(): the
+  // small event that set it free, made only when it is needed.
+  const passOn = (h, v, cw) => {
+    const T = ST.T, p = v.c > 3 ? heirTo(T, h) : null, g = p ? giver(h, p) : null;
+    if (g) { handDown(v, p, g, 0, cw()); return; }
+    if (v.c >= 20) { const price = 200 + Math.round(v.c) * 18, o = buyerOf(T, h, v, price); if (o) { sellTo(h, o, v, price, 'truck'); return; } }
+    if (v.c < 25 && ch(0.25) && blocks(h, v, -1)) return;
+    vgone(v, v.c < 15 ? 's' : 't');
+  };
+  // A new one, and the old one goes somewhere.
+  ST.tradeUp = (h, old, ad) => {
+    ST.kset(h, 'truck').truck = null; const v = ST.buyTruck(h, ST.C.y - ri(4), 88 + ri(10), 1); let m = -1;
+    const say = () => { if (m < 0 && ad) m = ev('moment', [ad.id], { m: 1, x: { t: '{0} pulled up in a new {m}. People noticed.', c: 'town', mk: v.mk, y: v.y, vh: v.i } }); return m; };
+    if (!ST.coarse && ch(0.5)) say(); passOn(h, old, say);
+  };
+  // Nothing to drive, and money again: a used one from the lot in Milford.
+  ST.findTruck = (h) => { if (!drivesIn(h)) return; ST.mv('h', h, 'out', null, 3000, 'truck'); ST.buyTruck(h, ST.C.y - 3 - ri(8), 60 + ri(30), 2); };
+  // Sixteen, and a license (sim10.js): a grandparent's who no longer drives, or is past 80 and hardly does; else the family's own,
+  // when it is old and they can buy the next one. True when there was one.
+  ST.handCar = (p, c) => {
+    const T = ST.T, h = HH(p); if (!h) return false; const lic = okE(T, c) ? c : okE(T, p.bEv) ? p.bEv : 0;
+    for (let i = 0; i < p.pa.length; i++) { const a = p.pa[i] >= 0 ? P(p.pa[i]) : null; if (!a) continue; for (let j = 0; j < a.pa.length; j++) {
+      const g = a.pa[j] >= 0 ? P(a.pa[j]) : null, gh = g && here(g) && !g.jail ? HH(g) : null, v = gh && gh !== h ? ST.veh(gh) : null; if (!v || v.c < 8 || !(g.nodrive || age(g) > 80) || (g.sp >= 0 && P(g.sp).hh === g.hh && !P(g.sp).nodrive && age(P(g.sp)) < 80)) continue;
+      ST.kset(gh, 'truck').truck = null; handDown(v, p, g, lic); return true;
+    } }
+    const v = ST.veh(h), par = giver(h, p); if (!v || !par || v.c > 60 || v.c < 5 || h.sav < 9000 || !ch(0.55)) return false;
+    ST.mv('h', h, 'out', null, 5000, 'truck'); ST.kset(h, 'truck').truck = null; ST.buyTruck(h, ST.C.y - 1 - ri(4), 82 + ri(12), 2); handDown(v, p, par, lic); return true;
+  };
+  // Once a month: a young person's car goes where they go, and is let go when they have outgrown it.
+  ST.hook('hh', (h) => {
+    const t = h.truck2; if (!t) return; const p = P(t.who), v = ST.vehAt(t.v); if (v && p && !p.d && !p.aw && !p.jail && p.hh === h.i && age(p) <= 24) return;
+    ST.kset(h, 'truck2').truck2 = null; if (!v) return;
+    if (p.aw) vgone(v, 'a'); else if (p.d || p.jail) vgone(v, 't');
+    else if (p.hh === h.i) { if (h.truck) passOn(h, v, () => -1); else theirs(h, v, 7); }
+    else { const o = HH(p); if (o && !o.truck) { if (o.truck === undefined) X.seedThing(o); theirs(o, v, 7); } else if (o) passOn(o, v, () => -1); else vgone(v, 't'); }
+  });
+  // Two households become one (joinHH, sim1.js): the better truck stays.
+  ST.carsJoin = (old, h, p) => {
+    const a = ST.veh(old), b = ST.veh(h); if (old.truck2) { const t = old.truck2; if (h.truck2 || !P(t.who) || P(t.who) !== p) { const w = ST.vehAt(t.v); if (w) vgone(w, 't'); } else { ST.kset(h, 'truck2').truck2 = t; const w = ST.vehAt(t.v); if (w) theirs(h, w, 7, t.who); } ST.kset(old, 'truck2').truck2 = null; }
+    if (!a) return; ST.kset(old, 'truck').truck = null; if (a.at) return;
+    if (!b) { if (h.truck === undefined) X.seedThing(h); theirs(h, a, 6, null, p.id); return; }
+    if (a.c > b.c) { theirs(h, a, 6, null, p.id); passOn(h, b, () => -1); } else passOn(h, a, () => -1);
+  };
+  // A household ends (ST.dissolve, sim1.js): what it drove goes with whoever left, or is sold; what the dead drove waits for the
+  // die hook below and the estate sale.
+  ST.carsLeft = (h, why) => {
+    const v = ST.veh(h), w = ST.veh2(h), k = why === 'movedaway' ? 'a' : 't';
+    if (w) { ST.kset(h, 'truck2').truck2 = null; vgone(w, k); } if (v && why !== 'estate') { ST.kset(h, 'truck').truck = null; vgone(v, k); }
+  };
+  // The last one in the house died: the truck goes to a grown child in town who needs one more than the others.
+  ST.hook('die', (p, e) => {
+    const h = p.hh0 != null && p.hh0 >= 0 ? ST.T.H[p.hh0] : null, v = h && h.gone === ST.C.day && !h.m.length ? ST.veh(h) : null; if (!v || v.i === WRECKED) return;
+    let b = null, bv = v.c - 15, home = false; for (let i = 0; i < p.kids.length; i++) { const k = P(p.kids[i]), kh = k && here(k) && !k.jail ? HH(k) : null; if (!kh) continue; home = true; if (age(k) < 16 || !ST.drives(k)) continue; const t = ST.veh(kh), c = t ? t.c : -1; if (c < bv) { bv = c; b = k; } }
+    if (!home) return; ST.kset(h, 'truck').truck = null; if (b && v.c >= 8) handDown(v, b, p, e); else vgone(v, v.c < 15 ? 's' : 't'); // (with no child in town it is sold with everything else)
+  });
+  // A family burned out and taken in by kin keeps its truck in their yard till the house is up (sim3.js).
+  ST.carKept = (h) => { const v = ST.veh(h); if (!v) return 0; ST.kset(h, 'truck').truck = null; v.at = ['k', ST.C.day]; return v.i; };
+  ST.carBack = (h, i) => { const v = ST.vehAt(i); if (!v || !v.at || v.at[0] !== 'k') return; if (h.truck) { vgone(v, 't'); return; } if (h.truck === undefined) X.seedThing(h); theirs(h, v, 7); };
+  // Once a year (longGone, sim3.js): what has stood on blocks long enough is hauled off, and twenty years after one is gone the
+  // town forgets it; five years, when there is nothing to tell.
+  ST.vehTidy = (T, C) => {
+    const V = T.V; if (!V) return; const cut = C.day - 7305;
+    for (let i = 0; i < T.H.length; i++) { const h = T.H[i]; if (!h.gone || (!h.truck && !h.truck2) || C.day - h.gone < 60) continue; const v = ST.veh(h), w = ST.veh2(h); if (v && !v.at) vgone(v, 't'); if (w && !w.at) vgone(w, 't'); if (h.truck) ST.kset(h, 'truck').truck = null; if (h.truck2) ST.kset(h, 'truck2').truck2 = null; }
+    for (let i = 0; i < V.length; i++) { const v = V[i], a = v.at; if (!a) continue; if (a[0] === 'b') { const l = T.L[a[2]]; if (a[3] <= C.day || !l || l.blk !== v.i || l.k !== 'home') offBlocks(T, v); } else if (a[0] === 'k' && C.day - a[1] > 500) vgone(v, 't'); }
+    T.V = V.filter((v) => !v.at || v.at[0] === 'b' || v.at[0] === 'k' || v.at[1] > (v.wr.length || v.own.length > 1 ? cut : C.day - 1826));
+  };
+  // Old saves (T.v 26): every truck a home had becomes one of these: same owner, same make, year, colour and day (no dice).
+  const vstep = (T) => {
+    if (T.V) return; const V = []; ST.kset(T, 'V').V = V; ST.kset(T, 'vn').vn = 0; const cy = ST.year(T.day), code = (m) => { const i = D.TRUCKS.indexOf(m); return i < 0 ? 0 : i; }, of = {};
+    const put = (h, t, who) => {
+      const ad = h.m.length ? T.P[h.m.find((i) => T.day - T.P[i].b >= 6574)] || T.P[h.m[0]] : null, n = ++T.vn;
+      V.push({ i: n, mk: ST.truckCode(code(t.mk), t.y), y: t.y, col: t.col != null ? t.col : Math.floor(ST.hashK(T.seed, h.i, 'col') * D.COLORS.length) % D.COLORS.length, c: r1(t.c), mi: Math.round(Math.max(0, cy - t.y) * (7000 + 5000 * ST.hashK(T.seed, n, 'mi'))), own: [[h.i, t.d != null ? t.d : T.day, 0, who != null ? who : ad ? ad.id : -1, -1]], wr: [], mark: null, at: null });
+      if (who != null) of[who] = V[n - 1]; else h.m.forEach((i) => { if (!of[i]) of[i] = V[n - 1]; }); return n;
+    };
+    T.H.forEach((h) => {
+      const t = h.truck, t2 = h.truck2, on = !h.gone && h.m.length; if (t2) ST.kset(h, 'truck2').truck2 = on && T.P[t2.who] ? { v: put(h, t2, t2.who), who: t2.who } : null;
+      if (t) ST.kset(h, 'truck').truck = on ? { v: put(h, t) } : null;
+    });
+    // The wrecks on record since they had it, and the makes in what was written down, as places in the list.
+    T.E.forEach((e) => {
+      const x = e.x; if (x && typeof x.mk === 'string' && D.TRUCKS.indexOf(x.mk) >= 0) x.mk = code(x.mk);
+      const k = e.k === 'crash' ? 0 : e.k === 'fender' ? 1 : e.k === 'axle' ? 3 : -1, v = k >= 0 ? of[e.w[0]] : null; if (!v || e.d < v.own[0][1]) return;
+      v.wr.push([e.i, e.d, k, k === 0 ? x && x.at : k === 1 ? x && x.w : x && x.st]); if (v.wr.length > 6) v.wr.splice(1, 1); if (x) x.vh = v.i;
+    });
+  };
+  { const s = X.VSTEP[26]; X.VSTEP[26] = (T) => { s(T); vstep(T); }; }
 
   // ---------- Old saves (T.v 21) ----------
   // Every house gets a year and seven parts from its lot (no dice), worn to about the condition the house was in. What

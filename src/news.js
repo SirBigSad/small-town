@@ -16,6 +16,8 @@
       { t: 'Things with a past: Dad’s watch, the quilt, the rifle, pawned, fought over, found at an estate sale.', try: 'Open a few people and look for Things on the Now tab. Tap one. Does it list everybody who has had it, and does tapping a name open that person? Tap Back. Are you where you were?' },
       { t: 'Moving day and estate sales: who carried the couch, and who bought the kitchen table.', try: 'On Today, tap the magnifier and search for “estate sale”. Open one. Does it list what sold, to whom and for how much?' },
       { t: 'The kitchen-table month, bill by bill, for the households of people you follow.', try: 'Follow somebody and open their household. Is there a card called The kitchen-table month? Can you read every line without the numbers running into the words?' },
+      { t: 'Cars and trucks with a whole life, from new to on blocks.', try: 'Open a household and tap the truck in the driveway. Is there a drawing of it, and a list of everybody who has had it? Tap Back. Are you where you were?' },
+      { t: 'Papers: invitations, notices, wills and the Christmas letter that leaves things out.', try: 'Search for “wedding” and open one. Tap Papers. Does a card slide up with the invitation on it, and does it close again?' },
       'Not yet tried on a phone.'
     ]
   };

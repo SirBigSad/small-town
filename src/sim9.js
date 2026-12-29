@@ -333,9 +333,8 @@
   });
 
   // ---------- Everybody knows your truck (R24; I14) ----------
-  // A truck's colour (h.truck.col, D.COLORS): one roll when it is bought; a truck from before (an old save) reads one from
-  // a hash, never the dice.
-  ST.truckCol = (h) => (!h || !h.truck ? -1 : h.truck.col != null ? h.truck.col : Math.floor(ST.hashK(ST.T.seed, h.i, 'col') * D.COLORS.length) % D.COLORS.length);
+  // A truck's colour (its col in T.V, D.COLORS, S20-C): one roll when it is bought.
+  ST.truckCol = (h) => { const v = ST.veh(h); return v ? v.col : -1; };
   // Who notices, at hour hr on the day, something at lot tl: a nosy grown-up (over 60) at home with a line to it (D85),
   // else one living on the same street. Never anyone in skip (ids). One roll among those found, sightlines first.
   // Returns [witness, 1 for a sightline] or null.
@@ -375,7 +374,7 @@
     if (!w || r.kn[w[0].id] != null) return -1;
     const q = w[0], h = HH(p), drv = h && h.truck && ST.drives(p);
     const x = Object.assign({ s: 1, r: r.i, k: r.k, at: at, pl: tl, sl: w[1] }, x0 || {});
-    if (drv) { x.col = ST.truckCol(h); x.mk = h.truck.mk; x.y = h.truck.y; } else x.walk = 1;
+    if (drv) Object.assign(x, ST.vehX(ST.veh(h))); else x.walk = 1;
     const e = ev('seen', [q.id, p.id], { m: r.k === 'affair' || !ST.coarse ? 2 : 1, p: tl, h: AT[at], c: cz, x: x, f: 0 });
     ST.learn(q, r, 0, null);
     return e;
@@ -745,7 +744,7 @@
   X.VSTEP[12] = (T) => {
     if (!T.hk) T.hk = []; if (!T.chars) T.chars = { drunk: -1, crank: -1, busybody: -1, teller: -1, saint: -1, w: {} };
     // (S6-B) A truck from before has a colour from a hash and the day of this step as the day it was bought.
-    for (let i = 0; i < T.H.length; i++) { const h = T.H[i], t = h.truck; if (!t) continue; if (t.col == null) t.col = Math.floor(ST.hashK(T.seed, h.i, 'col') * D.COLORS.length) % D.COLORS.length; if (t.d == null) t.d = T.day; }
+    for (let i = 0; i < T.H.length; i++) { const h = T.H[i], t = h.truck; if (!t || t.v != null) continue; if (t.col == null) t.col = Math.floor(ST.hashK(T.seed, h.i, 'col') * D.COLORS.length) % D.COLORS.length; if (t.d == null) t.d = T.day; }
   };
   X.VMAX = 12;
   const init0 = X.init;

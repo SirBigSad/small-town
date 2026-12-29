@@ -233,6 +233,8 @@
     if (e.k === 'shortmonth') h += UI.shortCard(A, e); // (S20-A, D90)
     if (e.k === 'estatesale') h += UI.estateCard(A, e); // (S20-B, D93)
     if (e.x && e.x.th && ST.thingOf(e.x.th)) h += btn('thing', e.x.th, 'wide', 'Whose it was, and where it is now'); // (S20-B, D89)
+    if (e.x && e.x.vh && ST.vehAt(e.x.vh)) h += btn('vehicle', e.x.vh, 'wide', esc(ST.W.vehName(ST.vehAt(e.x.vh)).replace(/ with .*/, '')) + ', and everybody who has had it'); // (S20-C, D88)
+    if (UI.paperBtn) h += UI.paperBtn(A, e); // (S20-C, D91)
     h += UI.photoOf(A, e); // (S11-C, R81)
     if (e.k === 'hailstorm') h += UI.hailCard(A, e); // (S15-B, D96)
     if (e.k === 'fire') h += UI.fireCard(A, e); // (S15-A, D95)

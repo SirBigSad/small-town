@@ -216,8 +216,7 @@
     const p = ad[0], cost = 300 + ri(5) * 100, g = T.L.find((l) => l.k === 'garage' && l.biz && !l.biz.closed);
     ST.mv('h', h, 'out', null, cost, 'axle');
     if (g) { ST.mv('in', null, 'b', g, cost * 0.7, 'axle'); X.shopIn(g, cost * 0.7); }
-    h.truck.c = Math.max(0, h.truck.c - 8);
-    ev('axle', [p.id], { m: ST.coarse ? 1 : 2, c: [cite], x: { st: st, amt: cost } });
+    ST.vehHit(h, null, ev('axle', [p.id], { m: ST.coarse ? 1 : 2, c: [cite], x: { st: st, amt: cost } }), 3, st, 8);
   };
 
 

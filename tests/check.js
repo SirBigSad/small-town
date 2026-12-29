@@ -81,6 +81,8 @@ console.log('All checks passed.');
       for (let v = Math.max(3, v0 + 1); v <= ST.X.VMAX; v++) if (!U.vd || U.vd[v] !== U.day) { console.log('FAIL ' + f + ': the step to data version ' + v + ' left no day in T.vd'); process.exitCode = 1; }
       // Every family thing a home had (h.hl) is somebody's own now (S20-B, step 26).
       { const o = JSON.parse(zlib.gunzipSync(fs.readFileSync(file)).toString()), hl = o.H.reduce((n, h) => n + (h.gone || !h.m.length ? 0 : (h.hl || []).length), 0); if (!o.thg && ((U.thg || []).length !== hl || U.H.some((h) => h.hl) || U.thg.some((t) => !U.P[t.own]))) { console.log('FAIL ' + f + ': ' + hl + ' heirlooms became ' + (U.thg || []).length + ' things'); process.exitCode = 1; } }
+      // Every truck a home had is on record, the same one, theirs (S20-C, step 26).
+      { const o = JSON.parse(zlib.gunzipSync(fs.readFileSync(file)).toString()); if (!o.V) { let n = 0; o.H.forEach((h, i) => { if (h.gone || !h.m.length) return; [[h.truck, U.H[i].truck], [h.truck2, U.H[i].truck2]].forEach((r) => { if (!r[0]) return; n++; const v = r[1] && ST.vehAt(r[1].v); if (!v || v.at || v.mk !== ST.truckCode(ST.D.TRUCKS.indexOf(r[0].mk), v.y) || v.y !== r[0].y || (r[0].col != null && v.col !== r[0].col) || v.own[0][0] !== i) { console.log('FAIL ' + f + ': the truck at household ' + i + ' did not come over: ' + JSON.stringify(r)); process.exitCode = 1; } }); }); if (n !== U.V.length) { console.log('FAIL ' + f + ': ' + n + ' trucks became ' + U.V.length); process.exitCode = 1; } } }
       ST.unpack(a); const b = ST.pack();
       if (a !== b) { console.log('FAIL ' + f + ': opening the upgraded town again changed it'); process.exitCode = 1; }
       const T = ST.T; for (let i = 0; i < 365; i++) ST.stepDay();

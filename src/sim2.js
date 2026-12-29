@@ -527,7 +527,7 @@
       const lic = T.ei[p.drv] && T.ei[p.drv].k === 'license' ? p.drv : p.bEv != null ? p.bEv : -1;
       if (!(lic > 0 && T.ei[lic]) || ST.remembers(p, 'fender') >= 0) return; // a wreck needs a story to hang on
       const e = ev('fender', [p.id].concat(whose ? [whose.id] : []), { m: 2, c: [lic], h: 16 + ri(6), x: { w: pick(['the ditch on the county road', 'the Hendersons’ mailbox', 'the light pole by the school', 'a fence post out by the farms', 'the side of the grocery']) }, f: -1 });
-      if (h) { ST.mv('h', h, 'out', null, 300 + ri(6) * 100, 'wreck'); if (h.truck) h.truck.c = Math.max(5, h.truck.c - 12); h.m.forEach((id) => { if (id !== p.id) ST.mem(P(id), e, 1); }); }
+      if (h) { ST.mv('h', h, 'out', null, 300 + ri(6) * 100, 'wreck'); ST.vehHit(h, p, e, 1, ST.T.ei[e].x.w, 12, 5); h.m.forEach((id) => { if (id !== p.id) ST.mem(P(id), e, 1); }); }
       if (whose) ST.bump1(whose, p, -3, -6);
     }
   }
@@ -1293,7 +1293,7 @@
     const cz = [why(p, 'drinking'), drunk ? why(p, 'letoff') : -1, main && T.council.last.stoplight != null && !T.flags.stoplight ? T.council.last.stoplight : -1].concat(o.c || []); // (S6-B: a driver let off before)
     const cx = awake ? { drunk: drunk ? 1 : 0, at: sp[1], pass: pass, aw: awake } : { drunk: drunk ? 1 : 0, at: sp[1], pass: pass }; ST.tiredMark(p, cz, cx); // (S16-A, D3)
     const e = ev('crash', [p.id].concat(other ? [other.id] : []), { m: other || o.fatal ? 4 : 3, c: cz, h: hr, x: cx, f: -3 });
-    const at = ST.spotAt(sp[1]);
+    const at = ST.spotAt(sp[1]), veh = h ? ST.vehHit(h, p, e, 0, sp[1], 20 + ST.hashK(T.seed, p.id, C.day, 'wreck') * 45) : null; ST.wreckOn(veh); // (what it did to the truck, S20-C)
     if (o.fatal) { ST.die(p, 'a wreck ' + at, [e], hr); T.ei[e].x.died = 1; }
     else if (other && ch(0.45)) { const fam0 = other.kids.concat(other.sp >= 0 ? [other.sp] : [], other.pa), d = ST.die(other, 'the wreck ' + at, [e], hr); T.ei[e].x.dead = other.id; if (drunk) { ST.letoffOut(p, d); p.rep = clamp(p.rep - 50, -100, 100); p.why.guilt = d; ST.X.shift(p, TR.kind, 8, d); if (ch(0.4)) { p.dry = 1; p.drink = 0; } const fam = fam0.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && x !== p); fam.forEach((f) => { ST.bump(f, p, -80, -80); f.why['grudge' + p.id] = e; }); ST.todo(ST.C.day + 20, 'jail', { p: p.id, ev: e, mo: 18 + ri(30) }); } }
     else if (ch(0.2) && !other) { ST.die(p, 'a wreck ' + at, [e], hr); T.ei[e].x.died = 1; }
@@ -1301,6 +1301,7 @@
     if (main && !T.flags.stoplight && !T.council.issues.some((i) => i.k === 'stoplight')) ST.raise('stoplight', e);
     ST.wreckHurt(p, e); if (other) ST.wreckHurt(other, e); // what it did to whoever lived (S16-B, D4)
     ST.spotMark(e); // the spot keeps count, and may get a name (S11-A, R79)
+    if (veh) ST.vehTotal(h, veh, e, !!(T.ei[e].x.died || T.ei[e].x.dead != null));
     return e;
   };
   function trouble(p, a) {

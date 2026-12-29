@@ -9,7 +9,7 @@
   const why = (p, k) => (p.why[k] != null ? p.why[k] : -1);
   const find = (k) => ST.T.L.find((l) => l.k === k && !(l.biz && l.biz.closed));
   const him = (p) => (p.sex === 'm' ? 'him' : 'her'), his = (p) => (p.sex === 'm' ? 'his' : 'her');
-  const mom = (w, t, c, o) => (ST.coarse ? -1 : ev('moment', w, { m: 1, p: o && o.p, h: o && o.h, x: Object.assign({ t: t, c: c }, o && o.s ? { s: 1 } : null) }));
+  const mom = (w, t, c, o) => (ST.coarse ? -1 : ev('moment', w, { m: 1, p: o && o.p, h: o && o.h, x: Object.assign({ t: t, c: c }, o && o.s ? { s: 1 } : null, o && o.v ? ST.vehX(o.v) : null) })); // (o.v: a vehicle, named {v} in the words, S20-C)
   const r1 = (v) => Math.round(v * 10) / 10;
 
   // ---------- words ----------
@@ -20,11 +20,10 @@
   const CONDSAY = { sugar: '{0} was told to watch the sugar.', bp: '{0} was told to cut out salt and worry. One of those is possible.', ears: '{0} has started saying “what?” to everything.',
     back: '{0}’s back went out again.', heart: '{0} came home from the doctor with pills for the heart and was told to take it easy.', lungs: '{0} has a cough that won’t quit. The doctor listened a long time.' };
   const CONDS = [{ k: 'back', from: 35, rate: 0.0005, ok: (p) => p.job && (p.job.pl === ST.T.millId || ST.T.L[p.job.pl].k === 'farm') }, { k: 'sugar', from: 45, rate: 0.00022, mul: (p) => ST.bodyRisk(p) }, { k: 'bp', from: 45, rate: 0.0003 }, { k: 'arth', from: 55, rate: 0.00045 }, { k: 'knees', from: 50, rate: 0.00028 }, { k: 'ears', from: 68, rate: 0.0007 }, { k: 'mem', from: 74, rate: 0.00075 }, { k: 'heart', from: 55, rate: 0.00022, mul: (p) => (1 + p.drink * 0.5) * ST.bodyRisk(p) * ST.smokeRisk(p) }, { k: 'lungs', from: 45, rate: 0.0003, mul: (p) => ST.smokeRisk(p), ok: (p) => p.job && p.job.pl === ST.T.millId && ST.C.day - p.job.since > 5400 }, { k: 'hand', from: 19, rate: 0.00021, mul: (p) => (ST.tired(p) ? 3 : 1), ok: (p) => p.job && !p.stk && p.job.pl === ST.T.millId && (p.job.role === 'line worker' || p.job.role === 'machinist') }];
-  D.TRUCKS = ['Ford', 'Chevy', 'Dodge', 'GMC', 'Jeep', 'Buick', 'Olds', 'Plymouth'];
-  // Makes that stopped being made: a newer one of that make is the one that took its place (S6 review: "a black '23 Olds").
-  // Pure; the screens read it too, for trucks bought before this.
-  D.TRUCKEND = { Olds: [2004, 'Buick'], Plymouth: [2001, 'Dodge'] };
-  ST.truckMk = (mk, y) => { const e = D.TRUCKEND[mk]; return e && y > e[0] ? e[1] : mk; };
+  // A make's name from its code (D.TRUCKS, data.js), for one built in year y. Pure; the screens read it too. (A name written
+  // out by an older town reads as it is.)
+  ST.truckCode = (mk, y) => { const e = D.TRUCKEND[mk]; return e && y > e[0] ? e[1] : mk; };
+  ST.truckMk = (mk, y) => (typeof mk === 'number' ? D.TRUCKS[ST.truckCode(mk, y)] || 'truck' : mk);
   D.SAID = ['called {1f} a drunk like {1his} father', 'said {1f} had never really been one of us', 'told {1f} the wrong one came home', 'said {1f} only got where {1he} is because of the family name', 'told {1f} that {1he}’d die alone in that house', 'said {1f}’s kids were running wild and everyone knew it', 'brought up something from twenty years ago', 'said {1f} never did an honest day’s work', 'told {1f} to stay away from the family', 'laughed at {1f} in front of everybody'];
   // Nicknames anyone can have, then ones only men get, then ones only women get.
   D.NICK = ['Red', 'Skeeter', 'Bug', 'Cricket', 'Shorty', 'Slim', 'Tater', 'Ace', 'Boots', 'Pip', 'Stretch', 'Sunny'];
@@ -255,15 +254,15 @@
     if (a > 50) CONDS.forEach((c) => { if (c.k !== 'hand' && c.k !== 'lungs' && c.k !== 'back' && a > c.from && ch(Math.min(0.45, (a - c.from) * c.rate * 40))) p.hc.push([c.k, ST.C.day - ri(1500)]); });
     if (a > 22 && p.ch.bf == null) { let b = -1, bv = 30; Object.keys(p.r).forEach((k) => { const o = P(+k); if (o && Math.abs(o.b - p.b) < 1500 && !ST.kin(p, o) && p.r[k][0] > bv) { bv = p.r[k][0]; b = o.id; } }); p.ch.bf = b; p.ch.bully = -1; p.ch.teach = -1; }
   };
-  // A truck as bought (S6-B, R24): its colour with one roll and the day it was bought, read by the town (a truck seen) and
-  // by Little things.
-  const newTruck = (mk, y, c) => ({ mk: ST.truckMk(mk, y), y: y, c: c, col: ri(D.COLORS.length), d: ST.C.day });
-  X.newTruck = newTruck;
   function seedHH(h) {
-    const T = ST.T, y = ST.C.y;
-    ST.kset(h, 'truck').truck = h.sav > -3000 || ch(0.6) ? newTruck(pick(D.TRUCKS), y - ri(12), 45 + ri(50)) : null;
-    if (ch(0.4) && h.m.length) ST.makeThing(pick(D.THINGK), (ST.adults(h)[0] || P(h.m[0])).id, -1, -1, 0);
+    const y = ST.C.y;
+    // (What they drove when they came is in T.V like every other, S20-C, D88, sim17.js.)
+    if (h.sav > -3000 || ch(0.6)) ST.buyTruck(h, y - ri(12), 45 + ri(50), 0); else ST.kset(h, 'truck').truck = null;
+    X.seedThing(h);
   }
+  X.seedThing = (h) => {
+    if (ch(0.4) && h.m.length) ST.makeThing(pick(D.THINGK), (ST.adults(h)[0] || P(h.m[0])).id, -1, -1, 0);
+  };
   // A household's month: what comes in and what goes out. The town uses this each month and the household screen shows it,
   // so the two can never disagree (only a bill nobody planned for is left out). Jobless pay runs for six months; heavy drinking costs $160 a month a head.
   X.hhMoney = (h, day) => {
@@ -740,25 +739,27 @@
   }
 
   // ---------- households, each month ----------
+  // What it is, what it has been through and who had it before is T.V's (S20-C, D88, sim17.js): this is what a month does to it.
   function truck(h, ad) {
-    const T = ST.T, C = ST.C, t = h.truck, g = find('garage');
-    if (!t) { if (h.sav > 5000 && ch(0.2)) { ST.mv('h', h, 'out', null, 3000, 'truck'); ST.kset(h, 'truck').truck = newTruck(pick(D.TRUCKS), C.y - 3 - ri(8), 60 + ri(30)); } return; }
-    t.c -= (0.5 + rnd()) * (ST.stCd && h.pl >= 0 && ST.stCd(T.L[h.pl].st) < 30 ? 1.4 : 1); // a bad street wears a truck out (S3-C)
-    if (rnd() < (100 - t.c) / 1100) { const cost = 250 + ri(8) * 100; ST.mv('h', h, 'out', null, cost, 'truck'); if (g) { ST.mv('in', null, 'b', g, cost * 0.7, 'truck'); ST.kset(g.biz, 'rin').rin = (g.biz.rin || 0) + Math.round(cost * 0.7); X.shopIn(g, cost * 0.7); } else T.leak += cost; t.c += 8; if (ad && ch(0.4)) mom([ad.id], '{0}’s ’' + String(t.y).slice(2) + ' ' + ST.truckMk(t.mk, t.y) + ' broke down on the county road.', 'money'); }
-    if ((t.c < 12 || C.y - t.y > 19) && h.sav > 7000) { ST.mv('h', h, 'out', null, 5000 + ri(5) * 1000, 'truck'); ST.kset(h, 'truck').truck = newTruck(pick(D.TRUCKS), C.y - ri(4), 88 + ri(10)); if (ad && ch(0.5)) mom([ad.id], '{0} pulled up in a new ' + h.truck.mk + '. People noticed.', 'town'); }
+    const T = ST.T, C = ST.C, t = ST.veh(h), g = find('garage');
+    if (!t) { if (h.sav > 5000 && ch(0.2)) ST.findTruck(h); return; }
+    let com = 0; for (let i = 0; i < h.m.length; i++) if (P(h.m[i]).st === 'commute') com++;
+    t.mi += ST.milesAMonth(t, com, C.y); // the drive to Milford is what wears one out
+    t.c -= (0.5 + rnd()) * (com ? 1.2 : 0.95) * (ST.stCd && h.pl >= 0 && ST.stCd(T.L[h.pl].st) < 30 ? 1.4 : 1); // a bad street wears a truck out (S3-C)
+    if (rnd() < (100 - t.c) / 1100) { const cost = 250 + ri(8) * 100; ST.mv('h', h, 'out', null, cost, 'truck'); if (g) { ST.mv('in', null, 'b', g, cost * 0.7, 'truck'); ST.kset(g.biz, 'rin').rin = (g.biz.rin || 0) + Math.round(cost * 0.7); X.shopIn(g, cost * 0.7); } else T.leak += cost; t.c += 8; if (ad && ch(0.4)) mom([ad.id], '{0}’s {v} broke down on the county road.', 'money', { v: t }); }
+    t.c = Math.round(t.c * 100) / 100;
+    if ((t.c < 12 || C.y - t.y > 19) && h.sav > 7000) { ST.mv('h', h, 'out', null, 5000 + ri(5) * 1000, 'truck'); ST.tradeUp(h, t, ad); }
     else if (ST.medAhead && h.sav < 1.5 * ST.medAhead(h) && ad && ST.medOf(h) > 0 && ch(0.3)) {
       // The doctor bills (S7-B, R41): when what is put by is under one and a half times the bills still to come, the truck goes to pay
       // them ('medbills', citing the diagnosis).
-      const ie = ST.medOf(h);
-      ST.mv('in', null, 'h', h, 1200, 'soldtruck'); ST.kset(h, 'truck').truck = null;
-      const e = ev('medbills', [ad.id], { m: 2, c: [ie], x: { mk: t.mk, of: T.ei[ie].w[0] }, f: -2 });
+      const ie = ST.medOf(h), x = ST.sellTruck(h, t); x.of = T.ei[ie].w[0];
+      const e = ev('medbills', [ad.id], { m: 2, c: [ie], x: x, f: -2 });
       h.m.map(P).forEach((p) => { if (p.st === 'commute') { p.st = 'jobless'; p.jl = C.day; p.why.jobless = e; } });
     } else if (h.sav < -6000 && ad && ch(0.06)) {
       // What sold it: the household going broke, else a job lost or the drink (S1-C: a town without either keeps the truck).
       const cz = [h.why && h.why.broke, h.why && h.why.tight].concat(h.m.map((id) => why(P(id), 'jobless')), h.m.map((id) => why(P(id), 'drinking'))).filter((x) => x != null && x >= 0 && T.ei[x]);
       if (!cz.length) return;
-      ST.mv('in', null, 'h', h, 1200, 'soldtruck'); ST.kset(h, 'truck').truck = null;
-      const e = ev('soldtruck', [ad.id], { m: 2, c: cz.slice(0, 1), x: { mk: t.mk }, f: -2 });
+      const e = ev('soldtruck', [ad.id], { m: 2, c: cz.slice(0, 1), x: ST.sellTruck(h, t), f: -2 });
       h.m.map(P).forEach((p) => { if (p.st === 'commute') { p.st = 'jobless'; p.jl = C.day; p.why.jobless = e; } });
     }
   }

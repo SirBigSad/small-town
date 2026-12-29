@@ -194,8 +194,7 @@
 //   early   'early' (an early riser) or 'late'
   //   color, cereal, dream (what they want to be), toy (a baby's favourite): for children
   //   truck   (S6-B) the household's truck as people know it, "a red ’09 Ford" (16 and up, living, a truck at home)
-  // The truck is not hashed: it reads the household's own truck (simulation state: h.truck.mk, the colour h.truck.col the
-  // town also sees it by, R24, and the day it was bought h.truck.d).
+  // The truck is not hashed: it reads the household's own (ST.veh, T.V, S20-C), so this and the vehicle's page always agree.
   const LTK = ['coffee', 'eggs', 'middle', 'hand', 'song', 'pet', 'early', 'color', 'cereal', 'dream', 'toy', 'truck'];
   ST.LTKEYS = LTK;
   const condDay = (p, ks) => { const hc = p.hc; if (hc) for (let i = 0; i < hc.length; i++) if (ks.indexOf(hc[i][0]) >= 0) return hc[i][1] || 1; return 0; };
@@ -214,7 +213,7 @@
       case 'color': return from(L.color, ltH(p, key, 0));
       case 'cereal': return from(L.cereal, ltH(p, key, 0));
       case 'toy': return from(L.toy, ltH(p, key, 0));
-      case 'truck': { if (a < 16 || p.d || p.aw) return null; const T = ST.T, h = T && p.hh >= 0 ? T.H[p.hh] : null, t = h && !h.gone ? h.truck : null; if (!t) return null; const c = ST.truckCol ? ST.truckCol(h) : 0; return 'a ' + D.COLORS[c] + ' ’' + String(t.y).slice(2) + ' ' + (ST.truckMk ? ST.truckMk(t.mk, t.y) : t.mk); }
+      case 'truck': { if (a < 16 || p.d || p.aw) return null; const T = ST.T, h = T && p.hh >= 0 ? T.H[p.hh] : null, t = h && !h.gone ? ST.veh(h) : null; return t ? 'a ' + D.COLORS[t.col] + ' ’' + String(t.y).slice(2) + ' ' + ST.truckMk(t.mk, t.y) : null; }
       case 'dream': {
         // Growing up is the reason it changes: one answer for each three years of childhood; now and then a parent's job.
         const band = Math.floor(a / 3), r = ltH(p, key, band), T = ST.T, par = T ? p.pa.map((id) => (id >= 0 ? T.P[id] : null)).filter((q) => q && q.job && !q.d) : [];

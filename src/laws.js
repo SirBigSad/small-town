@@ -587,6 +587,13 @@
     T.A.forEach((a) => { if (!a.d && a.hh >= 0 && n[a.i] !== 1) out.push({ who: [], what: an(a) + (n[a.i] ? ' is counted twice' : ' has a home that does not count it') }); if (a.bo.some((b) => !T.P[b[0]])) out.push({ who: [], what: an(a) + ' loves somebody who never was' }); });
     return out;
   });
+  // S20-C (D88): what a family drives is one car or truck on record, theirs alone, and not at the scrapyard.
+  law('p-cars', 'p', 'Every car and truck in a driveway is one of the town’s, in one driveway', 26, 'state', (T) => {
+    const out = [], n = {}, by = {}; if (!T.V) return out; T.V.forEach((v) => { by[v.i] = v; });
+    T.H.forEach((h) => { if (h.gone) return; [h.truck, h.truck2].forEach((t) => { if (!t) return; const v = by[t.v], w = 'the ' + ST.yrMk(v || { mk: 0, y: 1990 }), at = ' at the ' + ST.hhName(h) + ' place'; n[t.v] = (n[t.v] || 0) + 1; if (!v) out.push({ who: [], what: 'a truck nobody has on record' + at }); else if (v.at) out.push({ who: [], what: w + at + ' was gone already' }); else if (n[t.v] > 1) out.push({ who: [], what: w + at + ' is in two driveways' }); }); });
+    T.V.forEach((v) => { if (!v.at && !n[v.i]) out.push({ who: [], what: 'the ' + ST.yrMk(v) + ' is in nobody’s driveway' }); });
+    return out;
+  });
   law('n-households', 'n', 'No household is empty', 1, 'state', (T) => T.H.filter((h) => !h.gone && !h.m.length).map((h) => ({ who: [], what: 'a household with nobody in it is still open' })));
   law('n-groups', 'n', 'Circles and their members list each other', 1, 'state', (T) => {
     const out = []; T.G.forEach((g) => { if (g.gone) return; g.m.forEach((id) => { const p = T.P[id]; if (!p.g || p.g.indexOf(g.i) < 0) out.push({ who: [id], what: nm(p) + ' is in ' + ST.groupName(g) + ' but doesn’t have it on record' }); }); });

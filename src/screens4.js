@@ -60,7 +60,7 @@
   // ---------- what the street sees, and inside (S15-C, D83, D84) ----------
   UI.streetCard = (A, l) => {
     if (l.k !== 'home' || !l.pt) return ''; const s = W.street(l, A.now().day), m = W.mower(l);
-    return (s.length || m ? ST.LOOK.label('From the street') + '<div class="card">' + s.map((x) => '<div class="krow">' + (x.ev > 0 ? btn('event', x.ev, 'nm', esc(x.t)) : x.id >= 0 ? btn('person', x.id, 'nm', esc(x.t)) : esc(x.t)) + '</div>').join('') + (m ? '<div class="krow">The grass is cut. ' + btn('person', m.p.id, 'nm', esc(m.t)) + '</div>' : '') + '</div>' : '')
+    return (s.length || m ? ST.LOOK.label('From the street') + '<div class="card">' + s.map((x) => '<div class="krow">' + (x.v ? btn('vehicle', x.v, 'nm', esc(x.t)) : x.ev > 0 ? btn('event', x.ev, 'nm', esc(x.t)) : x.id >= 0 ? btn('person', x.id, 'nm', esc(x.t)) : esc(x.t)) + '</div>').join('') + (m ? '<div class="krow">The grass is cut. ' + btn('person', m.p.id, 'nm', esc(m.t)) + '</div>' : '') + '</div>' : '')
       + (l.hh.length ? btn('inside', l.i, 'wide', ST.LOOK.icon('home', 'sm') + 'Step inside') : '');
   };
   // Room by room (a page of its own): what is in it, and since when. The room of a child who died comes plainly, last.
@@ -73,6 +73,7 @@
       + r.rows.map((q) => '<div class="krow">' + (q.ph > 0 ? btn('photo', q.ph, 'nm', esc(q.t)) : q.ev > 0 ? btn('event', q.ev, 'nm', esc(q.t)) : q.an >= 0 ? btn('animal', q.an, 'nm', esc(q.t)) : esc(q.t)) + '</div>').join('') + '</div>').join('');
     return o + '<p class="hint">What’s in each room comes from what really happened to them. Looking changes nothing.</p>' + btn('hh', x.h.i, 'wide', LOOK.icon('home', 'sm') + 'The ' + esc(ST.hhName(x.h)) + ' household');
   };
+  const CARC = ['#C7514C', '#5B8FD0', '#E6E3D8', '#5E9A63', '#3A3F3D', '#C2A878', '#93999A']; // (one for each of D.COLORS)
   // The same signs drawn on the Map, small, on the edges of the block so no name is covered.
   UI.yardProps = (l, now) => {
     const S = ST.street(l, now.day), x = l.x, y = l.y, w = l.w, b = l.y + l.h; let g = '';
@@ -81,6 +82,7 @@
       else if (s.k === 'lights') for (let i = 0; i < 6; i++) g += '<circle cx="' + (x + 7 + i * (w - 14) / 5) + '" cy="' + (y + (i % 2 ? 1.6 : 0)) + '" r="1.7" fill="' + ['#E0605E', '#7FB2FF', '#E7C47F', '#6FBF73'][i % 4] + '"/>';
       else if (s.k === 'tarp') g += '<path d="M' + (x + w * 0.42) + ' ' + (y - 3) + 'h' + (w * 0.36).toFixed(1) + 'l3 6h-' + (w * 0.36 + 4).toFixed(1) + 'z" fill="#3E7BD6"/>';
       else if (s.k === 'hoop') g += '<g transform="translate(' + (x + w - 4) + ' ' + (b - 17) + ')"><rect x="0" y="0" width="7" height="5" fill="' + (s.x ? '#7A6A58' : '#F2EBD6') + '"/><path d="M3.5 5v11" stroke="' + (s.x ? '#7A6A58' : '#B9C7BE') + '" stroke-width="1.3"/><path d="M1.2 5.4h4.6" stroke="' + (s.x ? '#8A4B2A' : '#E5813C') + '" stroke-width="1.6"/></g>';
+      else if (s.k === 'blocks') { const v = ST.vehAt(s.x); g += '<g transform="translate(' + (x + 3) + ' ' + (b - 8) + ')"><path d="M0 6V3h3l1.5-3h4L10 3h5v3z" fill="' + CARC[v ? v.col : 6] + '"/><path d="M2 6v2.4M12.5 6v2.4" stroke="#8C8C84" stroke-width="2.2"/></g>'; }
       else if (s.k === 'ramp') g += '<path d="M' + (x + w * 0.3) + ' ' + (b + 5) + 'h15v-5z" fill="#B9A37C"/>';
       else if (s.k === 'sale') g += '<g transform="translate(' + (x + 6) + ' ' + (b - 9) + ')"><rect width="9" height="6" rx="1" fill="#F2EBD6"/><path d="M4.5 6v6" stroke="#F2EBD6" stroke-width="1.2"/></g>';
     });
@@ -343,8 +345,28 @@
     if (t.k === 'bible') { const B = W.bibleBirths(t); if (B.length) h += LOOK.label('Births written inside the cover', B.length) + '<div class="list boxed">' + B.slice(-24).map((p) => per(p, ST.dateStr(p.b))).join('') + '</div>'; }
     return h;
   };
+  // The page of one car or truck (S20-C, D88): what it looks like, who has had it, and what happened to it.
+  UI.vehPic = (v) => {
+    const m = ST.vehMark(v, ST.year(ST.T.day)), c = CARC[v.col], up = v.at && v.at[0] === 'b', wh = (x) => (up ? '<rect x="' + (x - 7) + '" y="52" width="14" height="14" fill="#8C8C84"/><path d="M' + (x - 7) + ' 59h14" stroke="#6E6E68" stroke-width="1"/>' : '<circle cx="' + x + '" cy="56" r="10" fill="#1B211E"/><circle cx="' + x + '" cy="56" r="4.5" fill="#A9B0AB"/>');
+    return '<svg viewBox="0 0 160 72" width="160" height="72" aria-hidden="true" style="display:block;margin:0 auto 6px"><path d="M10 52V34h62l12-18h30q5 0 8 5l9 13h14q6 0 6 6v12z" fill="' + c + '" stroke="rgba(0,0,0,.35)" stroke-width="1"/><path d="M89 34l9-13h16l9 13z" fill="#BFD6DE"/><path d="M84 34h42v17H84z" fill="' + (m && m[0] === 0 ? CARC[m[1]] : c) + '" stroke="rgba(0,0,0,.35)" stroke-width="1"/><path d="M89 40h6" stroke="#E9E6DB" stroke-width="2"/><rect x="146" y="39" width="5" height="5" rx="1" fill="#F2E3A0"/><rect x="10" y="38" width="3" height="6" fill="#A33"/>' + (m && (m[0] === 2 || m[0] === 5) ? '<path d="M129 37l6 5 5-4M16 40l5 4" stroke="rgba(0,0,0,.45)" stroke-width="1.6" fill="none"/>' : '') + wh(38) + wh(134) + '</svg>';
+  };
+  UI.vehicle = (A) => {
+    W.use(A); const T = ST.T, LOOK = ST.LOOK, v = ST.vehAt(+A.V.arg); if (!v) return LOOK.topbar({ back: true, eye: 'Cars and trucks', title: 'Gone' }) + '<div class="note">Long gone. Nobody remembers where it went.</div>';
+    const nm = W.vehName(v), hits = W.vehHits(v), run = W.vehRun(v), h0 = T.H[v.own[v.own.length - 1][0]], l = v.at && v.at[0] === 'b' ? T.L[v.at[2]] : null;
+    let h = LOOK.topbar({ back: true, eye: cap(ST.D.COLORS[v.col]) + ' · ' + v.y, title: nm, small: nm.length > 16 }) + '<div class="card">' + UI.vehPic(v) + '<p class="ctext ink">' + esc(W.vehSum(v)) + '</p>' + kv(v.at ? 'On the clock' : 'On the clock now', 'About ' + ST.num(Math.max(1, Math.round(v.mi / 1000)) * 1000) + ' miles') + (run ? kv('How it runs', run) : '') + '</div>';
+    h += l ? btn('place', l.i, 'wide', LOOK.icon('home', 'sm') + 'The house it sits behind') : !v.at && !h0.gone ? btn('hh', h0.i, 'wide', LOOK.icon('home', 'sm') + 'The ' + esc(ST.hhName(h0)) + ' household') : '';
+    if (hits.length) h += LOOK.label('What it has been through', hits.length) + '<div class="card">' + hits.map((x) => '<div class="kv"><span>' + (x.ev > 0 ? btn('event', x.ev, 'nm', esc(x.t)) : esc(x.t)) + '</span><b>' + x.y + '</b></div>').join('') + '</div>';
+    return h + LOOK.label('Who has had it') + '<div class="list boxed">' + v.own.map((r, n) => (P(r[3]) ? LOOK.row({ act: 'person', arg: r[3], face: LOOK.face(P(r[3]), 40, { ring: false }), title: esc(ST.full(P(r[3]))), sub: esc(W.vehOwner(v, n)) }) : '')).join('') + '</div>';
+  };
+  // ---------- the paper trail (S20-C, D91) ----------
+  const paper = (o) => '<div class="eye">' + esc(o.eye) + '</div><h2>' + esc(o.title) + '</h2><div class="card">' + o.lines.map((t) => '<p class="ctext ink">' + esc(t) + '</p>').join('') + '</div>'
+    + (o.mark ? '<div class="card secret-card"><span class="tag sec">Only you know: not how it was</span><p class="ctext">' + esc(o.what) + '</p>' + o.omit.slice(0, 6).map((i) => btn('event', i, 'strainwhy', esc(ST.text(ST.T.ei[i])))).join('') + (o.omit.length > 6 ? '<p class="hint">And ' + (o.omit.length - 6) + ' more.</p>' : '') + '</div>' : '');
+  UI.paperSheet = (A, arg) => { W.use(A); const T = ST.T, x = String(arg).split(':'), o = x[0] === 'x' ? ST.Z.xmas(T, T.H[+x[1]], +x[2]) : ST.Z.papers(T, T.ei[+x[0]]); return !o || o.none ? '<div class="note">There’s no paper on that.</div>' : paper(o); };
+  UI.paperBtn = (A, e) => { const o = ST.Z.papers(ST.T, e); return o.none ? '' : btn('papers', e.i, 'wide', ST.LOOK.icon('note', 'sm') + 'Papers: ' + esc(o.name)); };
+  // At Christmas: the letter this household sent to everybody it knows.
+  UI.xmasRow = (A, h, now) => { const c = ST.ymd(now.day), y = c.m === 0 && c.d < 7 ? c.y - 1 : c.m === 11 && c.d > 9 ? c.y : 0, o = y && ST.Z ? ST.Z.xmas(ST.T, h, y) : null; return !o || o.none ? '' : btn('papers', 'x:' + h.i + ':' + y, 'wide', ST.LOOK.icon('note', 'sm') + 'Papers: the Christmas letter'); };
   // What sold at an estate sale, and to whom (S20-B, D93).
-  UI.estateCard = (A, e) => ST.LOOK.label('What sold', e.x.it.length) + '<div class="card">' + e.x.it.map((r) => '<div class="kv"><span>' + (r[0] === 'th' && ST.thingOf(r[3]) ? btn('thing', r[3], 'nm', esc(ST.estW(r))) : esc(ST.estW(r))) + ' <span class="mut">to</span> ' + btn('person', r[1], 'nm', esc(ST.full(P(r[1])))) + '</span><b>' + esc(ST.cash(r[2], e.d)) + '</b></div>').join('') + kv('In all', esc(ST.cash(e.x.n, e.d))) + '</div>';
+  UI.estateCard = (A, e) => ST.LOOK.label('What sold', e.x.it.length) + '<div class="card">' + e.x.it.map((r) => '<div class="kv"><span>' + (r[0] === 'truck' && r[5] && ST.vehAt(r[5]) ? btn('vehicle', r[5], 'nm', esc(ST.estW(r))) : r[0] === 'th' && ST.thingOf(r[3]) ? btn('thing', r[3], 'nm', esc(ST.estW(r))) : esc(ST.estW(r))) + ' <span class="mut">to</span> ' + btn('person', r[1], 'nm', esc(ST.full(P(r[1])))) + '</span><b>' + esc(ST.cash(r[2], e.d)) + '</b></div>').join('') + kv('In all', esc(ST.cash(e.x.n, e.d))) + '</div>';
   // The kitchen-table month (S20-B, D90): on the page of a household somebody you follow lives in.
   UI.monthCard = (A, h) => {
     const T = ST.T, o = ST.Z && ST.Z.month && (T.follow || []).some((i) => P(i) && P(i).hh === h.i) ? ST.Z.month(T, h, T.day) : null; if (!o || o.none) return '';
