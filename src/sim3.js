@@ -290,6 +290,7 @@
       ST.shopBook(pl, net, Math.round(wages), def.up, draw, owner, frt);
       ST.supMonth(pl, net); // its goods money goes to whoever in town it buys from (S14-B, D68)
       ST.menuMonth(pl, owner);
+      if (D.TABK[pl.k]) ST.tabMonth(pl, owner); // the families on the book (S19-A, D65, sim16.js)
       b.hist.push(Math.round(b.cash)); if (b.hist.length > 36) b.hist.shift();
       // A month that leaves the owner less than a living counts against the shop (with no owner, a month at a loss).
       b.red = got < living ? b.red + 1 : Math.max(0, b.red - 1);

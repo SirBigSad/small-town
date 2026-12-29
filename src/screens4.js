@@ -184,8 +184,8 @@
     const T = ST.T, now = A.now(), y = ST.ymd(now.day).y, b = l.biz, m = ST.Z.booksMonth(l, 0), $ = (n) => ST.cash(Math.round(n), now.day), farm = l.k === 'farm', own = l.own >= 0 ? P(l.own) : null; let o = '';
     if (m) {
       const pl = ST.Z.booksPlain(l), why0 = ST.Z.booksWhy(l, m.ym), why = why0.length || !pl ? why0 : pl.why, left = m.i - m.o, gone = Math.min(Math.max(0, m.up), ST.Z.missing(l, m.ym)), pct = pl ? Math.round(Math.abs(pl.r - 1) * 100) : 0;
-      o += '<div class="card"><div class="ctitle">' + MONTHS[m.ym % 12] + (Math.floor(m.ym / 12) !== y ? ' ' + Math.floor(m.ym / 12) : '') + '</div>' + kv('Money in', $(m.i)) + (pl ? kv(pl.was.ym < 0 ? 'Against a month last year' : 'Against ' + MONTHS[pl.was.ym % 12], pct < 2 ? 'About the same' : (pl.r > 1 ? 'Up ' : 'Down ') + pct + '%') : '') + (m.full
-        ? kv(farm ? 'Seed and feed' : 'Goods', $(m.g)) + kv('Wages', m.w ? $(m.w) : 'Nobody on the payroll') + kv('Power and heat', $(m.p)) + (m.l ? kv(farm ? 'Paid on the land and loans' : 'Paid on loans', $(m.l)) : '') + (m.up - gone > 0 ? kv('Upkeep, insurance and taxes', $(m.up - gone)) : '') + (gone ? kv('Gone missing', $(gone)) : '')
+      o += '<div class="card"><div class="ctitle">' + MONTHS[m.ym % 12] + (Math.floor(m.ym / 12) !== y ? ' ' + Math.floor(m.ym / 12) : '') + '</div>' + kv('Money in', $(m.i)) + (m.r ? kv('Of that, paid off the book', $(m.r)) : '') + (pl ? kv(pl.was.ym < 0 ? 'Against a month last year' : 'Against ' + MONTHS[pl.was.ym % 12], pct < 2 ? 'About the same' : (pl.r > 1 ? 'Up ' : 'Down ') + pct + '%') : '') + (m.full
+        ? kv(farm ? 'Seed and feed' : 'Goods', $(m.g)) + kv('Wages', m.w ? $(m.w) : 'Nobody on the payroll') + kv('Power and heat', $(m.p)) + (m.l ? kv(farm ? 'Paid on the land and loans' : 'Paid on loans', $(m.l)) : '') + (m.up - gone > 0 ? kv('Upkeep, insurance and taxes', $(m.up - gone)) : '') + (gone ? kv('Gone missing', $(gone)) : '') + (m.c ? kv('Let out on the book', $(m.c)) : '')
           + (own ? kv(esc(own.fn) + ' took home', m.t ? $(m.t) : 'Nothing') : '')
         : kv('Money out', $(m.o))) + kv(left < 0 ? 'Out of the bank account' : 'Left in the bank account', $(Math.abs(left))) + (m.d ? kv('Still owed', $(m.d)) : '')
         + (why.length ? why.map((x) => (!x.e ? kv(x.bad ? 'What hurt' : /^Much /.test(x.t) ? 'Why' : 'What helped', esc(x.t)) : btn('event', x.e.i, 'kv', '<span>' + (x.bad ? 'What hurt' : 'What helped') + '</span><b>' + esc(x.t) + '</b>', x.t))).join('') : '') + '</div>';
@@ -196,6 +196,34 @@
     const tr = W.booksTrend(l, y);
     if (tr.length > 1) o += '<div class="card"><div class="ctitle">Over the years</div>' + tr.map((x) => kv(x.t, x.v)).join('') + '<p class="hint" style="padding:0">Sales a year' + (tr.some((x) => x.t2) ? ', and what the owner took home once the books kept count of it' : '') + '. Each in the dollars of its time.</p></div>';
     return o ? ST.LOOK.label('The books') + o : '';
+  };
+  // On the book (S19-A, D65): how many families the shop carries and how much is out, next to what it can carry (three tenths of
+  // its cash); who they are is for the player alone.
+  const TABST = ['', ', no more on the book', ', called in'];
+  UI.tabCard = (A, l) => {
+    const T = ST.T, b = l.biz, now = A.now(), $ = (n) => ST.cash(Math.round(n), now.day); if (!b || b.closed || !ST.D.TABK[l.k]) return '';
+    const L = b.tab ? Object.keys(b.tab).map((i) => [T.H[+i], b.tab[i]]).filter((x) => x[0] && x[0].m.length).sort((x, y) => y[1][0] - x[1][0] || x[0].i - y[0].i) : [], n = L.length, sum = L.reduce((s, x) => s + x[1][0], 0);
+    let o = ST.LOOK.label('On the book') + '<div class="card"><div class="ctitle">' + (n ? 'On the book: ' + n + (n === 1 ? ' family' : ' families') : 'Nobody owes anything') + '</div>' + (n ? kv('Owed in all', $(sum)) : '') + '<p class="hint" style="padding:0">' + (b.red >= 3 ? 'After three bad months it can’t write down anybody new.' : 'A family that is short can pay later, if the owner trusts them. The shop pays for the goods until then.') + '</p></div>';
+    if (n) { const c = UI.lim(A, 8); o += '<div class="card secret-card"><span class="tag sec">Only you know</span>' + L.slice(0, c).map((x) => btn('hh', x[0].i, 'kv', '<span>The ' + esc(ST.plural(ST.hhName(x[0]))) + '<br><span class="muted">since ' + esc(ST.dateStr(x[1][1])) + TABST[x[1][4]] + '</span></span><b>' + $(x[1][0]) + '</b>')).join('') + '</div>' + UI.moreBtn(A, n, 8, 'families'); }
+    return o;
+  };
+  // Who shops where, when the town has a choice (S19-A, D73): how many homes use this shop, and why; and the Map in the shops' colours.
+  const YW = { g: 'won’t go to the other one', b: 'carried on the book once', w: 'somebody works there', k: 'family works there', c: 'the same church', n: 'the name over the door', p: 'the price', l: 'signed the Shop Local pledge' };
+  UI.shopWhy = (h, r) => { const T = ST.T, l = r[0] >= 0 ? T.L[r[0]] : null; if (r[1] === 'g') return 'over a grudge'; if ((r[1] === 'w' || r[1] === 'k') && l && l.biz && !l.biz.closed) { const t = ST.tieTo(T, ST.adults(h), l); if (t && P(t[1])) return r[1] === 'w' ? P(t[1]).fn + (l.own === t[1] ? ' owns it' : ' works there') : P(t[1]).fn + ', family, ' + (l.own === t[1] ? 'owns it' : 'works there'); } return YW[r[1]] || ''; };
+  UI.storesCard = (A, l) => {
+    const T = ST.T, b = l.biz; if (!b || b.closed || !ST.SHOPK[l.k]) return ''; const hs = T.H.filter((h) => !h.gone && h.m.length), by = {}; let n = 0, m = 0;
+    hs.forEach((h) => { const s = ST.storeOf(T, h, l.k); if (s === l.i) { n++; const r = h.shop && h.shop[l.k]; if (r && r[1] && YW[r[1]] && r[1] !== 'g') by[r[1]] = (by[r[1]] || 0) + 1; } else if (s === -1) m++; });
+    const Y = Object.keys(by).sort((x, y) => by[y] - by[x] || (x < y ? -1 : 1)).slice(0, 4), two = UI.rivalStores(l.k).length > 1;
+    return ST.LOOK.label('Who shops here') + '<div class="card"><div class="ctitle">' + n + ' of ' + hs.length + ' homes</div>' + Y.map((k) => kv(esc(cap(YW[k])), by[k])).join('') + (m ? kv('Drive to Milford instead', m) : '') + (two ? btn('mstore', l.k, 'wide', ST.LOOK.icon('map', 'sm') + 'Color the Map by where each home shops') : '') + '</div>';
+  };
+  // The open stores a home can pick for a kind (the Dollar Barn too, for what it sells), and the colour each has on the Map.
+  UI.STOREC = ['#7FB2FF', '#E7C47F', '#E58FB0', '#C9B6FF'];
+  UI.rivalStores = (k) => ST.T.L.filter((x) => x.biz && !x.biz.closed && !x.biz.pub && (x.k === k || (x.k === 'dollar' && (k === 'grocery' || k === 'hardware' || k === 'pharmacy')))).sort((x, y) => x.biz.open - y.biz.open || x.i - y.i);
+  // A household's own two rows: what it owes at the stores, and where it shops when there is a reason.
+  UI.tabRows = (h) => { const T = ST.T; return T.L.filter((l) => l.biz && l.biz.tab && l.biz.tab[h.i]).map((l) => { const r = l.biz.tab[h.i]; return kv('Owes ' + btn('place', l.i, 'nm', esc(ST.plName(l))) + '<br><span class="muted">on the book since ' + esc(ST.dateStr(r[1])) + TABST[r[4]] + '</span>', ST.cash(r[0], T.day)); }).join(''); };
+  UI.shopsRows = (h) => {
+    const T = ST.T, s = h.shop, seen = {}; if (!s) return '';
+    return Object.keys(s).filter((k) => s[k][1] && ST.storeOf(T, h, k) === s[k][0] && !seen[s[k][0] + s[k][1]] && (seen[s[k][0] + s[k][1]] = 1)).map((k) => { const r = s[k], l = r[0] >= 0 ? T.L[r[0]] : null, e = r[2] > 0 ? T.ei[r[2]] : null, w = UI.shopWhy(h, r); return kv('Shops at ' + (l ? btn('place', l.i, 'nm', esc(ST.plName(l))) : 'the stores in Milford'), e && !ST.hushed(e) ? btn('event', e.i, 'link', esc(cap(w)), 'Why') : esc(cap(w))); }).join('');
   };
   // Sales by the year: last year, five years back, ten, and so on, then the decades before that by the year on average.
   W.booksTrend = (l, y) => {
@@ -260,7 +288,7 @@
     let o = LOOK.topbar({ back: true, eye: esc(ST.plKind(l)) + ' · ' + esc(l.st), title: cap(nm), small: nm.length > 16, right: btn('showmap', l.i, 'rb', LOOK.icon('map'), 'Show on the map') }) + folBtn(l) + LOOK.chips(items, tab, 'tab', 'slide scrollx fade-r');
     return o + (tab === 'books' ? booksTab(A, l) : tab === 'shelves' ? UI.menuCard(A, l) + UI.shelvesCard(A, l) + UI.fromCard(A, l) : tab === 'regs' ? regsTab(A, l) : tab === 'staff' ? staffTab(A, l) : tab === 'story' ? storyTab(A, l) : dayTab(A, l));
   };
-  const booksTab = (A, l) => { const b = UI.booksCard(A, l); return (b || '<div class="note">Nothing in the books yet. The month is written up once a month.</div>') + UI.PL.business(A, l); };
+  const booksTab = (A, l) => { const b = UI.booksCard(A, l); return (b || '<div class="note">Nothing in the books yet. The month is written up once a month.</div>') + UI.tabCard(A, l) + UI.PL.business(A, l); };
   const storyTab = (A, l) => { const s = UI.PL.wall(l) + UI.placeMore(A, l) + UI.PL.happened(A, l); return (s || '<div class="note">Nothing much has happened here yet.</div>') + btn('history', l.i, 'wide', ST.LOOK.icon('clock', 'sm') + 'The whole story of this place'); };
   // The board by the door (S11-B) hangs at the grocery and the feed store.
   const dayTab = (A, l) => UI.PL.now(A, l) + UI.waitCard(A, l) + UI.hoursCard(A, l) + UI.tillCard(A, l) + (l.k === 'grocery' || l.k === 'feed' ? UI.board(A, l) : '') + (UI.wantedCard ? UI.wantedCard(A, l.i) : '');
@@ -288,7 +316,8 @@
     const c = UI.lim(A, 24); return h + (L.length ? '<div class="list till">' + L.slice(0, c).map(row).join('') + '</div>' + UI.moreBtn(A, L.length, 24, 'lines') : '');
   };
   // The regulars: what each always has, when, since when, and who has it ready.
-  const regsTab = (A, l) => {
+  const regsTab = (A, l) => UI.storesCard(A, l) + regs0(A, l);
+  const regs0 = (A, l) => {
     const T = ST.T, R = W.regulars(l), n = UI.lim(A, 14); let o = '';
     if (!ST.SERVES[l.k]) o = UI.PL.regulars(A, l);
     else {

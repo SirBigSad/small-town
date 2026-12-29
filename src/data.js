@@ -167,6 +167,9 @@
   // Shops and farms (S14-A, D60) also keep what the money went on: goods, wages, power, loan payments, what the owner took,
   // (by its largest) what is owed on the place, and from S14-B the price board (b, 100 = ordinary prices; by its highest). What is left of 'o' is upkeep, insurance and taxes.
   ['diner', 'bar', 'grocery', 'hardware', 'garage', 'farm', 'bakery', 'salon', 'alley', 'pizza', 'florist', 'thrift', 'cafe', 'feed', 'pharmacy', 'motel', 'dollar', 'trades', 'groomer', 'vet'].forEach((k) => { D.DB[k] = ['v', 's', 'i', 'o', 'g', 'w', 'p', 'l', 't', 'd', 'b']; });
+  // The shops that carry families on the book (S19-A, D65): what went out on credit (part of 'o'), and what was paid off (part of 'i').
+  D.TABK = { grocery: 1, hardware: 1, feed: 1, bar: 1, pharmacy: 1 };
+  Object.keys(D.TABK).forEach((k) => { D.DB[k].push('c', 'r'); });
   // [how much of a sale is the cost of the goods, how much of the upkeep (D.BIZ up) is the power bill].
   D.BOOKS = { diner: [.32, .4], bar: [.35, .3], grocery: [.7, .35], hardware: [.55, .25], garage: [.35, .25], farm: [.3, .1], bakery: [.3, .45], salon: [.12, .3], alley: [.15, .45], pizza: [.3, .4], florist: [.45, .3], thrift: [.1, .3], cafe: [.3, .35], feed: [.62, .2], pharmacy: [.62, .2], motel: [.08, .45], dollar: [.62, .3], trades: [.3, .15], groomer: [.12, .3], vet: [.25, .2] };
   // Opening hours (S14-A, D67): [opens, shuts, the days of the week it is open (bit d, Sunday 0), Sundays]. Sundays: 0 shut,
@@ -445,7 +448,7 @@
   D.OLDFENDER = ['the mailbox at the post office', 'the front of the diner, in the wrong gear', 'the bank’s flower bed', 'the parking meter on Main St', 'the garage door'];
   D.TEENPREG = { expecting: 1, toldparents: 1, leftschool: 1, adoptedout: 1, grandmaraised: 1, boyleft: 1, engaged: 1 };
   D.SEXW = ['sex', 'sexy', 'sexual', 'sexually', 'slept with', 'sleep with', 'sleeping with', 'sleeps with', 'slept together', 'sleeping together', 'in bed with', 'went to bed', 'made love', 'making love', 'lover', 'lovers', 'naked', 'undressed', 'nude', 'virgin', 'virginity', 'condom', 'hooked up', 'hooking up', 'fooling around', 'fooled around', 'made out', 'making out', 'one-night stand', 'seduced', 'seduce', 'intimate', 'knocked up', 'back seat', 'in trouble with a boy', 'slut', 'whore'];
-  D.AFTERDEATH = { towndog: 1, towndogdied: 1, barking: 1, /* whose animal it was (S18-C) */ nevertold: 1, /* what they never got to say, or to hear (S17-C) */ litter: 1, pupto: 1, rehomed: 1, walkedback: 1, vetbill: 1, lostdog: 1, founddog: 1, /* an animal’s story names whoever had it (S18-A) */ predcheck: 1, /* what somebody said once, looked up after they are gone (S17-B) */ toolate: 1, closedfor: 1, notthesame: 1, saidorder: 1, pet: 1, pining: 1, putdown: 1, diedold: 1, named: 1, honored: 1, lastwitness: 1, // (S11-A: a bend, a ball field, the last who saw it)
+  D.AFTERDEATH = { tornout: 1, leftstore: 1, tabcalled: 1, /* what they owed at the store (S19-A) */ towndog: 1, towndogdied: 1, barking: 1, /* whose animal it was (S18-C) */ nevertold: 1, /* what they never got to say, or to hear (S17-C) */ litter: 1, pupto: 1, rehomed: 1, walkedback: 1, vetbill: 1, lostdog: 1, founddog: 1, /* an animal’s story names whoever had it (S18-A) */ predcheck: 1, /* what somebody said once, looked up after they are gone (S17-B) */ toolate: 1, closedfor: 1, notthesame: 1, saidorder: 1, pet: 1, pining: 1, putdown: 1, diedold: 1, named: 1, honored: 1, lastwitness: 1, // (S11-A: a bend, a ball field, the last who saw it)
     adopted: 1, bench: 1, memorial: 1, // (S10-A: a name on a bench, a name on the stone)
     funeral: 1, // the burial, a few days after
     will: 1, inherit: 1, heirloom: 1, homeplace: 1, // what they leave behind
@@ -533,7 +536,7 @@
       sport: 'title gtitle titlerun season gteam gseason rivalry injured champion offer coachfired buck firstdeer countyrace llseason',
       council: 'vote election announce countyrace budget cuts cutback serviceloss petition recall bypassprop bypassbuilt named honored newstreet staked repaved boughtout pancake jubilee capsule',
       work: 'layoffs millnotice millclosed millreopen millreprieve shortweeks fullweeks strike unionvote nplant nplantopen millshift recession recovery promoted retired lastshift passedover walkedoff opened closed tookover expand dollaropen sideshop farmback fired',
-      money: 'boughthome builthome sold foreclosed evicted boughtrent farmauction auction farmsold landsold gasprices bankbought pricewar chainbuy bigbox soldtruck benefit fundraiser',
+      money: 'tornout boughthome builthome sold foreclosed evicted boughtrent farmauction auction farmsold landsold gasprices bankbought pricewar chainbuy bigbox soldtruck benefit fundraiser',
       death: 'death funeral lastwitness',
       health: 'crash hurt fell wander search found millaccident',
       split: 'divorce separated breakup calledoff reunited',
@@ -602,7 +605,7 @@
   // insult: the two sides of an argument that got personal; clash: the last thing two people argued about (sim14.js p.rf).
   D.FADE = {
     betrayed: [0, -1, 0], evicted: [0, -1, 0], killing: [0, -1, -1], confront: [0, -1, 0], confess: [0, -1, 1], words: [0.5, -1, -1], insult: [2, -1, -1], clash: [8, -1, -1],
-    argue: [0.5, -1, -1], fight: [8, -1, -1], feud: [25, -1, -1], tablefight: [4, -1, -1], slander: [6, -1, 0], unpaid: [10, -1, 0], brokeword: [8, -1, 1], passedover: [6, -1, 0], dogbite: [4, -1, 1], rooster: [1, -1, 1], barking: [2, -1, 0], henskilled: [5, -1, 1], claim: [3, -1, 1],
+    argue: [0.5, -1, -1], fight: [8, -1, -1], feud: [25, -1, -1], tablefight: [4, -1, -1], slander: [6, -1, 0], unpaid: [10, -1, 0], brokeword: [8, -1, 1], passedover: [6, -1, 0], dogbite: [4, -1, 1], rooster: [1, -1, 1], barking: [2, -1, 0], henskilled: [5, -1, 1], claim: [3, -1, 1], tabcalled: [8, -1, 0], onbook: [6, 1, 0],
     masksfight: [4, -1, -1], divorce: [15, -1, -1], plowedlast: [3, -1, 0], accused: [6, -1, 0], breakup: [2, -1, -1],
     favor: [1, 1, 1], help: [3, 1, 1], welcomed: [5, 1, 1], confided: [6, 1, 0], covered: [8, 1, 1], rescue: [0, 1, 1], sponsor: [12, 1, 0], peace: [8, 1, -1], wedding: [0, 1, -1], checked: [10, 1, 1], reunited: [10, 1, -1],
     cameback: [10, 1, 0], defend: [5, 1, 1], walkfriends: [6, 1, -1], casserole: [2, 1, 1], soup: [1, 1, 1], repaid: [3, 1, 0], meals: [5, 1, 0], caring: [10, 1, 0], worldpeace: [8, 1, -1]

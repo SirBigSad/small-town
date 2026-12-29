@@ -18,6 +18,8 @@
       { t: 'Lost dogs: posters, kids searching, a card on Today counting the days.', try: 'Follow a few dogs and skip past the Fourth of July or a storm. Does a card on Today count the days, with where the dog is for you alone?' },
       { t: 'Bites, barking and hens: bad blood over a dog, and the leash law.', try: 'Open the Town tab, then Bad blood. Is somebody holding a grudge over a dog? Tap it. Does it say what the dog did, and whether there was a fence?' },
       { t: 'The town dog with five names, the shelter, and the officer the kids don’t like.', try: 'On the Town tab, tap the line called Animals. Does it say how many dogs and cats there are, who is at the shelter, and what people call the town dog?' },
+      { t: 'On the book: shops carry families through hard months, and a tab forgiven at a death is remembered for generations.', try: 'Open the grocery and tap The books. Does it say how many families are on the book, with their names for you alone? Tap one. Does the household’s page say what it owes?' },
+      { t: 'Where you shop says who you are: cousins, grudges and price wars.', try: 'Open a shop and tap Regulars. Does it say how many homes shop there? If the town has two of the same shop, tap the button that colors the Map. Can you tell the colors apart?' },
       'Not yet tried on a phone.'
     ]
   };

@@ -919,7 +919,7 @@
     }
     const o = { tf: pr.tf != null ? pr.tf : -1, um: pr.um && p.sp !== pr.fa ? 1 : 0, plain: pr.ado ? 1 : 0 };
     const k1 = ST.birth(p, fa, o), kids = [k1];
-    if (ch(0.015)) { const k2 = ST.birth(p, fa, o); kids.push(k2); T.ei[k1.bEv].x = Object.assign(T.ei[k1.bEv].x || {}, { tw: k2.id }); T.ei[k2.bEv].x = Object.assign(T.ei[k2.bEv].x || {}, { tw: k1.id, tw2: 1 }); }
+    if (ch(0.015)) { const k2 = ST.birth(p, fa, o); kids.push(k2); T.ei[k1.bEv].x = Object.assign(T.ei[k1.bEv].x || {}, { tw: k2.id }); T.ei[k2.bEv].x = Object.assign(T.ei[k2.bEv].x || {}, { tw: k1.id, tw2: 1 }); T.ei[k2.bEv].h = T.ei[k1.bEv].h; } // (the same hour: a few minutes later)
     if (o.tf >= 0) { const ae = ST.affairEv(p, P(o.tf)); kids.forEach((k) => { ST.rumor('blood', [p.id, o.tf], X.hold(okE(T, ae) ? ae : k.bEv), [p.id], { kid: k.id }); }); }
     if (pr.ado) ST.todo(ST.C.day + 2 + ST.ri(5), 'adoout', { p: p.id, a: pr.ado[0], b: pr.ado[1], ks: kids.map((k) => k.id), ev: pr.ev });
     else if (pr.tn && p.sp < 0) ST.todo(ST.C.day + 20 + ST.ri(20), 'gma', { p: p.id, kid: k1.id });

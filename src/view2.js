@@ -787,6 +787,15 @@
   const byYear = (e, L, k) => L[(ST.ymd(e.d).y + (k || 0)) % L.length];
   const CHECKW = ['Two dollars went to the church and the rest went to the movies.', 'It paid back a brother, with interest.', 'It went straight into a coffee can under the bed.', 'It went toward a guitar in a shop window.', 'It bought supper for the whole family.', 'It went on a pair of boots.', 'Half of it went in the bank. The other half went on burgers.', 'It bought a tank of gas and a present for a mother.', 'It sat in a drawer for a week, just to be looked at.', 'It was gone by Sunday.'], ENDW = ['The boss shook hands and said to come back next year.', 'There was a cake.', 'It went fast.', 'Nobody dropped anything all week.', 'The apron got folded and handed back.', 'There was a handshake, and a free lunch.', 'Nobody made a speech. There was a little extra in the envelope.', 'The last hour took all day.', 'School starts in a week.', 'Somebody else will have to find the good broom now.'];
   ST.FAIRW = FAIRW; ST.POSW = POSW;
+  // On the book, and where a family shops (S19-A, D65, D73, sim16.js).
+  const famsW = (e) => ST.plural(e.x.ln), toW = (e, T) => (e.x.to >= 0 && T.L[e.x.to] ? ' They go to ' + ST.plWord(T.L[e.x.to], e.d) + ' now.' : e.x.to === -1 ? ' They drive to Milford now.' : '');
+  Object.assign(TXT, {
+    onbook: (e, F, T) => 'The ' + famsW(e) + ' are on the book at ' + ST.pnEv(e, T) + '.',
+    tabcalled: (e, F, T) => F.p(e.w[1]) + ' called in the ' + famsW(e) + '’ tab at ' + ST.pnEv(e, T) + ': ' + ST.cash(e.x.n, e.d) + '.',
+    tornout: (e, F, T) => 'When ' + F.p(e.w[0]) + ' died there was ' + ST.cash(e.x.n, e.d) + ' on the book at ' + ST.pnEv(e, T) + '. ' + F.p(e.w[1]) + ' tore out the pages and burned them in the stove.',
+    leftstore: (e, F, T) => 'The ' + famsW(e) + ' stopped going to ' + ST.pnEv(e, T) + '.' + toW(e, T)
+  });
+  Object.assign(CAT, { onbook: 'money', tabcalled: 'money', tornout: 'money', leftstore: 'town' });
   Object.assign(TXT, {
     injured: (e, F) => F.p(e.w[0]) + ' blew out a knee against ' + e.x.opp + '.',
     offer: (e, F) => 'A state college wrote to ' + F.p(e.w[0]) + '. They want ' + ST.pro(P(e.w[0]), 'him') + ' to play football.',
@@ -967,7 +976,7 @@
   ST.edTitle = (e) => { const a = e.x.n < 3 && (e.x.v || 0) !== (e.x.n === 2 ? 1 : 0) ? D.EDALT[e.x.k] : null, r = D.EDTITLE[e.x.k]; return a ? a[e.x.sd > 0 ? 0 : 1] : r ? r[(e.x.sd > 0 ? 0 : 1) + (e.x.n >= 3 ? 2 : 0)] : 'A word on ' + isT(e.x); };
   const GTOPIC = {
     promoted: (q) => q + ' and that promotion', vote: (q, g) => 'how ' + q + ' voted' + (g && g.k === 'vote' ? ' on ' + isT(g.x) : ''), millfight: (q) => q + ' and the fight at the mill', evicted: (q) => 'being put out of a house by ' + q,
-    dogbite: (q) => q + ' and the dog bite', barking: (q) => q + ' and that dog', henskilled: (q) => q + ' and the hens', rooster: (q) => q + ' and that rooster', truckclip: (q) => q + ' and the trucks on Main', crossed: (q) => q + ' and the picket line', plowedlast: (q) => q + ' and the snowplow', farmsold: (q) => q + ' and the farm that was sold'
+    tabcalled: (q) => q + ' and what was owed at the store', dogbite: (q) => q + ' and the dog bite', barking: (q) => q + ' and that dog', henskilled: (q) => q + ' and the hens', rooster: (q) => q + ' and that rooster', truckclip: (q) => q + ' and the trucks on Main', crossed: (q) => q + ' and the picket line', plowedlast: (q) => q + ' and the snowplow', farmsold: (q) => q + ' and the farm that was sold'
   };
   const PRINTW = { theft: (q) => q + ' had been stealing', arson: (q) => q + ' had set a fire', windfall: (q) => q + ' had come into a lot of money' };
   Object.assign(TXT, {
@@ -1338,6 +1347,10 @@
     fairqueen: (e, p) => 'They called my name for fair queen. The crown is plastic and I’m sleeping with it on the lamp.',
     derby: (e, p) => (mine(e, p) && e.x.win ? 'Won the derby. The old ' + e.x.mk + ' went out like a champion.' : 'Drove in the derby tonight. The truck is done and so is my neck.'),
     summerjob: (e, p) => 'Started my summer job. My feet hurt.',
+    onbook: (e, p) => (e.w[0] === p.id ? 'Put the ' + (e.x.k === 'bar' ? 'drinks' : e.x.k === 'pharmacy' ? 'pills' : e.x.k === 'feed' ? 'feed' : e.x.k === 'hardware' ? 'nails and paint' : 'groceries') + ' on the book. ' + (P(e.w[1]) ? P(e.w[1]).fn : 'They') + ' just wrote it down and asked about ' + (p.kids.length ? 'the kids' : 'my back') + '.' : e.w[1] === p.id ? 'Wrote the ' + ST.plural(e.x.ln) + ' in the book. They’ll be good for it.' : ''),
+    tabcalled: (e, p) => (e.w[0] === p.id ? 'They want the whole ' + ST.cash(e.x.n, e.d) + ' at ' + ST.pnEv(e, ST.T) + '. Asked me for it at the counter.' : e.w[1] === p.id ? 'Asked the ' + ST.plural(e.x.ln) + ' for the money today. I have bills too.' : ''),
+    tornout: (e, p) => (e.w[1] === p.id ? 'Tore out the pages with ' + (P(e.w[0]) ? P(e.w[0]).fn : 'the') + '’s name on them. They burned fast.' : ''),
+    leftstore: (e, p) => (e.w[0] === p.id ? 'We don’t go to ' + ST.pnEv(e, ST.T) + ' anymore. ' + (e.x.y === 'p' ? 'The other place is cheaper. I keep my eyes on the road when I drive by.' : 'I won’t give them another dollar.') : ''),
     tooknothing: (e, p) => 'Paid everybody at ' + ST.pnEv(e, ST.T) + ' and there was nothing left for me. Not one dollar.',
     drawershort: (e, p) => 'Counted the drawer three times. Short' + (e.x.ag ? ' again' : '') + '. I know who was on. I don’t want to know.',
     accused: (e, p) => (mine(e, p) ? nm1(e.w[1]) + ' asked me if I took money out of the drawer. Me. I didn’t know where to look.' : 'I asked ' + nm1(e.w[0]) + ' about the drawer. I was wrong, and now it’s been said.'),

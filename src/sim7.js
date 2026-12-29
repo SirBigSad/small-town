@@ -17,7 +17,7 @@
   // toward it, not toward 10. It counts (never more than 10 points of any score) when someone is hired, voted for,
   // married into a family, suspected, judged by a jury (5 at most), and in who gets picked on at school.
   // The simulation reads this. Any change here changes towns: raise ST.SIM.
-  const FAMD = { jailed: -15, verdict: -15, dui: -5, embezzle: -12, killing: -25, title: 5, graduated: 6, election: 8, mayor: 8, rescue: 10, lastshift: 3, livedown: 8 };
+  const FAMD = { jailed: -15, verdict: -15, dui: -5, embezzle: -12, killing: -25, title: 5, graduated: 6, election: 8, mayor: 8, rescue: 10, lastshift: 3, livedown: 8, tornout: 3 };
   ST.FAMD = FAMD;
   ST.famS = (p) => { const f = p && ST.T.fam ? ST.T.fam[p.bn] : null; return f ? f.s : 0; };
   // Points a name adds to a score, never more than cap either way.
@@ -35,6 +35,7 @@
       case 'title': { const out = []; e.w.forEach((id) => { const p = T.P[id]; if (p && !out.some((o) => o[0] === p.bn)) out.push([p.bn, d]); }); return out; }
       case 'graduated': { const v = x.val != null ? T.P[x.val] : null; return v ? [[v.bn, d]] : null; }
       case 'election': return w0 && x.changed && (!T.council || T.council.mayor === w0.id || T.council.mayor == null) ? [[w0.bn, d]] : null;
+      case 'tornout': { const o = T.P[e.w[1]]; return o ? [[o.bn, d]] : null; } // (the owner who tore out the pages, S19-A)
       default: return w0 ? [[w0.bn, d]] : null;
     }
   };

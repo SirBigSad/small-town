@@ -4012,6 +4012,31 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 4).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
   if (ST.pack() !== before0) bad('the checks changed the town');
 }
+// S19-A (D65, D73): on the book, and where a family shops.
+{
+  const bad = (w, t) => { fails++; console.log('FAIL S19-A: ' + w + (t ? ': ' + String(t).slice(0, 400) : '')); }, W = ST.W, Z = ST.Z, X = ST.X, T0 = ST.T, C0 = ST.C, before0 = ST.pack();
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '), JG = /undefined|NaN|null|\{| \.|,,|\.\.|  /;
+  try {
+    const T1 = ST.unpack(KIDS[7]), HB = DA.harness(ST, T1, { quiet: true }), V = HB.V, day = T1.day; T1.min = 14 * 60; W.use(HB.A); W.cache.clear(); Z.clear();
+    const S = T1.L.filter((l) => l.biz && !l.biz.closed && !l.biz.pub && ST.D.TABK[l.k] && l.own >= 0), l = S.find((x) => x.k === 'grocery') || S[0], o = T1.P[l.own], hs = T1.H.filter((h) => !h.gone && h.m.length && h.i !== o.hh && ST.adults(h).length).slice(0, 4);
+    S.forEach((x) => ST.kdel(x.biz, 'tab')); const evs = [], mk = (k, w, x, c, m) => { const i = X.hold(ST.ev(k, w, { m: m, p: l.i, c: c, x: x })); evs.push(T1.ei[i]); return i; }, hd = hs.map((h) => ST.adults(h)[0]), ln = (i) => ST.hhName(hs[i]);
+    const ob = mk('onbook', [hd[0].id, o.id], { ln: ln(0), k: l.k }, [T1.foundEv], 1), tc = mk('tabcalled', [hd[1].id, o.id], { ln: ln(1), n: 310, k: l.k }, [ob], 2), to = mk('tornout', [hd[2].id, o.id], { ln: ln(2), n: 240, k: l.k }, [T1.foundEv, ob], 3);
+    ['bar', 'pharmacy', 'feed', 'hardware'].forEach((k) => mk('onbook', [hd[0].id, o.id], { ln: ln(0), k: k }, [T1.foundEv], 1)); [[-1, 'g'], [T1.millId, 'p'], [undefined, 'p']].forEach((r) => mk('leftstore', [hd[3].id], { ln: ln(3), to: r[0], y: r[1], k: l.k }, [tc], 1));
+    const tab = {}; tab[hs[0].i] = [240, day - 70, day - 30, ob, 0, 0]; tab[hs[1].i] = [310, day - 300, day - 200, tc, 2, day - 20]; ST.kset(l.biz, 'tab').tab = tab;
+    ST.kset(hs[0], 'shop').shop = { [l.k]: [l.i, 'b', ob] }; ST.kset(hs[3], 'shop').shop = { [l.k]: [-1, 'g', tc] };
+    ST.rnd = ST.ri = ST.pick = ST.ch = () => { throw new Error('the dice were rolled'); }; const pk = ST.pack(); W.cache.clear(); Z.clear();
+    evs.forEach((e) => { const t = [ST.text(e), W.headline(e), W.catchSay({ kind: 'one', e: e, evs: [e], key: 'x' + e.i, head: '' }, HB.A).text]; t.forEach((x) => { if (!x || JG.test(x)) bad(e.k + ' reads wrong', x); }); if (!ST.CATMAP[e.k]) bad('no category', e.k); e.w.forEach((i) => { const d = ST.diary(T1.P[i], day, HB.now()); if (d && JG.test(txt(typeof d === 'string' ? d : JSON.stringify(d)).replace(/[{}]/g, ''))) bad('a diary reads wrong', JSON.stringify(d)); }); const pg = txt(HB.draw(e.k, () => HB.UI.event(HB.A), () => { V.arg = e.i; })); if (pg.length < 60) bad('no page for ' + e.k); if (ST.printable(e) !== (e.k === 'tornout')) bad('what the paper prints', e.k); });
+    if (!/tore out the pages and burned them in the stove\./.test(ST.text(T1.ei[to])) || !/owes nothing/.test(W.skipSay({ e: T1.ei[to], days: 7 }).text)) bad('the pages', ST.text(T1.ei[to]));
+    const bk = txt(HB.draw('books', () => HB.UI.place(HB.A), () => { V.arg = l.i; V.tab = 'books'; })), at = bk.indexOf('On the book: 2 families'), who = bk.indexOf('The ' + ST.plural(ln(0))); if (at < 0 || bk.indexOf('Only you know') < at || who < bk.indexOf('Only you know') || !/called in/.test(bk)) bad('the book on the shop\u2019s page', bk.slice(0, 900));
+    const rg = txt(HB.draw('regs', () => HB.UI.place(HB.A), () => { V.arg = l.i; V.tab = 'regs'; })); if (!/Who shops here \d+ of \d+ homes/.test(rg) || !/Drive to Milford instead/.test(rg)) bad('who shops here', rg.slice(0, 500));
+    const h0 = txt(HB.draw('hh', () => HB.UI.hh(HB.A), () => { V.arg = hs[0].i; })), h3 = txt(HB.draw('hh', () => HB.UI.hh(HB.A), () => { V.arg = hs[3].i; })); if (!/Owes .*on the book since .*\$\d+/.test(h0) || !/Shops at .*Carried on the book once/.test(h0) || !/Shops at the stores in Milford Over a grudge/.test(h3)) bad('the household', h0.slice(0, 900) + ' / ' + h3.slice(0, 700));
+    // Two of a kind: the button, and the Map in their colours.
+    if (ST.pack() !== pk) bad('looking changed the town'); Object.assign(ST, dice); const u = T1.L.find((x) => x !== l && x.biz && !x.biz.closed && !x.biz.pub && x.k !== 'mill' && x.k !== 'farm' && x.own >= 0), k0 = u.k; u.k = l.k; ST.placesChanged(); hs[2].shop = undefined; ST.kset(hs[2], 'shop').shop = { [l.k]: [u.i, 'p', -1] }; W.cache.clear(); Z.clear(); ST.rnd = ST.ri = ST.pick = ST.ch = () => { throw new Error('the dice were rolled'); };
+    if (!/data-act="mstore"/.test(HB.draw('regs2', () => HB.UI.place(HB.A), () => { V.arg = l.i; V.tab = 'regs'; }))) bad('no button for the Map'); const m0 = HB.draw('map', () => HB.UI.map(HB.A), () => { V.mst = null; }), m1 = HB.draw('map in colour', () => HB.UI.map(HB.A), () => { V.mst = l.k; }); if (/Shops at/.test(m0) || !/Shops at/.test(m1) || !/Shops in Milford/.test(m1) || !HB.UI.STOREC.slice(0, 2).every((c) => m1.indexOf('stroke="' + c + '"') > 0)) bad('the Map in the stores\u2019 colors'); V.mst = null; u.k = k0;
+    fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x)); console.log('S19-A: ' + evs.length + ' lines about the book, the shop\u2019s page, the household and the Map.');
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 4).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
+  if (ST.pack() !== before0) bad('the checks changed the town');
+}
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

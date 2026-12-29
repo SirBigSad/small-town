@@ -938,7 +938,7 @@
     const T = ST.T, shops = {}; let hhs = 0, drink = 0, nh = 0;
     T.H.forEach((h) => { if (h.gone || !h.m.length) return; const f = (h.sav < -2500 ? 0.6 : h.sav < 0 ? 0.8 : h.sav > 3000 ? 1.1 : 1) * (0.55 + h.m.length * 0.17); hhs += f; nh++; h.m.forEach((id) => { const p = T.P[id]; if (p.drink >= 2) drink += 1.6; else if (p.drink === 1) drink += 0.5; }); });
     T.L.forEach((l) => { if (l.biz && !l.biz.pub && !l.biz.closed) (shops[l.k] = shops[l.k] || []).push(l); });
-    const spent = {}, bo = X.boycott ? X.boycott(T, nh) : null; let leak = 0;
+    const spent = {}, at = ST.storeShares(T), bo = X.boycott ? X.boycott(T, nh) : null; let leak = 0;
     // Families who signed the Shop Local pledge mostly keep away from the Dollar Barn.
     const L = T.local, pledged = L && shops.dollar ? Math.min(1, L.hh.filter((i) => T.H[i] && !T.H[i].gone).length / Math.max(1, nh)) : 0;
     const share = (k, level) => {
@@ -947,6 +947,7 @@
       const wt = (l) => Math.max(0.2, (l.biz.q || 50) / 50) * Math.pow(100 / (l.biz.pr || 100), 2) * (l.own >= 0 ? 0.9 + P(l.own).rep / 400 : 1);
       let tot = dl ? 1.15 * (1 - 0.6 * pledged) : 0; list.forEach((l) => { tot += wt(l); });
       const n = list.length + (dl ? 1 : 0), cap = (1 - Math.pow(0.45, n)) / 0.55;
+      if (at && ST.SHOPK[k]) { leak += ST.shareOf(T, k, at[k], list, level * cap, spent) * (SPEND[k] || 60) * 85; return; } // (each home at the store it picked, S19-A, D73)
       list.forEach((l) => { spent[l.i] = level * cap * wt(l) / tot; });
       // No Hollis shops at a Dorsey shop (S7-C, R35): the other name's homes spend 0.6 there; the rest goes to Milford.
       if (bo) list.forEach((l) => { const f = bo[l.i]; if (f) { const v = spent[l.i] * 0.4 * f; spent[l.i] -= v; leak += v * (SPEND[k] || 60) * 85; } });
