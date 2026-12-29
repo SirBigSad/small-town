@@ -308,8 +308,9 @@
   // The one who hurts somebody at home (R42): the dog knows (S13-C, D47).
   const hits = (h, p) => { const e = h && h.hard != null ? ST.T.ei[h.hard] : null; return !!e && e.w[0] === p.id; };
   const bonds = (a, h) => {
+    let k = 1; if (ST.C.far) { if ((ST.C.m + a.i) % 3) return; k = 3; } // (the far past: three months at once)
     const feed = ST.feeder(h), t0 = top(a), one = t0 ? t0[0] : -1;
-    for (let i = a.bo.length - 1; i >= 0; i--) { const b = a.bo[i], q = P(b[0]); if (atHome(q, h)) { const t = target(a, q, feed, one, b); b[1] = b[1] < t ? Math.min(t, b[1] + 3) : Math.max(t, b[1] - 3); } else if (b !== t0) { b[1] -= 1; if (b[1] < 8 || q.d) a.bo.splice(i, 1); } }
+    for (let i = a.bo.length - 1; i >= 0; i--) { const b = a.bo[i], q = P(b[0]); if (atHome(q, h)) { const t = target(a, q, feed, one, b); b[1] = b[1] < t ? Math.min(t, b[1] + 3 * k) : Math.max(t, b[1] - 3 * k); } else if (b !== t0) { b[1] -= k; if (b[1] < 8 || q.d) a.bo.splice(i, 1); } }
     for (let i = 0; i < h.m.length; i++) {
       const p = P(h.m[i]); if (!atHome(p, h) || age(p) < 2 || a.bo.some((b) => b[0] === p.id)) continue;
       if (a.bo.length < BOMAX) { a.bo.push([p.id, 10]); continue; }

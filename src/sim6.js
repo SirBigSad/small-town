@@ -397,6 +397,7 @@
   // Every week, every age: the mood drifts back toward the set point plus how the person's needs stand; a steady person
   // comes back faster. (ST.mem adds each new memory's feeling, sim1.js.)
   ST.hook('weekAll', (p) => {
+    const far = ST.C.far; if (far && ((ST.C.day / 7) | 0) + p.id & 1) return; // (the far past: two weeks at once)
     const n = p.n, t = p.t, T = ST.T;
     // Grief, illness and a low stretch hold the mood down while they last (the needs alone don't carry them).
     // So do the things that go on and on: out of work, drinking hard or deep in the pills, strain, a marriage gone cold.
@@ -413,7 +414,7 @@
     if (p.sp >= 0 && !p.sep) { const r = p.r[p.sp]; if (r && r[0] < 0) tg -= 10; }
     if (p.hh >= 0 && T.H[p.hh].an.length && T.day - p.b >= 6574 && ST.petBond(p) > 60) tg += 4; // an animal that loves them (S13-C, D47)
     // (| 0: a whole number, never -0, so the field stays a small integer for the engine: people stay fast.)
-    const md = p.md, v = Math.round(md + (tg - md) * (0.25 - t[6] / 600)) | 0;
+    const md = p.md, w = 0.25 - t[6] / 600, v = Math.round(md + (tg - md) * (far ? w * (2 - w) : w)) | 0;
     if (v !== md) p.md = v < -100 ? -100 : v > 100 ? 100 : v;
   });
   // Two years of moods, one letter a month (A is -100, Z is 100), for the mood line on a person's page, from 13 on.
@@ -468,6 +469,7 @@
   // in its months (D.GROUPS). Never rolls.
   const meetsWeek = (g) => { const d = ST.D.GROUPS[g.k]; if (!d) return false; const c = ST.ymd(ST.C.day); if (d.mo && d.mo.indexOf(c.m) < 0) return false; return !d.first || c.d <= 7; };
   ST.hook('week', (p) => {
+    let wk = 1; if (ST.C.far) { if (((ST.C.day / 7) | 0) + p.id & 1) return; wk = 2; } // (the far past: two weeks at once)
     const T = ST.T, t = p.t; let d = 0;
     if (t[TR.honest] > 60 && ((p.afr != null && p.afr >= 0) || secret(p) || p.why.guilt != null)) d += 2;
     if (p.job) { if (p.job.role === 'owner') { const b = T.L[p.job.pl].biz; if (b && b.red >= 3) d += 2; } } else if (p.st === 'jobless') d += 1;
@@ -488,7 +490,7 @@
     // While the cause lasts, what eases it takes off at most half the week's rise (whole points); once the cause is
     // gone it all comes off, and time alone takes off one a week.
     d = d ? d - Math.floor(Math.min(f, d) / 2) : -(f || 1);
-    const sx = clamp(p.sx + d, 0, 100); p.sx = sx;
+    const sx = clamp(p.sx + d * wk, 0, 100); p.sx = sx;
     // A stretch of strain ends only when it has nearly gone (under 20): until then each mark breaks once, and each way
     // of breaking comes at most once (p.sxm: bits 0-2 the marks, bits 3-7 the ways used). A cause that never lets up
     // breaks them at most three times, then they carry it, under a lot of strain.

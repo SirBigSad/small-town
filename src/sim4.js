@@ -347,7 +347,7 @@
   // Best first, with some luck mixed in. Every item rolls once, in order, before sorting, so the result never depends on how the sort itself works.
   const ranked = (arr, score, luck) => { const key = new Map(); arr.forEach((x) => key.set(x, score(x) + (rnd() - 0.5) * luck)); return arr.slice().sort((x, y) => key.get(y) - key.get(x)); };
   X.ranked = ranked;
-  let WK = 1; // 2 while history is being written, when this runs every other week
+  let WK = 1; // 2 while history is being written, when this runs every other week; 4 in the far past (C.far, sim3.js)
   const chw = (x) => rnd() < x * WK;
   const HANDS = { quilt: 1, guitar: 1, piano: 1, wood: 1, engine: 1, paint: 1 }; // what arthritis takes away, a little at a time
   // The names of somebody's hobbies in their order, kept on the bag itself under a symbol (never saved, never listed): asking the

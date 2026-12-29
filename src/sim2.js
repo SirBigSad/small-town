@@ -1669,9 +1669,10 @@
     // forget people not seen in years
     // Every eight weeks, fading as four weeks did twice (S1.2 review: the walk over everyone's ties was a tenth of the
     // town's time, and the tuning's newcomers made founding and play slower than the stage's budget).
-    if ((C.day + p.id) % 56 < 7) {
+    // (In the far past every sixteen weeks, fading as much.)
+    if ((C.day + p.id) % (C.far ? 112 : 56) < 7) {
       // The kept list of ties (ST.rkeys) is walked as it was at the start; a new one is kept after anyone is forgotten.
-      const ks = ST.rkeys(p), fade = 0.7225; let gone = 0;
+      const ks = ST.rkeys(p), fade = C.far ? 0.522 : 0.7225; let gone = 0;
       if (ks.length > 14) for (let i = 0; i < ks.length; i++) {
         const k = +ks[i], r = p.r[k];
         if (r[4] || C.day - r[3] < 300 || (p.rk && p.rk[k])) continue; // (nor does a reason that never fades, S17-A)
@@ -1685,7 +1686,8 @@
     }
     if (a < 5) return;
     if (p.st === 'child') p.st = 'student';
-    if (!ST.coarse || (C.day + p.id) % 14 < 7) ST.X.weekly(p, a, ST.coarse ? 2 : 1);
+    { const w = !ST.coarse ? 1 : C.far && !p.preg ? 4 : 2; // weeks at once: two in the past, four in the far past
+      if (w === 1 || (C.day + p.id) % (7 * w) < 7) ST.X.weekly(p, a, w); }
     if (p.d || p.aw) return;
     if (a >= 18 && !p.sh && p.st !== 'student') ST.comeOfAge(p);
     if (p.sp < 0 && p.afr != null && p.afr >= 0) {

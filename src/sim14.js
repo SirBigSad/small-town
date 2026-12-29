@@ -887,12 +887,12 @@
     if (!b) { if (h.sup !== undefined) ST.kdel(h, 'sup'); return; }
     if (h.sup === undefined || h.sup[1] !== b[0].id || h.sup[2] !== b[1].id) { ST.kset(h, 'sup').sup = [C.day, b[0].id, b[1].id]; return; }
     if (C.day - h.sup[0] < 365 || (((C.day / 7) | 0) + h.i) % 5) return;
-    if (ST.aff(b[0], b[1]) > 20) ST.bump1(b[0], b[1], -1, 0); if (ST.aff(b[1], b[0]) > 20) ST.bump1(b[1], b[0], -1, 0);
+    const dn = C.far ? -2 : -1; if (ST.aff(b[0], b[1]) > 20) ST.bump1(b[0], b[1], dn, 0); if (ST.aff(b[1], b[0]) > 20) ST.bump1(b[1], b[0], dn, 0);
   };
   ST.hook('week', (p) => {
     if (p.un !== null) unWeek(ST.T, ST.C, p); else if (p.dr !== null && p.dr.k === 'leave' && !p.dr.ok && p.sp >= 0 && ch(0.008)) unLeave(ST.T, ST.C, p);
     if (p.hh < 0 || age(p) < 18) return; const T = ST.T, h = T.H[p.hh]; if (h.m.length < 2) return;
-    if (ST.coarse && (((ST.C.day / 7) | 0) + h.i) % 5) return; // (long ago only every fifth week: the hours of two jobs don't change that often)
+    if (ST.coarse && (((ST.C.day / 7) | 0) + h.i) % (ST.C.far ? 10 : 5)) return; // (long ago only every fifth week: the hours of two jobs don't change that often)
     for (let i = 0; i < h.m.length; i++) { const q = T.P[h.m[i]]; if (q === p) break; if (age(q) >= 18) return; } // (asked once a home, by its first grown-up)
     supWeek(T, ST.C, h);
   });

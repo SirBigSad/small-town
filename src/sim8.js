@@ -623,14 +623,14 @@
   const goodSchool = (T) => { const s = schoolLot(T); return !!s && !!s.biz && s.biz.q > 60 && !T.flags.schoolClosed; };
   ST.hook('weekAll', (p, a) => {
     if (a < 6 || a >= 18) return;
-    const C = ST.C; if ((((C.day / 7) | 0) + p.id) % 4) return; // once in four weeks, four weeks' worth
+    const C = ST.C; const w = C.far ? 8 : 4; if ((((C.day / 7) | 0) + p.id) % w) return; // once in four weeks, four weeks' worth (eight in the far past)
     const t = ST.tal(p); if (!t.length) return;
     const T = ST.T; let n = 0, top = 0;
     for (let i = 0; i < t.length; i++) top = Math.max(top, t[i][1]);
     for (let i = 0; i < t.length; i++) if (ST.talShow(p, t[i][0], T)) { n++; break; }
     if (ST.talSteady(p, T)) n++;
     if (goodSchool(T)) n++;
-    p.tl = n ? Math.min(top, r1((p.tl || 0) + 0.2 * n)) : Math.max(0, r1((p.tl || 0) - 0.2));
+    p.tl = n ? Math.min(top, r1((p.tl || 0) + 0.05 * w * n)) : Math.max(0, r1((p.tl || 0) - 0.05 * w));
   });
   // A grown gift (over 40) that fits the job: 1.2, else 1. Pure.
   ST.talFit = (p, role) => { if ((p.tl || 0) <= 40 || !role) return 1; const t = ST.tal(p); for (let i = 0; i < t.length; i++) if (Math.min(p.tl, t[i][1]) > 40 && ST.TALJOB[t[i][0]].indexOf(role) >= 0) return 1.2; return 1; };

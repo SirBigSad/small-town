@@ -947,6 +947,7 @@
   // asked for nine days back. And every five years the small things that were kept because something once pointed at them go
   // too, when everybody they happened to has been dead thirty years and nothing anywhere in the town names them any more.
   function longGone(T, C) {
+    if (C.far && C.y % 5) return; // (in the far past every fifth year, and the big sweep every tenth)
     const cut = C.day - ST.LONG;
     for (let i = 0; i < T.P.length; i++) { const p = T.P[i]; if (p.d && p.d < cut && p.mem && p.mem.length > 8) ST.trimMem(p, 8); }
     for (let i = 0; i < T.H.length; i++) {
@@ -955,7 +956,7 @@
       else if (h.gone < cut) { if (h.truck) h.truck = null; if (h.truck2) ST.kdel(h, 'truck2'); if (h.tech) h.tech = 0; if (h.pg) ST.kdel(h, 'pg'); if (h.hl && h.hl.length) h.hl = []; }
     }
     if (T.mwho) { const w = {}; let n = 0; for (const k in T.mwho) if (C.day - T.mwho[k] < 9) w[k] = T.mwho[k]; else n++; if (n) T.mwho = w; }
-    if (C.y % 5 === 0 && C.day - T.E[0].d > ST.LONG) sweep(T, cut);
+    if (C.y % (C.far ? 10 : 5) === 0 && C.day - T.E[0].d > ST.LONG) sweep(T, cut);
   }
   // Any whole number anywhere in the town that could be an event's id keeps that event (so it can only ever keep too many).
   function sweep(T, cut) {
@@ -1162,7 +1163,10 @@
     if (ST.TEST.throwAt === T.day) throw new Error('a planted fault on day ' + T.day + ' (ST.TEST.throwAt, tests only)');
     // Nothing kept for one day may live into the next (PLAN 1.4).
     { const K = ST.K(T); K.day = {}; K.wd = null; K.at = null; }
-    const C = ST.C = Object.assign({ day: T.day }, ST.ymd(T.day));
+    // C.far: the town's past up to ten years before arrival (S20 PREP). There the slow weekly things that only drift are looked at
+    // less often, for as many weeks at once: hobbies, bodies, gifts, strain, crowds, ties that fade, a pet's favorites. The last
+    // ten years are written as closely as ever.
+    const C = ST.C = Object.assign({ day: T.day, far: ST.coarse && T.day < T.start - 3652 }, ST.ymd(T.day));
     if (!T.yr) T.yr = ST.newYr();
     if (!T.todo) T.todo = [];
     ST.cenCount(C); // the census, on April 1 of a year ending in 0, before anything else happens that day
@@ -1191,7 +1195,8 @@
     ST.outDay(C);
     { const hk = ST.HK.day; for (let i = 0; i < hk.length; i++) hk[i](C); }
     if (!ST.coarse) moments();
-    const mul = ST.coarse ? 3 : 1, rate = ST.THIN.talk[ST.coarse ? 0 : 1], live = T.live;
+    // (One talk stands for three in the past, for four in the far past.)
+    const mul = C.far ? 4 : ST.coarse ? 3 : 1, rate = C.far ? ST.THIN.talk[0] * 0.75 : ST.THIN.talk[ST.coarse ? 0 : 1], live = T.live;
     // Some people talk to someone today; a seventh of the town gets its weekly look.
     const n = live.length, talks = Math.floor(n * rate * (!ST.coarse && ST.lockOn() ? 0.5 : 1) + rnd()), turn = (7 - C.day % 7) % 7;
     for (let i = 0; i < talks; i++) { const p = T.P[live[ri(n)]]; if (!p.d && !p.aw) ST.interact(p, mul); }

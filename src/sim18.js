@@ -92,7 +92,7 @@
   const seed = (T, p, day) => { aim(T, p, day, true); p.bd = [Math.round(A[0]), r1(A[1] < 85 ? 85 : A[1]), r1(A[2]), Math.round(A[3])]; };
   ST.hook('week', (p) => {
     const T = ST.T, day = ST.C.day; let k = 1;
-    if (ST.coarse) { if ((((day / 7) | 0) + p.id) % 4 !== 0) return; k = 4; }
+    if (ST.coarse) { k = ST.C.far ? 8 : 4; if ((((day / 7) | 0) + p.id) % k !== 0) return; } // (weeks at once)
     if (p.d || p.aw || p.jail) return;
     const b = p.bd; if (b === null) { seed(T, p, day); return; }
     aim(T, p, day, false);

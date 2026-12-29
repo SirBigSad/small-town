@@ -1340,7 +1340,7 @@
     const T = ST.T, C = ST.C, c = p.ch; if (!c.crowd) c.crowd = crowdOf(T, p, ST.rnd());
     if (p.st !== 'student') return;
     // An hour with one of the crowd.
-    const s = C.students; if (s.length > 4) for (let n = 0, k = ST.ri(s.length); n < 12; n++) { const q = P(s[(k + n) % s.length]); if (q !== p && q.ch && q.ch.crowd === c.crowd && Math.abs(q.b - p.b) < 1100) { ST.bump(p, q, 2, 1); break; } }
+    const s = C.students, w = !C.far ? 1 : ((C.day / 7) | 0) + p.id & 1 ? 0 : 2; if (w && s.length > 4) for (let n = 0, k = ST.ri(s.length); n < 12; n++) { const q = P(s[(k + n) % s.length]); if (q !== p && q.ch && q.ch.crowd === c.crowd && Math.abs(q.b - p.b) < 1100) { ST.bump(p, q, 2 * w, w); break; } }
     // A mother or father who can't stand who they are going with (sim4.js family() asked for the clash here).
     if (p.dt >= 0 && a >= 14 && c.grd !== p.dt && p.hh >= 0) {
       const d = P(p.dt); for (let i = 0; i < 2; i++) {
