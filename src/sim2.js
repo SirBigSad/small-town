@@ -562,7 +562,7 @@
     return -1;
   };
   // How somebody comes to a job: hired, or a shop opened or taken over.
-  const TOOK = { hired: 1, opened: 1, tookover: 1, farmback: 1 };
+  const TOOK = { hired: 1, opened: 1, tookover: 1, handover: 1, farmback: 1 };
   // The parents' wedding for a baby born to a married couple (what a second child came of too).
   const WED = { wedding: 1 };
   const wedOf = (a, b) => (a && b && a.sp === b.id && a.ms > 0 ? ST.evOn(ST.T, a.ms, WED, a.id) : -1);
@@ -1180,15 +1180,21 @@
   // Who takes over when an owner dies or retires.
   ST.succeed = (pl, old, cause) => {
     const T = ST.T, staff = pl.biz.staff.map(P);
+    // (S19-C, D74: nobody a year or two from stopping work themselves takes over a shop while there is anybody else: shops
+    // had gone back and forth between an old couple every year. And when the owner retires with nobody in the family who
+    // wants it, the clerk who has been there longest buys it on a handshake: ST.shake, sim16.js.)
+    const shop = pl.k !== 'farm' && pl.k !== 'mill', late = ST.tuneAt('retAge', ST.C.y) - 4, near = (x) => shop && age(x) >= late;
     let heir = null, how = 'family';
     const sp = old.wid0 != null ? P(old.wid0) : old.sp >= 0 ? P(old.sp) : null;
-    const kids = old.kids.map(P).filter((k) => here(k) && age(k) >= 21 && age(k) < 60 && !(k.job && k.job.role === 'owner') && (pl.k !== 'farm' || ST.farmWants(k))).sort((a, b) => (staff.indexOf(b) >= 0 ? 1 : 0) - (staff.indexOf(a) >= 0 ? 1 : 0) || b.t[TR.amb] - a.t[TR.amb]);
+    const kids = old.kids.map(P).filter((k) => here(k) && age(k) >= 21 && age(k) < 60 && !(k.job && k.job.role === 'owner') && (pl.k !== 'farm' || ST.farmWants(k)) && !near(k)).sort((a, b) => (staff.indexOf(b) >= 0 ? 1 : 0) - (staff.indexOf(a) >= 0 ? 1 : 0) || b.t[TR.amb] - a.t[TR.amb]);
     if (kids.length && (staff.indexOf(kids[0]) >= 0 || !kids[0].job || kids[0].t[TR.amb] > 45)) heir = kids[0];
-    else if (sp && here(sp) && age(sp) < 68 && !(sp.job && sp.job.role === 'owner')) heir = sp;
-    else { const buyer = staff.filter((s) => HH(s) && HH(s).sav > 6000).sort((a, b) => a.job.since - b.job.since)[0]; if (buyer) { heir = buyer; how = 'bought'; ST.mv('h', HH(buyer), 'out', null, 5000, 'boughtshop'); } }
+    else if (sp && here(sp) && age(sp) < 68 && !near(sp) && !(sp.job && sp.job.role === 'owner')) heir = sp;
+    else if (shop && !old.d && here(old) && T.ei[cause] && T.ei[cause].k === 'retired' && ST.shake(pl, old, cause)) return;
+    else { const buyer = staff.filter((s) => HH(s) && HH(s).sav > 6000).sort((a, b) => a.job.since - b.job.since)[0]; if (buyer) { heir = buyer; how = 'bought'; ST.mv('h', HH(buyer), 'out', null, 5000, 'boughtshop'); } else if (shop && sp && here(sp) && age(sp) < 68 && !(sp.job && sp.job.role === 'owner')) heir = sp; }
     if (heir) {
       ST.unhire(heir); heir.job = { pl: pl.i, role: 'owner', since: ST.C.day }; heir.st = 'work'; delete heir.why.jobless; pl.own = heir.id;
-      const oldName = pl.n; if (D.BIZ[pl.k].own && how === 'bought') { pl.was.push(pl.n); pl.n = D.BIZ[pl.k].own(heir.ln); }
+      const oldName = pl.n; if (D.BIZ[pl.k].own && how === 'bought') { pl.was.push(pl.n); pl.n = D.BIZ[pl.k].own(heir.ln); if (pl.on) ST.kdel(pl, 'on'); }
+      if (shop) ST.newOwner(pl, old, how === 'family' ? heir : null); // what was still owed for the place, and the house rules of a bar (S19-C)
       const tk = ev('tookover', [heir.id, old.id], { m: 3, c: [cause], p: pl.i, x: { how: how, was: oldName !== pl.n ? oldName : '' } });
       ST.X.took(pl, heir, old, how, cause);
       if (pl.k === 'farm') { if (how === 'bought') ST.farmName(pl, heir); else ST.farmHeir(pl, heir, old, ST.T.ei[cause] ? cause : tk); } // the land, its debt and the others' share (S9-C, R52, sim11.js)
@@ -1233,9 +1239,10 @@
       // Driving home drunk.
       const chief = T.L.find((l) => l.k === 'police');
       // The town drunk (S6-C, R28): the bartender drives him home at closing, so half the wrecks.
-      if (ch(T.chars && T.chars.drunk === p.id ? 0.04 : 0.08)) { ST.crash(p, true); return; }
+      // A jar for the keys on the bar (S19-C, D66, sim16.js): half of those wrecks never happen, and somebody else drives.
+      { const w = ST.driveRoll(p, T.chars && T.chars.drunk === p.id ? 0.04 : 0.08); if (w === 1) { ST.crash(p, true); return; } if (w === 2) { ST.tookKeys(p); return; } }
       // Pulled over (S6-B, R29): the officer may drive them home instead ('letoff', sim9.js).
-      const stop = ST.stopped(p); if (stop.e >= 0) return;
+      if (ST.cutOff(p)) return; const stop = ST.stopped(p); if (stop.e >= 0) return;
       const e = ev('dui', [p.id], { m: 2, c: [why(p, 'drinking')], p: chief ? chief.i : -1, h: 23, f: -2, x: stop.o ? { of: stop.o.id } : undefined }); p.why.dui = e; p.rep = clamp(p.rep - 8, -100, 100);
       ST.pickedOn(p, stop.o, e);
       ST.rumor('jail', [p.id], e, [p.id]);
@@ -1310,8 +1317,8 @@
     if (p.drink >= 1 && p.t[TR.temper] > 62 && ch(ST.TUNE.fight.v * (ST.coarse ? 1.4 : 1))) {
       const foes = Object.keys(p.r).map((id) => P(+id)).filter((o) => here(o) && p.r[o.id][0] < -20 && age(o) >= 19 && o.sex === 'm');
       const bar = T.L.find((l) => l.k === 'bar' && !l.biz.closed);
-      if (foes.length && bar && p.sex === 'm') {
-        const o = pick(foes), e = ev('fight', [p.id, o.id], { m: 2, p: bar.i, h: 22, c: [why(p, 'grudge' + o.id), ST.rel(p, o)[4]], f: -1 });
+      if (foes.length && bar && p.sex === 'm' && !ST.keptOut(bar)) { // (a house rule against it: S19-C, D66)
+        const o = pick(foes), ov = ST.fightOver(p, o), e = ev('fight', [p.id, o.id], { m: 2, p: bar.i, h: 22, c: [why(p, 'grudge' + o.id), ST.rel(p, o)[4]], x: ov ? { t: ov } : undefined, f: -1 });
         ST.brawlHurt(p, o, e); // (S16-B, D4)
         ST.bump(p, o, -18, -10); ST.kset(T, 'crime').crime = (T.crime || 0) + 1; p.rep = clamp(p.rep - 5, -100, 100); p.why['grudge' + o.id] = e; o.why['grudge' + p.id] = e;
         // Once in a great while it ends as badly as it can.

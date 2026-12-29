@@ -4068,6 +4068,35 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 4).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
   if (ST.pack() !== before0) bad('the checks changed the town');
 }
+// S19-C (D35, D66, D74): the counter, the rules of the bar, and a shop's whole life.
+{
+  const bad = (w, t) => { fails++; console.log('FAIL S19-C: ' + w + (t ? ': ' + String(t).slice(0, 400) : '')); }, W = ST.W, Z = ST.Z, X = ST.X, D = ST.D, T0 = ST.T, C0 = ST.C, before0 = ST.pack();
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, txt = (h) => String(h).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '), JG = /undefined|NaN|null|\{| \.|,,|\.\.|  /;
+  try {
+    const T1 = ST.unpack(KIDS[7]), HB = DA.harness(ST, T1, { quiet: true }), V = HB.V, day = T1.day; T1.min = 21 * 60; W.use(HB.A); W.cache.clear(); Z.clear();
+    const S = Z.shops(T1).filter((l) => l.own >= 0), l = S.find((x) => D.TABK[x.k] && x.k !== 'bar') || S[0], bar = S.find((x) => x.k === 'bar'), ad = T1.live.map((i) => T1.P[i]).filter((p) => ST.age(p, day) > 30 && p.id !== l.own), a = ad[0], q = ad[1], evs = [], mk = (k, w, x, c, m, p) => { const i = X.hold(ST.ev(k, w, { m: m, p: p == null ? l.i : p, h: 16, c: c, x: x })); evs.push(T1.ei[i]); return i; };
+    const rt = X.hold(ST.ev('retired', [q.id], { m: 2, p: l.i, c: [T1.foundEv], x: { role: 'owner', yrs: 30 } })), ho = mk('handover', [a.id, q.id], { amt: 24000, mo: 200, yrs: 12, how: 'hand', on: 'Zeller\u2019s Store' }, [rt], 3), lp = mk('lastpayment', [a.id, q.id], { on: 'Zeller\u2019s Store', yrs: 10, to: -1 }, [ho], 2); mk('lastpayment', [a.id, q.id], { on: '', yrs: 11, to: -1 }, [ho], 2);
+    const bp = bar ? bar.i : l.i, nt = X.hold(ST.ev('fight', [a.id, q.id], { m: 2, p: bp, h: 22, c: [T1.foundEv], x: { t: 'the election' } })), rl = {}; Object.keys(D.BARRULES).forEach((k) => { rl[k] = mk('barrule', [a.id], k === 'ends' ? { r: k, a: a.id, b: q.id } : { r: k }, [nt], 1, bp); }); const jr = mk('help', [a.id, q.id], { k: 'jar', n: 340, g: 14 }, [T1.foundEv], 1, bp);
+    const dn = T1.D.length; T1.D.push({ i: dn, a: q.id, b: l.own, bh: -1, amt: 24000, d: day - 900, ev: ho, paid: 0, bad: 0, hs: l.i, left: 18000, mo: 200 }); ST.kset(l.biz, 'shk').shk = dn; ST.kset(l, 'on').on = ['Zeller\u2019s Store', day - 900, q.id];
+    if (bar) { ST.kset(bar.biz, 'rules').rules = ['pol', 'keys', 'cut', 'out', 'ends'].map((k) => [k, nt, day - 20, rl[k]]); ST.kset(bar.biz, 'jar').jar = [q.id, day - 5, 340, T1.foundEv, jr]; }
+    // Everybody at the store today is on its book.
+    ST.kdel(l.biz, 'tab'); let sd = day; for (let i = 0; i < 7 && !Z.till(l, sd).lines.some((x) => x.id >= 0 && x.k !== 'del'); i++) sd--; const tp = Z.till(l, sd).lines.filter((x) => x.id >= 0 && x.k !== 'del'), tab = {}; tp.forEach((x) => { tab[T1.P[x.id].hh] = [120, sd - 40, sd - 30, T1.foundEv, 0, 0]; }); if (!tp.length) bad('nobody on the tape'); ST.kset(l.biz, 'tab').tab = tab;
+    ST.rnd = ST.ri = ST.pick = ST.ch = () => { throw new Error('the dice were rolled'); }; const pk = ST.pack(); W.cache.clear(); Z.clear();
+    evs.forEach((e) => { const t = [ST.text(e), W.headline(e), W.catchSay({ kind: 'one', e: e, evs: [e], key: 'x' + e.i, head: '' }, HB.A).text]; t.forEach((x) => { if (!x || JG.test(x)) bad(e.k + ' reads wrong', x); }); if (!ST.CATMAP[e.k]) bad('no category', e.k); const pg = txt(HB.draw(e.k + e.i, () => HB.UI.event(HB.A), () => { V.arg = e.i; })); if (pg.length < 60) bad('no page for ' + e.k); if (e.k !== 'help' && e.k !== 'barrule' && !ST.printable(e)) bad('the paper leaves out', e.k); });
+    [a, q].forEach((p) => { const d = ST.diary(p, day, HB.now()); if (d && JG.test(txt(typeof d === 'string' ? d : JSON.stringify(d)).replace(/[{}]/g, ''))) bad('a diary reads wrong', JSON.stringify(d)); });
+    if (!/made the last payment on Zeller\u2019s Store\. The sign still says /.test(ST.text(T1.ei[lp])) || !/on a handshake: ten years of payments\.$/.test(ST.text(T1.ei[ho]))) bad('the hand-over', ST.text(T1.ei[ho]) + ' ' + ST.text(T1.ei[lp]));
+    // The counter: a household on the book hears about its tab, and nobody else does.
+    let n = 0, tb = 0; tp.forEach((x) => { const o = Z.counter(T1, l, sd, x.id, x.h), m = Z.CHECK.counter(T1, o); if (m) bad('the counter', m); if (o.none) return; n++; if (o.k === 'tab') tb++; else if (o.k !== 'one') bad('no word of the tab', o.lines.map((y) => y.t).join(' ')); if (o.k === 'tab') { const sh = txt(HB.UI.counterSheet(HB.A, l, sd, x.id, x.h)); if (!/At the counter .*behind the counter/.test(sh) || !/Only you know The .* owe \$/.test(sh) || !/tab|book|write it down/i.test(sh) || JG.test(sh)) bad('the sheet', sh); } }); if (tp.length && !tb) bad('no counter talk mentions the tab (' + n + ' of ' + tp.length + ')');
+    let k = {}, c = 0; S.forEach((x) => { for (let i = 0; i < 3; i++) Z.till(x, day - i).lines.forEach((r) => { if (!(r.id >= 0) || r.k === 'del') return; const o = Z.counter(T1, x, day - i, r.id, r.h), m = Z.CHECK.counter(T1, o); if (m) bad('the counter', m); if (!o.none) { c++; k[o.k] = 1; } }); const m = Z.CHECK.shopLife(T1, Z.shopLife(x)); if (m) bad('a shop\u2019s life', m); });
+    if (c < 20) bad('only ' + c + ' talks at a counter');
+    HB.draw('day', () => HB.UI.place(HB.A), () => { V.arg = l.i; V.tab = 'day'; V.sday = [l.i, day - sd]; }); if (tp.length && !/data-act="counter"/.test(HB.UI.tillCard(HB.A, l))) bad('the tape does not open the counter'); V.sday = null;
+    const sy = txt(HB.draw('story', () => HB.UI.place(HB.A), () => { V.arg = l.i; V.tab = 'story'; })); if (!/Its whole life .*90 payments to go, to .*The papers say Zeller\u2019s Store\. Everybody still says /.test(sy)) bad('its whole life', sy.slice(0, 1500));
+    if (bar) { const by = txt(HB.draw('bar', () => HB.UI.place(HB.A), () => { V.arg = bar.i; V.tab = 'day'; })); if (!/House rules No politics at the bar since .*The night .*sit at opposite ends/.test(by) || !/A jar on the bar For /.test(by)) bad('the house rules', by.slice(0, 1200)); }
+    if (ST.pack() !== pk) bad('looking changed the town');
+    fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x)); console.log('S19-C: ' + evs.length + ' lines, ' + c + ' talks at a counter (' + Object.keys(k).join(', ') + '), ' + tb + ' about a tab.');
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 4).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
+  if (ST.pack() !== before0) bad('the checks changed the town');
+}
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

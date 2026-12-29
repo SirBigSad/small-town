@@ -22,6 +22,8 @@
       { t: 'Where you shop says who you are: cousins, grudges and price wars.', try: 'Open a shop and tap Regulars. Does it say how many homes shop there? If the town has two of the same shop, tap the button that colors the Map. Can you tell the colors apart?' },
       { t: 'Payroll on Friday, a cooler that quits in July, and the score in the window.', try: 'Open the diner. Is there a card called In the window with a score? Tap The story. Does The building list the machines and how old they are?' },
       { t: 'Weddings and funerals ring the till at the bakery, the florist and the salon.', try: 'Open a wedding or a funeral from this year. Does it list what was ordered in town, and what it cost?' },
+      { t: 'What is said at the counter, the rules of the bar, and the night each one began.', try: 'Open the grocery and tap a name on the till tape. Does it say what was said, and by whom? Then open the bar and look for House rules. Tap one. Does it show the night?' },
+      { t: 'Shops handed over on a handshake, ten years of payments, and a sign that keeps the old name.', try: 'Open a few shops and tap The story. Does Its whole life say who opened it, who bought it, and how it did?' },
       'Not yet tried on a phone.'
     ]
   };

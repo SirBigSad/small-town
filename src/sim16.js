@@ -2,7 +2,7 @@
 // who closes, a note on the door, and the drawer that comes up short (D67). S14-B: what is on the shelves (D62), who it comes
 // from and the truck that brings it (D68), the menu, the day's special and the dish one cook is known for (D64). S14-C: what
 // each regular always has, and who knows it (D63). S19-A: on the book, and where a family shops. S19-B: the machines, the
-// inspector, the owner's worries, and what weddings and funerals order.
+// inspector, the owner's worries, and what weddings and funerals order. S19-C: the rules of the bar, and a shop's hand-overs.
 // The simulation reads this. Any change here changes towns: raise ST.SIM.
 (function (ST) {
   'use strict';
@@ -34,7 +34,7 @@
   };
   // What is hurting a shop most right now, as an event on record: hard times, the bypass, a store that took its trade
   // (hardCause, sim3.js), else something at the shop or the mill in the last half year, else the day it opened.
-  const HURT = { layoffs: 1, shortweeks: 1, strike: 1, millnotice: 1, millclosed: 1, blizzard: 1, flood: 1, tornado: 1 }, ATPL = { fire: 1, burglary: 1, theft: 1, scattered: 1, caughtdrawer: 1, tookover: 1 };
+  const HURT = { layoffs: 1, shortweeks: 1, strike: 1, millnotice: 1, millclosed: 1, blizzard: 1, flood: 1, tornado: 1 }, ATPL = { fire: 1, burglary: 1, theft: 1, scattered: 1, caughtdrawer: 1, tookover: 1, handover: 1 };
   const shopCause = ST.shopCause = (pl, owner) => {
     const T = ST.T, C = ST.C, hc = ST.hardCause(pl); for (let i = 0; i < hc.length; i++) if (hc[i] > 0 && T.ei[hc[i]]) return hc[i];
     for (let i = T.E.length - 1; i >= 0 && T.E[i].d > C.day - 183; i--) { const e = T.E[i]; if ((HURT[e.k] && e.d <= C.day) || (e.p === pl.i && ATPL[e.k]) || ((e.k === 'opened' || e.k === 'rivalopen') && e.p !== pl.i && T.L[e.p] && T.L[e.p].k === pl.k)) return e.i; }
@@ -596,7 +596,7 @@
       const mon = TABNEED[k] * (0.55 + h.m.length * 0.17), amt = Math.round(mon * (0.35 + rnd() * 0.35) / 10) * 10; if (r && r[0] + amt > mon * 3) continue;
       if (owed + amt > b.cash * TABSHARE) continue;
       if (!r) {
-        if (n >= TABMAX || b.red >= 3 || (e.length > 1 || JOBK[T.ei[e[0]].k] ? nd : nd * 0.11) < rnd()) continue; /* (hard times with no job lost behind them: most get by) */ const hd = ST.adults(h)[0]; if (!hd || trusts(owner, hd) < 6 + rnd() * 10) continue;
+        if (n >= TABMAX || b.red >= 3 || (k === 'bar' && ST.barRule(pl, 'book')) || (e.length > 1 || JOBK[T.ei[e[0]].k] ? nd : nd * 0.11) < rnd()) continue; /* (hard times with no job lost behind them: most get by) */ const hd = ST.adults(h)[0]; if (!hd || trusts(owner, hd) < 6 + rnd() * 10) continue;
         const id = X.hold(ev('onbook', [hd.id, owner.id], { m: 1, p: pl.i, c: e, x: { ln: ST.hhName(h), k: k }, f: 0 }));
         const o = {}; if (b.tab) for (const j in b.tab) o[j] = b.tab[j]; o[i] = [amt, C.day, C.day, id, 0, 0]; ST.kset(b, 'tab').tab = o; n++; ST.bump1(hd, owner, 6, 4);
         if (SHOPK[k]) putStore(h, k, [pl.i, 'b', id]); // (whoever carried them in a hard year has them for good)
@@ -738,7 +738,7 @@
     const x = { n: n, y: top ? top[1] : '' }; if (top && top[2] && ok(T, top[2])) x.cw = top[2]; else if (b.hs && ok(T, b.hs[3])) x.cw = b.hs[3];
     // Only the town's lowest of the year stays on record.
     let low = null; for (let i = 0; i < T.L.length; i++) { const l = T.L[i], h = l.biz && !l.biz.closed ? l.biz.hs : null; if (l !== pl && h && ST.year(h[1]) === C.y && (!low || h[0] < low[0])) low = h; }
-    const m = !low || n < low[0] ? 2 : 1; if (m === 2 && low && ok(T, low[3])) T.ei[low[3]].m = 1;
+    const m = !low || n < low[0] ? 2 : 1; if (m === 2 && low && ok(T, low[3])) { const o = T.ei[low[3]]; o.m = 1; for (let i = T.E.length - 1; i >= 0 && T.E[i].i > o.i; i--) if (T.E[i].c && T.E[i].c.indexOf(o.i) >= 0) { o.keep = 1; break; } } // (something it led to still names it: found on seed 1010)
     const e = ev('inspected', o ? [o.id] : [], { m: m, p: pl.i, h: Math.max(10, D.HOURS[pl.k][0] + 1), c: [eqRoot(T, pl)], x: x, f: n < 75 ? -1 : n > 94 ? 1 : 0 });
     ST.kset(b, 'hs').hs = [n, C.day, x.y, e]; return e;
   };
@@ -793,6 +793,7 @@
     if (pl.k === 'bar' && C.m === 4) licence(T, C, pl); if (b.dry && C.day >= b.dry) ST.kdel(b, 'dry');
     if (b.cut && (!owner || (!short && b.red === 0))) ST.kdel(b, 'cut');
     if (owner && short) worried(T, C, pl, owner);
+    if (b.shk != null && owner) handPay(T, C, pl, owner); if (pl.k === 'bar') barMonth(T, C, pl);
   };
 
   // ---------- Weddings and funerals ring the till (S19-B, D72) ----------
@@ -830,8 +831,122 @@
     order(T, ord, openShop(T, 'bakery') ? 'bakery' : 'diner', 'food', 30 + n, h); const g = Math.min(8, awayKin(T, p)); if (g) order(T, ord, 'motel', 'rooms', Math.ceil(g / 2) * 28, null); if (ord.length) e.x.ord = ord; return r;
   }; }
 
+  // ---------- The rules of the bar (S19-C, D66) ----------
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  // b.rules = [[code, the night's event, the day it went up, its 'barrule' event]], five at most, gone when somebody else owns
+  // the place. Each comes of a real night, and goes up the day after it:
+  //   'pol'  no politics: a fight there over a vote, or an argument over one that nearly was
+  //   'keys' keys go in the jar: one of its drinkers wrecked the car. Half as many wrecks after it, and somebody drives them home
+  //   'cut'  three drinks, then coffee: one of them was stopped on the way home. Three in ten fewer are
+  //   'out'  a fight and you're out a month: three in ten fewer fights
+  //   'ends' two men sit at opposite ends (x.a and x.b of its event): a fight between two families' enemies
+  //   'book' nobody new on the book: a bar tab that had to be called in
+  // Its drinkers are whoever drinks and has it as their bar (ST.storeOf): the usual hours (p.rt) are only kept in the last years.
+  const barOpen = (T) => openOf(T, 'bar')[0] || null;
+  ST.barRule = (l, k) => { const R = l.biz && l.biz.rules; if (R) for (let i = 0; i < R.length; i++) if (R[i][0] === k) return R[i]; return null; };
+  ST.atBar = (T, p) => { const h = p.drink >= 1 ? HH(p) : null; if (!h || !barOpen(T)) return -1; const s = ST.storeOf(T, h, 'bar'); return s >= 0 ? s : -1; };
+  const ruleFor = (T, p, k) => { const i = ST.atBar(T, p); return i >= 0 ? ST.barRule(T.L[i], k) : null; };
+  // Somebody drives home from it having had too much: 1 a wreck, 2 their keys were in the jar, 0 neither. One roll.
+  ST.driveRoll = (p, x) => { const r = rnd(); return r >= x ? 0 : r >= x * 0.5 && ruleFor(ST.T, p, 'keys') ? 2 : 1; };
+  const barman = (T, l) => { let b = null; for (let i = 0; i < l.biz.staff.length; i++) { const p = T.P[l.biz.staff[i]]; if (p.job && here(p) && p.id !== l.own && (!b || p.job.since < b.job.since)) b = p; } return b || (l.own >= 0 ? T.P[l.own] : null); };
+  ST.barman = barman;
+  ST.tookKeys = (p) => {
+    const T = ST.T, l = T.L[ST.atBar(T, p)], b = barman(T, l), r = ST.barRule(l, 'keys'); if (!b || b === p || !ok(T, r[3])) return;
+    ST.bump1(p, b, 4, 6); if (!ST.coarse) ev('moment', [b.id, p.id], { m: 1, p: l.i, h: 23, c: [r[3]], x: { t: '{0} put {1f}’s keys in the jar and drove {1m} home.', c: 'town' }, f: 0 });
+  };
+  ST.cutOff = (p) => !!ruleFor(ST.T, p, 'cut') && ch(0.3);
+  ST.keptOut = (l) => !!ST.barRule(l, 'out') && ch(0.3);
+  // How likely a shove at a place is to come to blows, against anywhere else.
+  const POLT = { politics: 1, 'the council': 1, 'the election': 1, 'the vote': 1 };
+  const political = (t) => { if (!t) return false; if (POLT[t]) return true; for (const k in D.ISSUES) if (D.ISSUES[k] === t) return true; return false; };
+  ST.barX = (pl, t) => { const l = pl >= 0 ? ST.T.L[pl] : null; return !l || l.k !== 'bar' || !l.biz || !l.biz.rules ? 1 : (ST.barRule(l, 'out') ? 0.7 : 1) * (political(t) && ST.barRule(l, 'pol') ? 0.3 : 1); };
+  // What two men at the bar have to fight over besides each other: the election, when they want different people, or what the
+  // council is about to vote on, when they are on opposite sides of it. '' when neither. No dice.
+  ST.fightOver = (p, o) => {
+    const T = ST.T, c = T.council; let a = null, b = null;
+    if (c.race && c.race.c.length > 1) { let av = -1e9, bv = -1e9; for (let i = 0; i < c.race.c.length; i++) { const q = T.P[c.race.c[i]]; if (!q || q.d) continue; const x = ST.aff(p, q), y = ST.aff(o, q); if (x > av) { av = x; a = q; } if (y > bv) { bv = y; b = q; } } if (a && a !== b) return 'the election'; }
+    for (let i = 0; i < c.issues.length; i++) { const k = c.issues[i].k, x = ST.stance(p, k), y = ST.stance(o, k); if (D.ISSUES[k] && ((x > 10 && y < -10) || (x < -10 && y > 10))) return D.ISSUES[k]; }
+    return '';
+  };
+  const RULEK = { fight: 1, crash: 1, dui: 1, argue: 1, tabcalled: 1 };
+  const ruleDue = (l, k, e, odds, o) => { if (ST.barRule(l, k) || (l.biz.rules && l.biz.rules.length >= 5) || !ch(odds)) return; ST.todo(ST.C.day + 1, 'barrule', Object.assign({ pl: l.i, r: k, ev: X.hold(e.i) }, o)); };
+  ST.hook('ev', (e) => {
+    if (RULEK[e.k] !== 1) return; const T = ST.T, x = e.x || {};
+    if (e.k === 'crash' || e.k === 'dui') { if (e.k === 'crash' && !x.drunk) return; const i = ST.atBar(T, T.P[e.w[0]]); if (i >= 0) ruleDue(T.L[i], e.k === 'dui' ? 'cut' : 'keys', e, e.k === 'dui' ? 0.35 : 0.9); return; }
+    const l = e.p != null && e.p >= 0 ? T.L[e.p] : null; if (!l || l.k !== 'bar' || !l.biz || l.biz.closed) return;
+    if (e.k === 'tabcalled') { ruleDue(l, 'book', e, 0.6); return; }
+    let t = x.t; if (!t && e.c) for (let i = 0; i < e.c.length; i++) { const a = T.ei[e.c[i]]; if (a && a.k === 'argue' && a.x) t = a.x.t; }
+    if (e.k === 'argue') { if (x.st >= 4 && political(t)) ruleDue(l, 'pol', e, 0.7); return; }
+    if (political(t) && !ST.barRule(l, 'pol')) ruleDue(l, 'pol', e, 0.9);
+    else { const p = T.P[e.w[0]], q = T.P[e.w[1]], r = p.r[q.id]; if (r && r[4] && !ST.barRule(l, 'ends')) ruleDue(l, 'ends', e, 0.6, { a: p.id, b: q.id }); else ruleDue(l, 'out', e, 0.5); }
+  });
+  ST.TODO.barrule = (t) => {
+    const T = ST.T, l = T.L[t.pl], b = l.biz; if (l.k !== 'bar' || !b || b.closed || ST.barRule(l, t.r) || !ok(T, t.ev)) return;
+    const p = l.own >= 0 ? T.P[l.own] : barman(T, l); if (!p || !here(p)) return; const x = { r: t.r };
+    if (t.r === 'ends') { if (!here(T.P[t.a]) || !here(T.P[t.b])) return; x.a = t.a; x.b = t.b; }
+    const e = X.hold(ev('barrule', [p.id], { m: 1, p: l.i, h: 16, c: [t.ev], x: x, f: 0 })); ST.kset(b, 'rules').rules = (b.rules || []).concat([[t.r, t.ev, ST.C.day, e]]);
+  };
+  // Once a month, one of its own is sick: a jar goes on the bar, and whoever drinks there puts something in it.
+  // b.jar = [who it was for, the day, what was in it, the illness, its 'help' event, kept while it is the last one].
+  const barMonth = (T, C, l) => {
+    const b = l.biz; if (b.closed) return;
+    for (let i = 0; i < T.live.length; i++) {
+      const p = T.P[T.live[i]]; if (!p.ill || !p.ill.ev || p.drink < 1 || !here(p) || !ok(T, p.ill.ev) || (b.jar && b.jar[3] === p.ill.ev) || (T.ei[p.ill.ev].x && T.ei[p.ill.ev].x.s) || ST.atBar(T, p) !== l.i) continue;
+      const seen = {}, L = []; let n = 0; seen[p.hh] = 1;
+      for (let j = 0; j < T.live.length; j++) { const q = T.P[T.live[j]]; if (q.drink < 2 || seen[q.hh] || !here(q) || age(q) < 21 || ST.atBar(T, q) !== l.i) continue; const h = HH(q); if (!h || h.sav < 400) continue; seen[q.hh] = 1; const g = Math.min(25, 5 + Math.round(h.sav * 0.001)); L.push([h, g]); n += g; }
+      if (L.length < 3) continue; const w = barman(T, l); if (!w || w === p) continue;
+      if (b.jar) { const o = T.ei[b.jar[4]]; if (o && o.keep === 2) o.keep = 0; } L.forEach((r) => ST.mv('h', r[0], 'h', HH(p), r[1], 'help'));
+      ST.bump1(p, w, 8, 8); const e = ev('help', [w.id, p.id], { m: 1, p: l.i, h: 18, c: [p.ill.ev], x: { k: 'jar', n: n, g: L.length }, f: 2 }); ST.kset(b, 'jar').jar = [p.id, C.day, n, p.ill.ev, e]; if (T.ei[e].keep !== 1) T.ei[e].keep = 2; return;
+    }
+  };
+
+  // ---------- A shop changes hands (S19-C, D74) ----------
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  // An owner stops working, and nobody in the family wants the place: the one who has worked there longest buys it on a handshake.
+  // The loan is a T.D entry from the old owner to the new one with a few more fields: hs the lot, left what is still owed, mo
+  // what a month costs; b.shk is its number in T.D. A hundred and twenty payments, each out of what the new owner took home
+  // that month (ST.handPay); a month that paid nothing pays nothing, and the ten years run longer. The sign stays: the town
+  // goes on saying the old name, and l.on = [the name on the papers, since, the old owner] waits until nobody is left who
+  // knew the old owner, or forty years. Then the sign is painted over.
+  ST.shake = (pl, old, cause) => {
+    const T = ST.T, C = ST.C, b = pl.biz, late = ST.tuneAt('retAge', C.y) - 8; let s = null;
+    for (let i = 0; i < b.staff.length; i++) { const p = T.P[b.staff[i]]; if (p === old || !p.job || p.job.role === 'owner' || !here(p) || p.jail || !HH(p) || p.hh === old.hh || C.day - p.job.since < 1096 || age(p) < 22 || age(p) > late || ST.aff(old, p) < -20 || p.drink >= 3) continue; if (!s || p.job.since < s.job.since) s = p; }
+    if (!s) return false;
+    const r = pl.db ? ST.dbYear(pl, C.y - 1) : null, mo = clamp(Math.round((r && r.t ? r.t / 12 : 600) * 0.12 / 5) * 5, 40, 400), was = pl.n, yrs = Math.round((C.day - s.job.since) / 365.25);
+    ST.unhire(s); s.job = { pl: pl.i, role: 'owner', since: C.day }; s.st = 'work'; delete s.why.jobless; pl.own = s.id; ST.newOwner(pl, old, null);
+    const mine = D.BIZ[pl.k].own ? D.BIZ[pl.k].own(s.ln) : ''; if (mine && mine !== was) ST.kset(pl, 'on').on = [mine, pl.on ? pl.on[1] : C.day, pl.on ? pl.on[2] : old.id]; else if (pl.on) ST.kdel(pl, 'on');
+    const e = X.hold(ev('handover', [s.id, old.id], { m: 3, c: [cause], p: pl.i, x: { amt: mo * 120, mo: mo, yrs: yrs, how: 'hand', on: mine && mine !== was ? mine : '' }, f: 3 })); s.why.biz = e;
+    ST.kset(b, 'shk').shk = T.D.length; T.D.push({ i: T.D.length, a: old.id, b: s.id, bh: -1, amt: mo * 120, d: C.day, ev: e, paid: 0, bad: 0, hs: pl.i, left: mo * 120, mo: mo });
+    X.took(pl, s, old, 'bought', cause); ST.bump(s, old, 12, 15); return true;
+  };
+  // Who the payments go to: the old owner, else the husband or wife left, else a child of theirs here; null when it goes by mail.
+  const payTo = (T, d) => { const a = T.P[d.a]; if (!a.d) return here(a) ? HH(a) : null; const w = a.wid0 != null && a.wid0 >= 0 ? T.P[a.wid0] : null; if (w && here(w)) return HH(w); for (let i = 0; i < a.kids.length; i++) { const k = T.P[a.kids[i]]; if (here(k) && HH(k) && age(k) >= 18) return HH(k); } return null; };
+  const handOver = (T, d, fk, from, amt) => { const h = payTo(T, d); amt = Math.min(amt, d.left); if (amt < 1) return; d.left -= amt; if (fk === 'h' && h === from) return; ST.mv(fk, from, h ? 'h' : 'out', h, amt, 'shoppay'); if (fk === 'b') X.dbAdd(from, 'o', amt); };
+  const handPay = (T, C, pl, o) => {
+    const b = pl.biz, d = T.D[b.shk], h = HH(o); if (!d || d.b !== o.id || b.closed) return; if (!h || !(b.dw > d.mo) || h.sav < d.mo) return; handOver(T, d, 'h', h, d.mo); if (d.left > 0) return;
+    d.paid = C.day; ST.kdel(b, 'shk'); const a = T.P[d.a], pt = payTo(T, d);
+    ev('lastpayment', [o.id, a.id], { m: 2, c: [d.ev], p: pl.i, x: { on: pl.on ? pl.on[0] : '', yrs: Math.round((C.day - d.d) / 365.25), to: a.d && pt && pt.m.length ? pt.m[0] : -1 }, f: 3 });
+    if (here(a)) ST.bump(o, a, 10, 12); o.n[3] = Math.min(100, o.n[3] + 12);
+  };
+  // The shop goes on to somebody else: what is still owed for it goes with it inside the family; else whoever is leaving pays
+  // what they can, and the rest is let go. The rules of a bar were the old owner's.
+  ST.newOwner = (pl, old, heir) => {
+    const T = ST.T, b = pl.biz; if (b.rules) ST.kdel(b, 'rules'); if (b.shk == null) return; const d = T.D[b.shk]; if (heir) { d.b = heir.id; return; }
+    const h = HH(old); if (h && h.sav > 0) handOver(T, d, 'h', h, Math.round(h.sav * 0.5)); d[d.left > 0 ? 'bad' : 'paid'] = d.left > 0 ? 1 : ST.C.day; if (d.left > 0) d.fg = 1; ST.kdel(b, 'shk');
+  };
+  { const c0 = ST.closeBiz; ST.closeBiz = (pl, causes, kind, red) => {
+    const T = ST.T, b = pl.biz; if (b.shk != null) { const d = T.D[b.shk]; if (b.cash > 0) handOver(T, d, 'b', pl, Math.round(b.cash * 0.5)); d[d.left > 0 ? 'bad' : 'paid'] = d.left > 0 ? 1 : ST.C.day; if (d.left > 0) d.fg = 1; ST.kdel(b, 'shk'); }
+    if (pl.on) ST.kdel(pl, 'on'); return c0(pl, causes, kind, red);
+  }; }
+  ST.hook('year', ST.oldNames = () => { // the old name goes when the last who knew the old owner does
+    const T = ST.T, C = ST.C; for (let i = 0; i < T.L.length; i++) {
+      const l = T.L[i], n = l.on; if (!n || !l.biz || l.biz.closed) continue; let some = C.day - n[1] < 40 * 365.25; if (some) { some = false; for (let j = 0; j < T.live.length && !some; j++) { const p = T.P[T.live[j]]; some = !p.aw && p.b < n[1] - 2190 && (p.arr || 0) < n[1]; } }
+      if (some) continue; l.was.push(l.n); l.n = n[0]; ST.kdel(l, 'on'); if (l.biz.sgn) ST.kdel(l.biz, 'sgn');
+    }
+  });
+
   // Old saves (T.v 25): no family is on the book and every home shops at the store it always did; both start with the next
-  // month. Every open shop gets its machines, their ages by hash (S19-B). The books of the shops that will carry families get their two new columns, empty. Safe to run twice.
+  // month. Every open shop gets its machines, their ages by hash (S19-B). No bar has a house rule yet, and no shop was sold on a handshake (S19-C). The books of the shops that will carry families get their two new columns, empty. Safe to run twice.
   X.VSTEP[25] = (T) => { T.L.forEach((l) => { const db = l.db; if (!db || !D.TABK[db.c]) return; const n = D.DB[db.c].length + 1; db.m.concat(db.w).forEach((r) => { while (r.length < n) r.push(0); }); }); T.L.forEach((l) => { if (l.biz && !l.biz.closed && !l.biz.pub) eqOf(T, l); }); };
 
   // T.fp: the shops the player follows (S14-C, D61), at most ten. Display only, never read here (ST.PLAYERKEYS).

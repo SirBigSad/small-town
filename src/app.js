@@ -1305,6 +1305,7 @@
     reset2: (a) => { const name = ST.T.name; closeSheet(); guarded(a === 'rewind' ? 'Before Rewind' : 'Before a different past', () => { if (a === 'rewind') rewind(); else found(name); }); },
     noroom: () => { const f = V.then; V.then = null; closeSheet(); if (f && ST.T && !V.busy) f(); },
     supper: (a) => { const x = String(a).split(':'); openSheet(UI.supperSheet(A, ST.T.H[+x[0]], +x[1])); },
+    counter: (a) => { const x = String(a).split(':').map(Number); openSheet(UI.counterSheet(A, ST.T.L[x[0]], x[1], x[2], x[3])); },
     speech: (a) => { openSheet(UI.speechSheet(A, ST.T.ei[+a])); },
     tie: (a) => { const x = String(a).split(':'); openSheet(UI.tieSheet(A, ST.P(+x[0]), ST.P(+x[1]))); },
     today: () => { V.range = 'day'; tab('town'); go('catch'); },

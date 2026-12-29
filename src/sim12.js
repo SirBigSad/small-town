@@ -425,7 +425,7 @@
     ST.unhire(o); l.own = -1; l.n = CHAINN[l.k]; l.was.push(was);
     const st = l.biz.staff.map(P).sort((a, b) => a.job.since - b.job.since)[0] || null; // whoever had been there longest costs the most
     const e = F.chained = X.hold(ev('chainbuy', [o.id].concat(st ? [st.id] : []), { m: 3, h: 10, p: l.i, c: [okE(T, F.bigbox) ? F.bigbox : X.hold(T.foundEv)], x: { amt: amt, was: was, nn: l.n, yrs: yrs, let: st ? st.id : -1 }, f: -1 }));
-    ST.kset(l, 'chain').chain = e; if (h) ST.mv('in', null, 'h', h, amt, 'chainbuy');
+    ST.kset(l, 'chain').chain = e; if (h) ST.mv('in', null, 'h', h, amt, 'chainbuy'); ST.newOwner(l, o, null); if (l.on) ST.kdel(l, 'on'); // (still paying for it on a handshake: S19-C)
     if (age(o) >= 58) ST.retire(o); else { o.st = 'jobless'; o.jl = C.day; o.why.jobless = e; }
     if (st) ST.lose(st, 'laidoff', [e]); ST.placesChanged();
     milford(T, 'The same chain that bought our ' + D.BIZ[l.k].label + ' has one in {n} now.'.replace('{n}', T.N ? T.N.name : 'Milford'));
@@ -583,7 +583,7 @@
   // much of an outsider they still are: 60 to 90 the day they come, less every January 1, and much less for marrying
   // someone from here, for children in the school or for a seat on the council. 0 for everyone born here or here first.
   const CHEAPK = { foreclosed: 1, recession: 1, layoffs: 1, nplant: 1, millclosed: 1, shiftcut: 1, underwater: 1, movedaway: 1, left: 1 };
-  const OPENK = { opened: 1, retired: 1, lastshift: 1, fired: 1, walkedoff: 1, tookover: 1, expand: 1, promoted: 1, millshift: 1, death: 1 };
+  const OPENK = { opened: 1, retired: 1, lastshift: 1, fired: 1, walkedoff: 1, tookover: 1, handover: 1, expand: 1, promoted: 1, millshift: 1, death: 1 };
   const last = (T, f, days) => { const d0 = ST.C.day - days; for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if (e.d < d0) break; if (f(e)) return e.i; } return -1; };
   const found = (T) => (okE(T, T.foundEv) ? T.foundEv : -1);
   // Why the one who was here first is here: their own coming, their house, their wedding or their work, else the founding.
@@ -1209,7 +1209,7 @@
       if (!e.w.length || (e.k === 'bday' && e.x.n < 80) || (e.k === 'wedanniv' && e.x.n < 50) || (e.k === 'visit' && hn(3, e.w[0], e.d, 'pic'))) return;
       if (e.m === 1 && !e.keep) e.keep = 2;
       ST.todo(e.d + 1 + hn(ST.year(e.d) >= 2005 ? 4 : 16, e.w[0], e.d, 'print'), 'photo', { ev: e.i });
-    } else if (e.k === 'tookover' || e.k === 'closed' || e.k === 'chainbuy') { if (e.p >= 0 && ST.photosAt(T, 'l' + e.p).length) ST.todo(e.d + 6 + hn(25, e.p, e.d, 'down'), 'photodown', { ev: e.i, l: e.p }); }
+    } else if (e.k === 'tookover' || e.k === 'handover' || e.k === 'closed' || e.k === 'chainbuy') { if (e.p >= 0 && ST.photosAt(T, 'l' + e.p).length) ST.todo(e.d + 6 + hn(25, e.p, e.d, 'down'), 'photodown', { ev: e.i, l: e.p }); }
     else if (e.k === 'divorce') for (let i = 0; i < T.ph.length; i++) { const o = T.ph[i]; if (o.at && o.who[0] >= 0 && e.w.indexOf(o.who[0]) >= 0 && e.w.indexOf(o.who[1]) >= 0 && T.ei[o.ev] && (T.ei[o.ev].k === 'wedding' || T.ei[o.ev].k === 'wedanniv')) o.at = ''; }
   });
   // The pictures come back from the drugstore (the same week, once phones take them), and one goes up.
@@ -1233,7 +1233,7 @@
   ST.TODO.photodown = (t) => {
     const T = ST.T, C = ST.C, l = T.L[t.l], e = T.ei[t.ev]; if (!l || !e || !T.ph) return;
     const w = ST.photosAt(T, 'l' + l.i); if (!w.length) return;
-    const cl = e.k === 'closed', co = e.k === 'chainbuy', nw = e.k === 'tookover' ? P(e.w[0]) : null, old = cl || co ? (e.w.length ? P(e.w[0]) : null) : P(e.w[1]);
+    const cl = e.k === 'closed', co = e.k === 'chainbuy', nw = e.k === 'tookover' || e.k === 'handover' ? P(e.w[0]) : null, old = cl || co ? (e.w.length ? P(e.w[0]) : null) : P(e.w[1]);
     if (cl && l.biz && !l.biz.closed && l.own >= 0 && l.k === 'school') return;
     if (nw && nw.t[TR.trad] >= (e.x.how === 'bought' ? 50 : 25)) return; // (they stay up)
     let best = null, bv = -1e9, bo = null;

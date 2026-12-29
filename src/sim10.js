@@ -100,7 +100,7 @@
   const kidsLeftHome = (T, q, gone) => { for (let i = 0; i < q.kids.length; i++) { const k = T.P[q.kids[i]]; if (k.id !== gone && !k.d && !k.aw && k.hh === q.hh) return true; } return false; };
   // One event hook for both: a dream coming true or another try, and a bottom.
   const LEAVEOK = { 'the city': 1, 'to find work': 1, 'a job elsewhere': 1, 'a fresh start': 1 };
-  const DK = { promoted: 1, passedover: 1, opened: 1, tookover: 1, farmback: 1, loandenied: 1, election: 1, left: 1, college: 1, enlisted: 1, movedout: 1, dui: 1, crash: 1, fired: 1, divorce: 1, binge: 1, broke: 1 };
+  const DK = { promoted: 1, passedover: 1, opened: 1, tookover: 1, handover: 1, farmback: 1, loandenied: 1, election: 1, left: 1, college: 1, enlisted: 1, movedout: 1, dui: 1, crash: 1, fired: 1, divorce: 1, binge: 1, broke: 1 };
   ST.hook('ev', (e) => {
     if (DK[e.k] !== 1) return;
     const T = ST.T, w = e.w, p = w.length ? T.P[w[0]] : null, k = e.k;
@@ -112,7 +112,7 @@
       for (let i = 0; i < st.length; i++) { const q = T.P[st[i]]; if (q !== p && live(q) && q.dr.k === 'foreman' && q.job && q.job.role !== 'foreman' && ST.C.day - q.job.since > 1826) tried(q, e); }
     }
     else if (k === 'passedover') { if (live(p) && p.dr.k === 'foreman') tried(p, e); }
-    else if (k === 'opened' || k === 'tookover' || k === 'farmback') {
+    else if (k === 'opened' || k === 'tookover' || k === 'handover' || k === 'farmback') {
       const farm = k === 'farmback' || (e.x && e.x.type === 'farm') || (k === 'tookover' && T.L[e.p] && T.L[e.p].k === 'farm');
       if (live(p) && p.dr.k === (farm ? 'farm' : 'shop') && !(k === 'tookover' && e.p === T.millId)) madeIt(p, e);
     } else if (k === 'loandenied') { if (live(p) && (p.dr.k === 'shop' || p.dr.k === 'farm') && e.x && e.x.for === 'shop') tried(p, e); }

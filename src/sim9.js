@@ -598,7 +598,7 @@
           if (who) { const e = used(T, h, 'hire', [], { pl: pl.i, kid: who.id, role: open[0] }); ST.hire(who, pl, open[0]); ev('hired', [who.id], { m: 2, p: pl.i, c: [e], x: { role: open[0] }, f: 2 }); continue; }
         }
       }
-      const d = T.D ? T.D.find((x) => !x.paid && !x.bad && x.a === s.id && x.b === q.id) : null;
+      const d = T.D ? T.D.find((x) => !x.paid && !x.bad && x.hs == null && x.a === s.id && x.b === q.id) : null;
       if (d) { d.bad = 1; d.fg = 1; const w = T.W.find((x) => x.k === 'pay' && x.ev === d.ev); if (w) X.resolve(w, false, -1, true); used(T, h, 'debt', [d.ev], { amt: d.amt }); }
     }
   });

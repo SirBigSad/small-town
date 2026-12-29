@@ -189,7 +189,7 @@
     if (T.cases.length) return;
     // Who owned the place on the day of the theft: today's owner if they already owned it then, else the last
     // opening or handover before that day, else the one who handed it on or closed it next. Nobody is named when it cannot be told.
-    const OWN = { opened: 1, tookover: 1, millreopen: 1, millsold: 0, closed: 0 }, ownAt = {};
+    const OWN = { opened: 1, tookover: 1, handover: 1, millreopen: 1, millsold: 0, closed: 0 }, ownAt = {};
     const ownerOn = (e, pl) => {
       const l = T.L[pl], o = l.own >= 0 ? T.P[l.own] : null;
       if (o && o.job && o.job.pl === pl && o.job.role === 'owner' && o.job.since <= e.d) return o.id;
@@ -198,7 +198,7 @@
     { const cur = {}, open = {}; T.E.forEach((e) => {
       if (e.p == null || e.p < 0) return;
       if (OWN[e.k] != null) {
-        const was = e.k === 'tookover' ? e.w[1] : e.k === 'closed' || e.k === 'millsold' ? e.w[0] : null;
+        const was = e.k === 'tookover' || e.k === 'handover' ? e.w[1] : e.k === 'closed' || e.k === 'millsold' ? e.w[0] : null;
         if (was != null) (open[e.p] || []).forEach((t) => { ownAt[t] = was; });
         open[e.p] = []; cur[e.p] = OWN[e.k] && e.w.length ? e.w[0] : -1;
       } else if (e.k === 'theft') { if (cur[e.p] != null) ownAt[e.i] = cur[e.p]; else (open[e.p] = open[e.p] || []).push(e.i); }
@@ -797,7 +797,7 @@
   function ledger() {
     const T = ST.T, C = ST.C;
     T.D.forEach((d) => {
-      if (d.paid || d.bad) return;
+      if (d.paid || d.bad || d.hs != null) return; // (a shop bought on a handshake is paid off month by month: S19-C, sim16.js)
       const a = P(d.a), b = P(d.b), w = T.W.find((x) => x.k === 'pay' && x.ev === d.ev);
       if (!here(a) || !here(b)) { d.bad = 1; if (w) X.resolve(w, false, -1, true); return; }
       const bh = HH(b), ah = HH(a);
@@ -1122,7 +1122,10 @@
       if (pl && (k === 'school' || pl.biz.cap < full[k])) { pl.biz.cap++; ST.mv('t', null, 'out', null, 15000, 'rehire'); }
       B.cut--;
     }
-    if (B.cash < -70000 && C.y > T.founded + 8 && (!B.cy || C.y - B.cy >= 3)) {
+    // (S19-C: or seven years in the red running, however little: seed 1015, a small town with its taxes as high as they go,
+    // once sat 2,000 to 69,000 under for ten years with nobody let go.)
+    const red7 = B.cash < -20000 && B.hist.length >= 7 && B.hist.slice(-7).every((v) => v < 0);
+    if ((B.cash < -70000 || red7) && C.y > T.founded + 8 && (!B.cy || C.y - B.cy >= 3)) {
       // No money left: somebody on the town's payroll goes.
       const pl = ['police', 'hall', 'school', 'library'].map(find).filter((l) => l && !l.ppr && l.biz.staff.length > 1 && l.biz.cap > 1)[0];
       if (pl) { const s = pl.biz.staff.map(P).sort((x, y) => y.job.since - x.job.since)[0]; pl.biz.cap--; B.cut++; (B.cl = B.cl || []).push(pl.k); B.cy = ST.C.y; const e = ev('cuts', [s.id], { m: 3, p: pl.i, c: [bc, T.council.last.taxup], x: { role: s.job.role }, f: -2 }); ST.lose(s, 'laidoff', [e]); ST.mv('in', null, 't', null, 30000, 'cuts'); }

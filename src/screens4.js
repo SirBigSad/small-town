@@ -15,7 +15,7 @@
   // A lost dog on Today, counting the days, and where it is: for you alone (S18-B, D53).
   UI.lostDogs = (A) => { const now = A.now(), L = W.lostDogs(now); return L.length ? ST.LOOK.label('Lost', L.length > 1 ? L.length : null) + '<div class="card lostdog"><div class="list">' + L.map((x) => { const r = W.lostLine(x, now); return ST.LOOK.row({ act: 'animal', arg: x.a.i, face: aface(x.a, 40), title: esc(r.t), sub: esc(r.sub) }) + '<p class="ctext"><span class="tag sec">Only you know</span> ' + esc(ST.apro(x.a, 'He') + '’s ' + r.at) + '.</p>'; }).join('') + '</div></div>' : ''; };
   // What a household still owes somebody in town, and what for (S18-B, D50): rows for its Money card.
-  UI.owesRows = (h) => (ST.T.D || []).filter((d) => d.bh === h.i && !d.paid && !d.bad && P(d.a)).map((d) => { const e = ST.T.ei[d.ev], x = e && e.x; return kv('Owes ' + btn('person', d.a, 'nm', esc(P(d.a).fn)), ST.cash(d.amt, d.d) + (x && x.an != null ? ' for ' + esc(ST.billW(x)) : '')); }).join('');
+  UI.owesRows = (h) => (ST.T.D || []).filter((d) => d.hs != null && !d.paid && !d.bad && P(d.b).hh === h.i).map((d) => kv('Owes for ' + btn('place', d.hs, 'nm', esc(ST.plName(ST.T.L[d.hs]))) + '<br><span class="muted">' + ST.cash(d.mo, d.d) + ' a month, on a handshake</span>', ST.cash(d.left, d.d))).join('') + (ST.T.D || []).filter((d) => d.bh === h.i && !d.paid && !d.bad && P(d.a)).map((d) => { const e = ST.T.ei[d.ev], x = e && e.x; return kv('Owes ' + btn('person', d.a, 'nm', esc(P(d.a).fn)), ST.cash(d.amt, d.d) + (x && x.an != null ? ' for ' + esc(ST.billW(x)) : '')); }).join('');
   // The animals of a household (its page).
   UI.animalsCard = (A, h) => { const L = ST.petsOf(h); return L.length ? ST.LOOK.label('Animals', L.length > 1 ? L.length : null) + '<div class="list boxed">' + L.map((a) => arow(a, W.animalNow(a))).join('') + '</div>' : ''; };
   // On a person's Now tab: the animals at home, whose favorite they are said first, and one they still miss.
@@ -289,18 +289,35 @@
     return o + (tab === 'books' ? booksTab(A, l) : tab === 'shelves' ? UI.menuCard(A, l) + UI.shelvesCard(A, l) + UI.fromCard(A, l) : tab === 'regs' ? regsTab(A, l) : tab === 'staff' ? staffTab(A, l) : tab === 'story' ? storyTab(A, l) : dayTab(A, l));
   };
   const booksTab = (A, l) => { const b = UI.booksCard(A, l); return (b || '<div class="note">Nothing in the books yet. The month is written up once a month.</div>') + UI.tabCard(A, l) + UI.PL.business(A, l); };
-  const storyTab = (A, l) => { const s = UI.yearCard(A, l, ST.ymd(A.now().day).y - 1) + UI.buildingCard(A, l) + UI.PL.wall(l) + UI.placeMore(A, l) + UI.PL.happened(A, l); return (s || '<div class="note">Nothing much has happened here yet.</div>') + btn('history', l.i, 'wide', ST.LOOK.icon('clock', 'sm') + 'The whole story of this place'); };
+  const storyTab = (A, l) => { const s = UI.yearCard(A, l, ST.ymd(A.now().day).y - 1) + UI.lifeCard(A, l) + UI.buildingCard(A, l) + UI.PL.wall(l) + UI.placeMore(A, l) + UI.PL.happened(A, l); return (s || '<div class="note">Nothing much has happened here yet.</div>') + btn('history', l.i, 'wide', ST.LOOK.icon('clock', 'sm') + 'The whole story of this place'); };
   // The board by the door (S11-B) hangs at the grocery and the feed store.
-  const dayTab = (A, l) => UI.PL.now(A, l) + UI.payCard(A, l) + UI.waitCard(A, l) + UI.hoursCard(A, l) + UI.windowCard(A, l) + UI.tillCard(A, l) + (l.k === 'grocery' || l.k === 'feed' ? UI.board(A, l) : '') + (UI.wantedCard ? UI.wantedCard(A, l.i) : '');
+  const dayTab = (A, l) => UI.PL.now(A, l) + UI.payCard(A, l) + UI.waitCard(A, l) + UI.hoursCard(A, l) + UI.rulesCard(A, l) + UI.windowCard(A, l) + UI.tillCard(A, l) + (l.k === 'grocery' || l.k === 'feed' ? UI.board(A, l) : '') + (UI.wantedCard ? UI.wantedCard(A, l.i) : '');
   // The building, the score in the window, what is on the owner's mind, and the year in the owner's words (S19-B, D69, D70, D75).
   UI.buildingCard = (A, l) => {
     const L = W.building(l), s = W.signOf(l); if (!L.length) return ''; return ST.LOOK.label('The building') + '<div class="card">' + (s ? '<div class="ctitle neon">' + esc(s.a) + '<i>' + esc(s.x) + '</i>' + esc(s.b) + '</div><p class="ctext">' + esc('The sign has read “' + s.t + '” since ' + s.since + '.') + '</p>' : '') + L.map((x) => (x.ev >= 0 ? btn('event', x.ev, 'kv', '<span>' + esc(x.n) + '</span><b>' + esc(x.t) + '</b>', x.n + ': what happened') : kv(esc(x.n), esc(x.t)))).join('') + '</div>';
   };
   UI.windowCard = (A, l) => {
     const T = ST.T, b = l.biz, h = b && b.hs, li = l.k === 'bar' && b.lic; let o = ''; if (!b || b.closed) return '';
-    if (h) { const f = ST.inspector(ST.year(h[1])), low = h[0] < 75 && T.day - h[1] < 92; o += '<div class="ctitle">In the window: ' + h[0] + ' (' + esc(ST.D.EQ[h[2]] ? ST.D.EQ[h[2]][0] : ST.inspW(h[2], h[0]).replace(/^./, (c) => c.toLowerCase())) + ')</div>' + kv('Inspected', esc(ST.dateStr(h[1])) + '<br><span class="muted">by ' + esc(f.fn + ' ' + f.ln) + ', from the county</span>') + (low ? '<p class="hint" style="padding:0">Fewer people come in until about ' + ST.dateStr(h[1] + 92) + '.</p>' : ''); }
+    if (h) { const f = ST.inspector(ST.year(h[1])), low = h[0] < 75 && T.day - h[1] < 92; o += '<div class="ctitle">In the window: ' + h[0] + ' (' + esc(ST.D.EQ[h[2]] ? ST.D.EQ[h[2]][0] : ST.inspW(h[2], h[0]).replace(/^./, (c) => c.toLowerCase())) + ')</div>' + kv('Inspected', esc(ST.dateStr(h[1])) + '<br><span class="muted">by ' + esc(f.fn + ' ' + f.ln) + ', from the county</span>') + (low ? '<p class="hint" style="padding:0">Fewer people come in ' + (h[1] + 92 - T.day > 45 ? 'for another ' + W.numw(Math.round((h[1] + 92 - T.day) / 30)).toLowerCase() + ' months or so' : 'for a few more weeks') + '.</p>' : ''); }
     if (li) { const e = li[1] > 0 ? T.ei[li[1]] : null, t = b.dry && T.day < b.dry ? 'Lost until ' + ST.dateStr(b.dry) : T.council.issues.some((i) => i.k === 'licence' && i.pl === l.i) ? 'Up for a vote' : 'Renewed in ' + li[0]; o += e ? btn('event', e.i, 'kv', '<span>Liquor license</span><b>' + esc(t) + '</b>', 'Liquor license: the vote') : kv('Liquor license', esc(t)); }
     return o ? ST.LOOK.label('In the window') + '<div class="card">' + o + '</div>' : '';
+  };
+  // The rules of a bar, each with the night it came of, and the jar for one of its own (S19-C, D66).
+  UI.rulesCard = (A, l) => {
+    const T = ST.T, b = l.biz, R = (b && !b.closed && b.rules) || [], j = b && b.jar && T.day - b.jar[1] < 60 && P(b.jar[0]) && !P(b.jar[0]).d ? b.jar : null; if (l.k !== 'bar' || !b || b.closed) return '';
+    return ST.LOOK.label('House rules') + '<div class="card">' + (R.length ? R.map((r) => { const e = T.ei[r[3]], n = T.ei[r[1]], t = esc(ST.ruleW(r[0], (e && e.x) || {}, null, 1)), s = '<br><span class="muted">since ' + esc(ST.dateStr(r[2])) + '</span>'; return n ? btn('event', n.i, 'kv', '<span>' + t + s + '</span><b>The night</b>', ST.ruleW(r[0], (e && e.x) || {}, null, 1) + ': the night it began') : kv(t + s, ''); }).join('') : '<p class="ctext">No rules but the usual ones. It hasn’t needed any yet.</p>') + '</div>'
+      + (j ? '<div class="card"><div class="ctitle">A jar on the bar</div><p class="ctext">For ' + btn('person', j[0], 'nm', esc(ST.full(P(j[0])))) + ', who is sick. There was ' + ST.cash(j[2], j[1]) + ' in it.</p></div>' : '');
+  };
+  // From the first dollar to the last payment (S19-C, D74): ST.Z.shopLife.
+  UI.lifeCard = (A, l) => {
+    const L = ST.Z.shopLife(l); return L.none || L.rows.length < 2 ? '' : ST.LOOK.label('Its whole life') + '<div class="card">' + L.rows.map((r) => (r.ev >= 0 ? btn('event', r.ev, 'kv', '<span>' + esc(r.t) + '</span><b>' + esc(r.y) + '</b>', r.t) : kv(esc(r.t), esc(r.y)))).join('') + '</div>';
+  };
+  // A line of the till tape opened: what was said at the counter (S19-C, D35).
+  UI.counterSheet = (A, l, day, id, h) => {
+    const T = ST.T, o = l ? ST.Z.counter(T, l, day, id, h) : { none: 1 }; if (o.none) return '<div class="note">Nobody said much.</div>';
+    const who = (p, s) => btn('person', p.id, 'pchip', ST.LOOK.face(p, 28, { ring: false }) + '<span>' + esc(p.fn) + '<small>' + esc(s) + '</small></span>');
+    return '<div class="eye">' + esc(ST.dateStr(day)) + ' · ' + esc(cap(ST.plName(l))) + '</div><h2>At the counter</h2><div class="chips">' + who(o.p, o.got) + who(o.c, 'behind the counter') + '</div><div class="story2 speech">' + o.lines.map((x) => '<div class="sline">' + (x.w >= 0 ? '<b>' + esc(P(x.w).fn) + '</b> “' + esc(x.t) + '”' : esc(x.t)) + '</div>').join('') + '</div>'
+      + (o.ev > 0 && T.ei[o.ev] ? btn('event', o.ev, 'strainwhy', 'What that was about') : '') + (o.sec ? '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(o.sec) + '</p></div>' : '');
   };
   UI.payCard = (A, l) => { const y = ST.payroll(l), o = l.own >= 0 ? P(l.own) : null; return y && o ? '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc('On ' + o.fn + '’s mind: ' + W.payLine(y).replace(/^P/, 'p')) + '</p>' + (l.biz.cut ? '<p class="ctext">Everybody has a day less a week until the money is back.</p>' : '') + '</div>' : l.biz.cut && !l.biz.closed ? '<div class="card"><p class="ctext">Everybody here has worked a day less a week since ' + esc(ST.dateStr(l.biz.cut)) + '.</p></div>' : ''; };
   UI.yearCard = (A, l, y) => { const o = ST.Z.storeYear(l, y); return o ? ST.LOOK.label('The year at ' + ST.plName(l)) + '<div class="card yrcard"><div class="ctitle">' + o.y + '</div>' + o.t.map((x) => '<p class="ctext">' + esc(x) + '</p>').join('') + '<p class="ctext">' + btn('person', o.id, 'nm', esc(ST.full(P(o.id)))) + '</p></div>' : ''; };
@@ -328,7 +345,7 @@
       if (x.k === 'del') return kv(esc(cap(x.t)) + ' came in<br><span class="muted">' + t + ', ' + (x.from >= 0 ? 'from ' + esc(ST.plName(T.L[x.from])) : 'on the truck from Milford') + (x.by ? ', with ' + esc(x.by) : '') + '</span>', '');
       if (x.k === 'ord') return btn('event', x.ev, 'kv', '<span>' + esc(x.t) + '<br><span class="muted">' + t + (P(x.by) ? ', ' + esc(P(x.by).fn) : '') + '</span></span><b>' + $(x.v) + '</b>');
       if (x.k === 'to') return btn('place', x.pl, 'kv', '<span>' + esc(cap(ST.plName(T.L[x.pl]))) + '<br><span class="muted">' + t + ', ' + esc(x.t) + '</span></span><b>' + $(x.v) + '</b>');
-      const p = P(x.id); return btn('person', x.id, 'kv', '<span>' + esc(ST.full(p)) + (x.k === 'reg' ? ' <span class="tag">the usual</span>' : '') + '<br><span class="muted">' + t + ', ' + esc(x.t) + '</span></span><b>' + (x.v > 0 ? $(x.v) : '') + '</b>');
+      const p = P(x.id), c = who.some((w) => w.id !== x.id && w.from <= x.h && w.to > x.h); return btn(c ? 'counter' : 'person', c ? l.i + ':' + day + ':' + x.id + ':' + x.h : x.id, 'kv', '<span>' + esc(ST.full(p)) + (x.k === 'reg' ? ' <span class="tag">the usual</span>' : '') + '<br><span class="muted">' + t + ', ' + esc(x.t) + '</span></span><b>' + (x.v > 0 ? $(x.v) : '') + '</b>');
     };
     const c = UI.lim(A, 24); return h + (L.length ? '<div class="list till">' + L.slice(0, c).map(row).join('') + '</div>' + UI.moreBtn(A, L.length, 24, 'lines') : '');
   };

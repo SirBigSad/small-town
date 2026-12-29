@@ -510,7 +510,7 @@
     if (st >= 3 && end !== 'sorry') { const a = rfAdd(q, p, 'insult', x.sd, e), b = rfAdd(p, q, 'words', x.sd, e); if (a || b) ST.keepTo(e, ST.C.day + (a ? 770 : 220)); stick(T, p, q, T.ei[e]); }
     if (feud) return;
     if ((st >= 4 && end !== 'back' && end !== 'sorry') || (st === 3 && end === 'walk')) hush(p, q, e, x);
-    if (end !== 'shove' || p.sex !== 'm' || q.sex !== 'm' || age(p) < 19 || age(q) < 19 || x.t === 'playing time' || !ch(ST.THIN.blows[ST.coarse ? 0 : 1])) return;
+    if (end !== 'shove' || p.sex !== 'm' || q.sex !== 'm' || age(p) < 19 || age(q) < 19 || x.t === 'playing time' || !ch(ST.THIN.blows[ST.coarse ? 0 : 1] * ST.barX(T.ei[e].p, x.t))) return;
     const pl = T.ei[e].p, f = ev('fight', [L.who, L.who === p.id ? q.id : p.id], { m: 2, p: pl, h: T.ei[e].h, c: [e], f: -1 }), a = P(L.who), b = a === p ? q : p;
     ST.brawlHurt(a, b, f); ST.bump(a, b, -14, -8); ST.kset(T, 'crime').crime = (T.crime || 0) + 1; a.rep = clamp(a.rep - 5, -100, 100); a.why['grudge' + b.id] = f; b.why['grudge' + a.id] = f;
   };

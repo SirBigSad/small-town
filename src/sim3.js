@@ -1185,7 +1185,7 @@
     if (C.d === 22) { world(); issues(); }
     // A fire, or a wreck out of nowhere: one chance a month each, on a day of the month that is never the same twice running
     // (S15 review: every fire in the town's history was dated the 22nd).
-    if (C.d <= 28) { const ym = C.y * 12 + C.m; if (C.d === 1 + Math.floor(ST.hashK(T.seed, ym, 'fireday') * 28) && ch(1 / 75)) fire(); if (C.d === 1 + Math.floor(ST.hashK(T.seed, ym, 'wreckday') * 28) && ch(0.004)) { const a = adultsHere().filter(ST.drives); if (a.length) ST.crash(ST.pickTired(a, 3), false); } } // (short of sleep, a little likelier: S16-A)
+    if (C.d <= 28) { const ym = C.y * 12 + C.m; if (C.d === 1 + Math.floor(ST.hashK(T.seed, ym, 'fireday') * 28) && ch((C.m === 11 || C.m < 2 ? 1.36 : 0.88) / 75 /* (stoves and furnaces: a third of the year's fires come in December to February, as many a year as before, S19-C) */)) fire(); if (C.d === 1 + Math.floor(ST.hashK(T.seed, ym, 'wreckday') * 28) && ch(0.004)) { const a = adultsHere().filter(ST.drives); if (a.length) ST.crash(ST.pickTired(a, 3), false); } } // (short of sleep, a little likelier: S16-A)
     calendar();
     ST.X.daily();
     ST.outDay(C);
