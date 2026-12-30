@@ -14,7 +14,10 @@
 // (chk: 0 in yard.js) and outside by less than the band's whole width, or the group is small; FAIL otherwise (a wrong
 // direction always fails); SKIP while the row's stage (from) is above ST.SIM; KNOWN when
 // a later stage is meant to fix it (known: 'S7'), until that stage's What's new id is in src/news.js. Exit 1 on any FAIL.
-// A full run with three or fewer rows out asks those again over 80 towns (seeds 41 to 80 as well) before it fails.
+// A full run with three or fewer rows out, and nothing else wrong, asks those again over 80 towns (seeds 41 to 80 as
+// well) before it fails, and says so (SECOND ROUND). A jump at the seam, a first-week burst or a wrong direction is never
+// asked again; one that shows over the 80 fails the run too.
+//   --plant id=x  a fault on purpose: that row's band x times as high (birth-1990=1.5), to see the run fail over 80 towns
 // Everything is pooled over the towns. Births, deaths, weddings and divorces come from the town's own yearly numbers
 // (T.stats, kept for every year); moves from everyone's dates (arr, aw); homes and marriages from the census (T.cen); the
 // rest is counted as each event is made, by this file's own hooks, which only count and never write (the past keeps fewer
@@ -822,13 +825,49 @@ function self() {
     want('fathers over 70 at one birth in fifty', judgeRow(get('rare-dad70'), { 'rare-dad70': { 1990: { k: 60, n: 3000 } } }, { sim: 14 }).verdict, 'FAIL');
     want('no fathers over 70 at all', judgeRow(get('rare-dad70'), { 'rare-dad70': { 1990: { k: 0, n: 3000 } } }, { sim: 14 }).verdict, 'OK');
   }
+  // The second round: a row truly out (births a quarter over the band) is out over 80 towns as over 40; a row that was chance goes;
+  // a seam FAIL, a burst, a wrong direction or a fourth row means no second round; a seam that fails over the 80 counts.
+  {
+    const mk = (id, a) => judgeRow(row({ id: id }), a, { sim: 6 }), hi = row().hi, bad40 = Math.round(130 * 1.9), near = A(260000, Math.round(260000 * hi / 1000 * 1.03));
+    const res = () => { const J = [mk('true', A(130000, bad40)), mk('luck', A(130000, bad40))]; return { J: J, fails: 2, counts: { FAIL: 2, SOFT: 0 } }; };
+    let r = res(), out = mayAsk(r); want('two rows out may be asked again', out.length, 2);
+    let ls = settle(r, out, [mk('true', A(260000, bad40 * 2)), mk('luck', near)], [], [], 80);
+    want('a planted fault still fails over 80 towns', r.J[0].verdict + ' ' + r.fails, 'FAIL 1'); want('a row out by chance goes', r.J[1].verdict, 'SOFT');
+    want('the second round is said', !!r.second && r.second.kept === 1 && r.second.let === 1 && ls.length === 2, true);
+    r = res(); r.fails = 3; want('a seam FAIL is never asked again', mayAsk(r).length, 0);
+    r = res(); r.J.push(Object.assign(mk('x', A(130000, bad40)), { how: 'direction' })); r.fails = 3; want('nor is a wrong direction', mayAsk(r).length, 0);
+    r = res(); r.J.push(mk('c', A(130000, bad40)), mk('d', A(130000, bad40))); r.fails = 4; want('four rows out is not chance', mayAsk(r).length, 0);
+    r = res(); r.J.shift(); r.fails = 1; settle(r, mayAsk(r), [mk('luck', near)], seamJudge(fake('fights', [2017, 2018]), { thin: {} }), [], 80); want('a seam that fails over the 80 counts', r.fails, 1);
+  }
   // Chance: the tails add up.
   want('Poisson tails', Math.abs(poisLE(4, 4) + poisGE(5, 4) - 1) < 1e-9, true);
   want('binomial tails', Math.abs(binLE(3, 10, 0.3) + binGE(4, 10, 0.3) - 1) < 1e-9, true);
   bad.forEach((b) => console.log('FAIL life.js --self: ' + b));
-  console.log(bad.length ? 'life.js --self: ' + bad.length + ' problem(s)' : 'life.js --self: ok (verdicts, directions, the seam, the first week, the calendar, who dies, when people marry and retire, rare lives, chance)');
+  console.log(bad.length ? 'life.js --self: ' + bad.length + ' problem(s)' : 'life.js --self: ok (verdicts, the second round, directions, the seam, the first week, the calendar, who dies, when people marry and retire, rare lives, chance)');
   return bad.length === 0;
 }
+
+// ---------- the second round ----------
+// Which rows of a full run may be asked again over 80 towns: three or fewer, and nothing else wrong. A wrong direction, a
+// jump at the seam or a first-week burst counts in res.fails and is never in this list, so with one of those there is no
+// second round at all.
+const mayAsk = (res) => { const out = res.J.filter((r) => r.verdict === 'FAIL' && r.how !== 'direction'); return !out.length || out.length > 3 || out.length !== res.fails ? [] : out; };
+// The verdicts over all the towns together: a row is let go only when it is inside, or within chance, over all of them; the
+// same rule and the same odds as before, with twice the evidence. The seam and the first week are judged over all of them
+// too, and one that fails there counts. Changes res, returns the lines to print.
+function settle(res, out, J, SJ, B, towns) {
+  const ls = [], ids = {}, w = 'Over ' + towns + ' towns: '; let kept = 0; out.forEach((r) => { ids[r.id] = 1; });
+  out.forEach((r) => {
+    const n = J.find((x) => x.id === r.id); ls.push(w + words(n)); if (n.verdict !== 'OK' && n.verdict !== 'SOFT') { kept++; return; }
+    r.verdict = 'SOFT'; r.why = 'chance: not so over ' + towns + ' towns'; r.far = 0; res.fails--; res.counts.FAIL--; res.counts.SOFT++;
+  });
+  const sm = SJ.filter((r) => r.verdict === 'FAIL'); sm.forEach((r) => ls.push(w + seamWords(r))); B.forEach((b) => ls.push(w + burstWords(b))); res.fails += sm.length + B.length;
+  const nw = J.filter((r) => r.verdict === 'FAIL' && !ids[r.id]); if (nw.length) ls.push('Not counted, for they were not out over the first towns, but out over ' + towns + ': ' + nw.map((r) => r.id).join(', ') + '.');
+  res.second = { asked: out.length, let: out.length - kept, kept: kept, seam: sm.length + B.length, towns: towns }; return ls;
+}
+// --plant id=x: a fault put in on purpose, to see that it is caught: that row's band is moved x times as high, so the
+// towns are truly outside it.
+const planted = (rows) => { const s = arg('--plant'); if (!s) return rows; const [id, x] = s.split('='), r = rows.find((q) => q.id === id); if (!r || r.lo == null || !(+x > 0)) throw new Error('--plant: no such row ' + s); r.lo *= +x; r.hi *= +x; return rows; };
 
 // ---------- running ----------
 function runSeeds(seeds, years) { return seeds.map((s) => playTown(s, years)); }
@@ -854,7 +893,7 @@ function runParallel(seeds, years, jobs, tune) {
   });
 }
 function report(tabs, opts) {
-  const rows = rowsFrom(D.REAL), A = aggregate(tabs), J = judge(rows, A, opts);
+  const rows = planted(rowsFrom(D.REAL)), A = aggregate(tabs), J = judge(rows, A, opts);
   const count = (v) => J.filter((r) => r.verdict === v).length;
   let fails = 0;
   if (!opts.seamOnly) {
@@ -933,13 +972,12 @@ if (MAIN) {
     // Some 470 rows are each asked at one in a hundred, so a draw of towns now and then has one row out by chance. A full run
     // with three or fewer rows out and nothing else wrong asks those rows of 40 more towns (seeds 41 to 80), all 80 together:
     // what is really wrong shows more plainly over 80, what was chance goes (S20-S21 review). A wrong direction stays wrong.
-    const out = res.J.filter((r) => r.verdict === 'FAIL' && r.how !== 'direction');
-    if (arg('--seeds') || quick || opts.seamOnly || !out.length || out.length > 3 || out.length !== res.fails) return [res, tabs];
-    console.log('Asking 40 more towns about ' + out.length + (out.length === 1 ? ' row.' : ' rows.'));
+    const out = mayAsk(res); if (arg('--seeds') || quick || opts.seamOnly || !out.length) return [res, tabs];
+    console.log('SECOND ROUND: ' + out.length + (out.length === 1 ? ' row is' : ' rows are') + ' out over the first ' + tabs.length + ' towns. Asking ' + tabs.length + ' more towns.');
     const more = seeds.map((s) => s + 40);
     return (jobs > 1 ? runParallel(more, years, jobs) : Promise.resolve(runSeeds(more, years))).then((t2) => {
-      const J = judge(rowsFrom(D.REAL), aggregate(tabs.concat(t2)), opts);
-      out.forEach((r) => { const n = J.find((x) => x.id === r.id); console.log('Over 80 towns: ' + words(n)); if (n.verdict === 'FAIL') return; r.verdict = 'SOFT'; r.why = 'chance: not so over 80 towns'; r.far = 0; res.fails--; res.counts.FAIL--; res.counts.SOFT++; });
+      const all = tabs.concat(t2);
+      settle(res, out, judge(planted(rowsFrom(D.REAL)), aggregate(all), opts), seamJudge(seamCounts(all)), burstJudge(all), all.length).forEach((l) => console.log(l));
       return [res, tabs];
     });
   }).then(([res, tabs]) => {
@@ -950,7 +988,8 @@ if (MAIN) {
       else { const p = JSON.parse(fs.readFileSync(f, 'utf8')), ls = moved(p.values || {}, o.values); console.log('Moved more than 10% since ' + (p.date || '').slice(0, 10) + ' (SIM ' + p.sim + '): ' + (ls.length ? '\n  ' + ls.join('\n  ') : 'nothing.')); }
     }
     if (has('--write')) { fs.writeFileSync(path.join(__dirname, 'life-last.json'), JSON.stringify(o, null, 1) + '\n'); console.log('Wrote tests/life-last.json.'); }
-    console.log('life.js: ' + (res.fails ? res.fails + ' FAIL' : 'no FAIL') + ' (' + Math.round((Date.now() - t0) / 1000) + ' s, ' + jobs + ' process' + (jobs === 1 ? '' : 'es') + ').');
+    if (res.second) console.log('A SECOND ROUND WAS USED: ' + res.second.asked + (res.second.asked === 1 ? ' row was' : ' rows were') + ' out over the first ' + tabs.length + ' towns, ' + res.second.let + ' of them not so over ' + res.second.towns + ' (chance), ' + res.second.kept + ' still out.');
+    console.log('life.js: ' + (res.fails ? res.fails + ' FAIL' : 'no FAIL') + (res.second ? ' after a second round' : '') + ' (' + Math.round((Date.now() - t0) / 1000) + ' s, ' + jobs + ' process' + (jobs === 1 ? '' : 'es') + ').');
     process.exit(res.fails ? 1 : 0);
   }).catch((e) => { console.log('FAIL life.js: ' + (e && e.stack || e)); process.exit(1); });
 }
