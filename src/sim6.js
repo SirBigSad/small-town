@@ -650,10 +650,18 @@
     const a = (T.day - p.b) / 365.25; if (a < 13) return null;
     return worryOf(p, T, a, 1);
   };
+  // Only whether what weighs on them most is one of the kinds that keep someone up (ST.WAKEW, sim8.js): the same question,
+  // left off as soon as nothing further down could change the answer. The weekly look asks it of everybody (sim18.js).
+  ST.worryWakes = (p, T) => {
+    if (p.d || p.aw || p.jail) return false;
+    const a = (T.day - p.b) / 365.25; if (a < 13) return false;
+    const w = worryOf(p, T, a, 2); return w !== null && ST.WAKEW[w.k] === 1;
+  };
   const ok = (T, x) => (x != null && x > 0 && T.ei[x] ? x : -1);
   // (The heaviest so far, kept outside the function: it is asked for everybody every week, so it makes nothing until the end.)
   let wK = '', wE = -1, wO = -1, wS = 0;
   const put = (k, sc, ev, o) => { if (sc > wS) { wS = sc; wK = k; wE = ev > 0 ? ev : -1; wO = o != null ? o : -1; } };
+  const WO = { k: '' }, WOUT = (k) => { WO.k = k; return WO; }; // (for ST.worryWakes, read at once)
   function worryOf(p, T, a, fresh) {
     wK = ''; wS = 0;
     const w = p.why, h = p.hh >= 0 ? T.H[p.hh] : null;
@@ -678,6 +686,8 @@
       if (k.drink >= 2 && ok(T, k.why.drinking) > 0) { put('child', 52, k.why.drinking, k.id); break; }
       if (k.st === 'jobless' && ok(T, k.why.jobless) > 0) { put('child', 46, k.why.jobless, k.id); break; }
     }
+    // (ST.worryWakes: nothing below keeps anybody up, and nothing below weighs over 50.)
+    if (fresh === 2 && (wS >= 50 || ST.WAKEW[wK] !== 1)) return wS >= 50 && wK ? WOUT(wK) : null;
     // Their own health: a weak heart or bad lungs, or something new in the last two years, weighs on them; an old ache
     // they have long lived with hardly does (and a memory far gone cannot worry about itself).
     if (p.hc && p.hc.length && a >= 35) { for (let i = p.hc.length - 1; i >= 0; i--) { const x = p.hc[i]; if (x[0] === 'arm' || x[0] === 'low' || (x[0] === 'mem' && x[2] >= 2)) continue; const big = x[0] === 'heart' || x[0] === 'lungs' || T.day - x[1] < 730; put('health', big ? 34 + Math.min(16, (a - 35) / 3) : 20, ok(T, x[3]), -1); break; } }

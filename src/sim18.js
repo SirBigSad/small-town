@@ -64,7 +64,7 @@
     if (kid !== null) s -= mine ? 15 : 5; // (somebody else's baby is heard through a wall)
     if (p.job && p.job.sh === 2) s -= 10; // nights at the mill (R6)
     if (p.sx > 60) s -= 5; if (p.drink >= 2) s -= 5; if (p.grief > 100) s -= 8; if (b !== null && b[3] > 50) s -= 4;
-    if (!first && (day > T.start - 380 || (s < 63 && s > 45))) { const o = ST.worryNow(p, T); if (o && HEAVYW[o.k]) s -= 5; } // (long ago asked only of those near the line: it is the dearest question here)
+    if (!first && (day > T.start - 380 || (s < 63 && s > 45))) { if (ST.worryWakes(p, T)) s -= 5; } // (long ago asked only of those near the line: it is the dearest question here)
     A[0] = s;
     // On the scale.
     A[1] = ST.bodyAt(T, p, day) - wk * 8;

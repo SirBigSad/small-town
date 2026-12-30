@@ -435,9 +435,14 @@
   // Never writes the clock (a talk written down only because the player follows someone asks too).
   ST.placeAt = (p, hour) => {
     const T = ST.T, a = ST.K(T).at;
-    if (a && a.day === T.day) { const x = a['h' + hour]; if (x && p.id < x.pos.length && x.pos[p.id] !== NOAT) return x.pos[p.id]; }
+    if (a !== null && a !== undefined && a.day === T.day) { const x = hour === 12 ? a.h12 : hour === 8 ? a.h8 : hour === 19 ? a.h19 : undefined; if (x && p.id < x.pos.length && x.pos[p.id] !== NOAT) return x.pos[p.id]; }
+    // While the day's talks go round, what was worked out for one talk is kept for the next (the same three hours).
+    if (pmOn && (hour === 12 || hour === 8 || hour === 19)) { const i = p.id * 3 + (hour === 12 ? 0 : hour === 8 ? 1 : 2); if (i < pmA.length) { const v = pmA[i]; return v !== NOAT ? v : (pmA[i] = whereCore(p, T.day, hour)); } }
     return whereCore(p, T.day, hour);
   };
+  // The day's talks (sim3.js stepDay) turn this on before the first and off after the last.
+  let pmA = new Int32Array(0), pmOn = false;
+  ST.placeKeep = (on) => { if (on) { const n = ST.T.P.length * 3; if (pmA.length < n) pmA = new Int32Array(n + 600); pmA.fill(NOAT); } pmOn = on; };
   // The kinds whose hour is set on purpose (the rest get a daytime hour from the dice): what a later day-by-hour view
   // places at their hour. Talk's argue, favor, told and feud carry the hour the two of them were together (S1-C).
   ST.HOURED = ['barrule', 'eqfail', 'inspected', 'toldat', 'toast', 'slip', 'saying', 'saidorder', 'drawershort', 'accused', 'caughtdrawer', 'closedfor', 'argue', 'favor', 'told', 'feud', 'usual', 'movedseats', 'birth', 'blizzard', 'burglary', 'cantata', 'cleared', 'crash', 'death', 'dui',
@@ -460,7 +465,7 @@
   // Pure: the same answer whenever it is asked. The screens use it; the simulation asks ST.placeAt (the town's clock).
   ST.whereIs = (p, day, hour) => { const pl = whereCore(p, day, hour), o = { pl: pl, act: wAct }; if (wG >= 0) o.g = wG; if (wRt) o.rt = 1; return o; };
   // Where a circle meets, if this person's circle is meeting right now.
-  const meetAt = ST.meetAt = (p, c, hour) => { const T = ST.T; if (!p.g || !T.G) return null; if (hour != null && p.job && ST.jobBusy(T, p, c.dow, hour)) return null; /* at work, at work wins, as for a usual (S4-B: a shift at the mill) */ for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && !g.gone && X.meets(g, c, hour)) { const pl = X.gplace(g); if (pl >= 0) return { pl: pl, act: D.GROUPS[g.k].act, g: g.i }; } } return null; };
+  const meetAt = ST.meetAt = (p, c, hour) => { const T = ST.T; if (!p.g || !T.G) return null; for (let i = 0; i < p.g.length; i++) { const g = T.G[p.g[i]]; if (g && !g.gone && X.meets(g, c, hour)) { const pl = X.gplace(g); if (pl >= 0) return hour != null && p.job && ST.jobBusy(T, p, c.dow, hour) ? null : { pl: pl, act: D.GROUPS[g.k].act, g: g.i }; } } return null; }; // (at work, at work wins, as for a usual: S4-B; asked last, for it is the dearer question)
 
   // ---------- hashing with any number of keys (PLAN 1.10, S1-A) ----------
   // The simulation reads this. Any change here changes towns: raise ST.SIM.

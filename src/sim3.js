@@ -1200,7 +1200,9 @@
     const mul = C.far ? 4 : ST.coarse ? 3 : 1, rate = C.far ? ST.THIN.talk[0] * 0.75 : ST.THIN.talk[ST.coarse ? 0 : 1], live = T.live;
     // Some people talk to someone today; a seventh of the town gets its weekly look.
     const n = live.length, talks = Math.floor(n * rate * (!ST.coarse && ST.lockOn() ? 0.5 : 1) + rnd()), turn = (7 - C.day % 7) % 7;
+    if (!ST.coarse) ST.placeKeep(true);
     for (let i = 0; i < talks; i++) { const p = T.P[live[ri(n)]]; if (!p.d && !p.aw) ST.interact(p, mul); }
+    ST.placeKeep(false);
     // Reserve 15 (PLAN 1.7.2): the ids whose turn it is, split once per list of the living (T.live is only ever replaced,
     // never changed in place, so the split stays true until the next one). Same people in the same order: same town.
     const tl = ST.turns(live)[turn];
