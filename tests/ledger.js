@@ -111,13 +111,13 @@ if (require.main === module) {
   let led = start(ST), r;
   for (let i = 0; i < 2 * 366; i++) { ST.stepDay(); const x = led.step(); if (x) { if (!x.ok) x.lines.forEach(fail); else console.log('  ' + x.year + ' balances: ' + x.words.slice(0, 160) + '…'); r = x; } }
   led.off();
-  ST.unpack(pack); const T = ST.T, h = T.H.find((x) => !x.gone && x.m.length > 1), day = T.day + 40;
-  const fault = () => { if (ST.T.day === day) ST.T.H[h.i].sav += 100; };
+  ST.unpack(pack); const T = ST.T, day = T.day + 40; let h = null; // (the first family still here that day)
+  const fault = () => { if (ST.T.day !== day) return; if (!h) h = T.H.find((x) => !x.gone && x.m.length > 1); ST.T.H[h.i].sav += 100; };
   ST.HK.day.push(fault);
   try {
     led = start(ST); let got = null;
-    for (let i = 0; i < 800 && !got; i++) { ST.stepDay(); const x = led.step(); if (x && ST.T.day >= day) got = x; }
-    if (!got) got = led.close();
+    // (closed that evening: by the end of the year the family may have moved away, and its account with it)
+    for (let i = 0; i < 60 && !got; i++) { ST.stepDay(); if (ST.T.day === day) got = led.close(); else led.step(); }
     const name = holder(ST, T, 'h' + h.i);
     if (got.ok) fail('$100 added outside ST.mv was not caught');
     else if (!got.lines.some((m) => m.indexOf('$100 appeared from nowhere: ' + name) >= 0)) fail('the gap did not name ' + name + ': ' + got.lines.join(' | '));

@@ -668,11 +668,11 @@
   UI.placeSheet = (A, l) => {
     const T = ST.T, now = A.now(), snap = ST.snapshot(now), ids = (snap.at[l.i] || []).map(P), b = l.biz, nm = ST.plName(l).replace(/^./, (c) => c.toUpperCase());
     let line = '';
-    if (b && !b.pub) line = b.closed ? 'Closed since ' + ST.year(b.closed) + '.' : (l.own >= 0 ? 'Run by ' + ST.full(P(l.own)) + '. ' : 'Run by an outside company. ') + (l.k === 'mill' ? Math.round(b.ord) + '% of normal orders, ' + (b.stk ? ST.strikers(T).length + ' out on strike.' : b.staff.length + ' working.') : b.cash < 0 ? 'In the red.' : b.red >= 3 ? 'Losing money ' + b.red + ' months running.' : 'Doing all right.');
+    if (b && !b.pub) line = b.closed ? 'Closed since ' + ST.year(b.closed) + '.' : (l.own >= 0 ? 'Run by ' + ST.fullS(P(l.own)) + ' ' : 'Run by an outside company. ') + (l.k === 'mill' ? Math.round(b.ord) + '% of normal orders, ' + (b.stk ? ST.strikers(T).length + ' out on strike.' : b.staff.length + ' working.') : b.cash < 0 ? 'In the red.' : b.red >= 3 ? 'Losing money ' + b.red + ' months running.' : 'Doing all right.');
     else if (l.hh.length) line = l.hh.length === 1 ? 'Home to ' + ST.list(T.H[l.hh[0]].m.map((id) => P(id).fn)) + '.' : l.hh.length + ' households live here.';
     else if (l.ruin) line = ST.ruinLine(l);
     else if (l.k === 'home') line = l.ab ? 'Abandoned.' : l.hold ? 'Standing empty while the family argues over it.' : l.sold ? 'Sold in ' + ST.year(l.sold) + '. Nobody living there yet.' : l.sale ? 'For sale since ' + ST.year(l.sale) + '.' : 'Standing empty' + (l.v ? ' since ' + ST.year(l.v) : '') + '.';
-    else if (l.k === 'hall') line = T.council.mayor >= 0 ? 'Mayor ' + ST.full(P(T.council.mayor)) + '. ' + T.council.issues.length + ' waiting for a vote.' : 'No mayor right now.';
+    else if (l.k === 'hall') line = T.council.mayor >= 0 ? 'Mayor ' + ST.fullS(P(T.council.mayor)) + ' ' + T.council.issues.length + ' waiting for a vote.' : 'No mayor right now.';
     else if (l.k === 'school') line = T.flags.schoolClosed ? 'Closed.' : T.live.filter((id) => P(id).st === 'student').length + ' students.';
     else if (l.k === 'cemetery') line = T.P.filter((p) => p.d && p.bur).length + ' people are buried here.';
     // What anybody walking by would see (S15-C, D84): two signs at most.

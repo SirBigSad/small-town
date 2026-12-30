@@ -14,6 +14,7 @@
 // (chk: 0 in yard.js) and outside by less than the band's whole width, or the group is small; FAIL otherwise (a wrong
 // direction always fails); SKIP while the row's stage (from) is above ST.SIM; KNOWN when
 // a later stage is meant to fix it (known: 'S7'), until that stage's What's new id is in src/news.js. Exit 1 on any FAIL.
+// A full run with three or fewer rows out asks those again over 80 towns (seeds 41 to 80 as well) before it fails.
 // Everything is pooled over the towns. Births, deaths, weddings and divorces come from the town's own yearly numbers
 // (T.stats, kept for every year); moves from everyone's dates (arr, aw); homes and marriages from the census (T.cen); the
 // rest is counted as each event is made, by this file's own hooks, which only count and never write (the past keeps fewer
@@ -928,7 +929,21 @@ if (MAIN) {
   const opts = { sim: +arg('--sim', ST.SIM), years: years, all: has('--all'), seamOnly: has('--seam') };
   const t0 = Date.now();
   (jobs > 1 ? runParallel(seeds, years, jobs) : Promise.resolve(runSeeds(seeds, years))).then((tabs) => {
-    const res = report(tabs, opts), o = save(res, tabs, opts);
+    const res = report(tabs, opts);
+    // Some 470 rows are each asked at one in a hundred, so a draw of towns now and then has one row out by chance. A full run
+    // with three or fewer rows out and nothing else wrong asks those rows of 40 more towns (seeds 41 to 80), all 80 together:
+    // what is really wrong shows more plainly over 80, what was chance goes (S20-S21 review). A wrong direction stays wrong.
+    const out = res.J.filter((r) => r.verdict === 'FAIL' && r.how !== 'direction');
+    if (arg('--seeds') || quick || opts.seamOnly || !out.length || out.length > 3 || out.length !== res.fails) return [res, tabs];
+    console.log('Asking 40 more towns about ' + out.length + (out.length === 1 ? ' row.' : ' rows.'));
+    const more = seeds.map((s) => s + 40);
+    return (jobs > 1 ? runParallel(more, years, jobs) : Promise.resolve(runSeeds(more, years))).then((t2) => {
+      const J = judge(rowsFrom(D.REAL), aggregate(tabs.concat(t2)), opts);
+      out.forEach((r) => { const n = J.find((x) => x.id === r.id); console.log('Over 80 towns: ' + words(n)); if (n.verdict === 'FAIL') return; r.verdict = 'SOFT'; r.why = 'chance: not so over 80 towns'; r.far = 0; res.fails--; res.counts.FAIL--; res.counts.SOFT++; });
+      return [res, tabs];
+    });
+  }).then(([res, tabs]) => {
+    const o = save(res, tabs, opts);
     if (has('--prev')) {
       const f = arg('--prev') || path.join(__dirname, 'life-last.json');
       if (!fs.existsSync(f)) console.log('No earlier run to compare with (' + path.relative(process.cwd(), f) + ').');

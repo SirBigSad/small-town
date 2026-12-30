@@ -923,6 +923,7 @@
       if (w === 'dog' && T.lan && T.lan.length && ST.dogOut(T, p.hh, day)) continue; // (it is out somewhere, S18-B)
       if (w === 'teen' && (c.m === 8 || c.m === 9) && !T.flags.schoolClosed) continue; // football Fridays: at the game
       if (p.job && ST.jobBusy(T, p, c.dow, hour)) continue; // at work (a shift at the mill: S4-B)
+      if (!wk && hour >= 9 && hour < 16 && T.seat && T.seat.com === p.id) continue; // (the county commissioner is at the courthouse)
       if (!wk && p.st === 'commute' && hour >= 6 && hour < 18) continue;
       if ((!RTLEN[w] || w === 'putter') && ST.hash(p.id, day, 78) >= 0.85) continue; // (a retiree's morning at the diner too, S4-C)
       const act = w === 'reg' || w === 'grief' ? (l.k === 'bar' ? 'on the same stool as always' : 'on the usual stool at the counter') : RTACT[w] || 'out';

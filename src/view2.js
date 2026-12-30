@@ -835,7 +835,7 @@
     movehelp: (e, F) => F.p(e.w[0]) + ', ' + F.p(e.w[1]) + ' and ' + F.p(e.w[2]) + ' moved the ' + ST.plural(e.x.ln) + ' ' + TWW[e.x.tr] + '.',
     foundpiano: (e, F) => F.p(e.w[0]) + ' found a piano in the basement. ' + (e.x.fr != null && P(e.x.fr) ? 'It was ' + F.p(e.x.fr) + '’s, and it wouldn’t go back up the stairs.' : 'It wouldn’t go back up the stairs.'),
     estatesale: (e, F) => 'Estate sale: the late ' + F.p(e.w[0]) + '. Everything goes.',
-    toolatesale: (e, F) => F.p(e.w[0]) + ' drove in for ' + ST.thingW(e.x, e.w[0], F.p) + '. It had sold that morning.'
+    toolatesale: (e, F) => (e.x.hr ? 'Nobody told ' + F.p(e.w[0]) + ' about the sale in time. By the afternoon ' + ST.thingW(e.x, e.w[0], F.p) + ' had sold.' : F.p(e.w[0]) + ' drove in for ' + ST.thingW(e.x, e.w[0], F.p) + '. It had sold that morning.')
   });
   Object.assign(CAT, { pawned: 'money', gotback: 'family', lostthing: 'loss', soldthing: 'money', movehelp: 'family', foundpiano: 'family', estatesale: 'town', toolatesale: 'loss' });
   // Cars and trucks (S20-C, D88). ST.yrMk: "’79 Ford".
@@ -860,7 +860,7 @@
   Object.assign(TXT, {
     calving: (e) => 'Calving season at the ' + e.x.fam + ' farm: a light on at three.',
     herdsick: (e) => 'Half the ' + e.x.fam + ' herd is gone.' + (e.x.dry ? ' The drought got into the well, and then into them.' : ' A sickness went through the barn in two weeks.') + ' ' + nWord(e.x.left) + ' ' + (e.x.left === 1 ? 'cow is' : 'cows are') + ' left.',
-    herdsale: (e) => 'The ' + ST.plural(e.x.fam) + ' sold the last of the herd' + (e.x.end ? ', and the farm goes next.' : '. The barn is empty.'),
+    herdsale: (e) => 'The ' + ST.plural(e.x.fam) + ' sold the last of the herd' + (e.x.end ? ', and the farm goes next.' : e.x.lo ? '. The milk check no longer paid for the feed.' : '. The barn is empty.'),
     calledpete: (e, F) => F.p(e.w[0]) + ' called ' + F.p(e.w[1]) + ' at the grocery ' + ST.pro(P(e.w[0]), 'himself') + ' so ' + ST.pro(P(e.w[1]), 'he') + ' didn’t hear it from somebody else.'
   });
   Object.assign(CAT, { calving: 'work', herdsick: 'work', herdsale: 'work', calledpete: 'work' });
@@ -876,6 +876,7 @@
   Object.assign(CAT, { learneddish: 'family', chorefight: 'love' });
   // What sold at the estate sale: one row of x.it.
   const ESTW = { tools: 'The tools', table: 'The kitchen table and chairs', bed: 'A bed and a dresser', dishes: 'A box of dishes', rods: 'The fishing rods', mower: 'The mower', sewing: 'The sewing machine', books: 'Three boxes of books', chair: 'The good chair', jars: 'Forty canning jars' };
+  ST.isCar = (v) => !!(v && D.CARMK[ST.truckCode(v.mk, v.y)]); // (a car, not a truck: display only)
   ST.estW = (r) => (r[0] === 'th' ? D.THING[r[4]][0].replace(/^./, (c) => c.toUpperCase()) : r[0] === 'truck' ? 'The ’' + String(r[3]).slice(2) + ' ' + ST.truckMk(r[4], r[3]) : ESTW[r[0]]);
   Object.assign(CAT, { onbook: 'money', tabcalled: 'money', tornout: 'money', leftstore: 'town' });
   // The machines and the inspector (S19-B, D69, D70, sim16.js).

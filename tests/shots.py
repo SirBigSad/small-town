@@ -304,6 +304,23 @@ try:
         pg.evaluate("() => { ST.APP.S.slowTip = 1; ST.APP.S.slowAt = 43200; }"); act('wheel', 'town'); shot('y5-slow-tip'); act('slowok')
         if sp0 > 0: act('setspeed', sp0)
         act('wheel', 'more')
+        # S20 and S21: a car's page and one on blocks, a thing, a piece of paper, the kitchen table on a short month, an estate sale,
+        # Out in the woods, a garden, a herd, late paychecks and who does what.
+        ids = pg.evaluate("""() => { const T = ST.T, W = ST.W, o = {}, last = (k) => { const e = T.E.filter((x) => x.k === k).pop(); return e ? e.i : null; }; W.use(ST.APP);
+          const V = T.V || [], own = V.filter((v) => !v.at).sort((a, b) => b.own.length - a.own.length || a.i - b.i)[0], car = V.filter((v) => !v.at && ST.isCar(v))[0], blk = T.L.find((l) => l.blk && l.hh.length), th = (T.thg || []).slice().sort((a, b) => b.hist.length - a.hist.length || a.i - b.i)[0];
+          o.vehicle = own ? own.i : null; o.car = car ? car.i : null; o.blocks = blk ? blk.blk : null; o.blkhome = blk ? blk.i : null; o.thing = th ? th.i : null;
+          ['shortmonth', 'estatesale', 'latepay', 'chorefight', 'wedding', 'laidoff'].forEach((k) => { o[k] = last(k); });
+          const g = T.L.find((l) => l.gdn && l.hh.length && l.asp) || T.L.find((l) => l.gdn && l.hh.length), f = T.L.find((l) => l.k === 'farm' && l.biz && !l.biz.closed && l.biz.hd); o.garden = g ? g.i : null; o.herd = f ? f.i : null; o.month = g ? T.H[g.hh[0]].m[0] : null; return o; }""")
+        for k, a in [('vehicle', 'vehicle'), ('car', 'vehicle'), ('blocks', 'vehicle'), ('thing', 'thing'), ('shortmonth', 'event'), ('estatesale', 'event'), ('latepay', 'event'), ('chorefight', 'event'), ('garden', 'place'), ('blkhome', 'place'), ('herd', 'place')]:
+            if ids[k] is None: print('S20-S21: no', k, 'in this town'); continue
+            act('wheel', 'town'); act(a, ids[k]); shot('s21-' + k, True)
+            if a == 'vehicle' and pg.evaluate("() => [...document.querySelectorAll('#screen h1, #screen .ttl')].some((e) => e.scrollWidth > e.clientWidth + 2)"): errors.append('a title cut off on the page of a ' + k)
+        for k in ['wedding', 'laidoff']:
+            if ids[k] is not None and pg.evaluate("(i) => !ST.Z.papers(ST.T, ST.T.ei[i]).none", ids[k]): act('wheel', 'town'); act('event', ids[k]); act('papers', ids[k]); shot('s21-paper-' + k); act('closesheet')
+        if ids['month'] is not None:
+            pg.evaluate("(i) => { window.__fol = ST.T.follow; ST.T.follow = [i]; }", ids['month']); act('wheel', 'town'); act('hh', pg.evaluate("(i) => ST.P(i).hh", ids['month'])); shot('s21-month', True); pg.evaluate("() => { ST.T.follow = window.__fol; }")
+        act('wheel', 'more'); pg.evaluate("() => { const e = [...document.querySelectorAll('#screen .lbl')].find((x) => /Out in the woods/.test(x.textContent)); if (e) e.scrollIntoView(); }"); shot('s21-woods')
+        act('wheel', 'map'); shot('s21-map'); act('wheel', 'more')
         # What's new for this build (Town, Settings, What's new).
         act('go', 'news'); shot('y3-whatsnew', True); act('back')
         pg.evaluate("() => { ST.APP.t0 = Date.now(); }")

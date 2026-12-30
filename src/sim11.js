@@ -364,7 +364,7 @@
   const SELLS = { steer: 700, hog: 130, sheep: 90 }, SOLD = { steer: ['{0} led the steer into the ring on Friday and came back with the halter.', '{0} sold the steer at the fair and cried in the truck, and nobody in the truck mentioned it.'], hog: ['{0} sold the hog at the fair and would not eat bacon for a month.', '{0} sold the hog and asked the man where it was going. He told the truth.'], sheep: ['{0} sold the lamb at the fair and kept its ribbon and its bell.', '{0} handed over the lamb and walked around behind the barn for a while.'] };
   const sellRest = (C) => {
     const T = ST.T, b = T.fy[C.y], ch0 = b ? b.champ : -1; for (let i = 0; i < T.live.length; i++) {
-      const p = T.P[T.live[i]]; if (!p.fp || !LIVE[p.fp.k] || p.id === ch0 || !HH(p) || !here(p)) continue; ST.mv('in', null, 'h', HH(p), SELLS[p.fp.k], 'fairsale'); if (C.far) continue;
+      const p = T.P[T.live[i]]; if (p.fp && ST.year(p.fp.d) !== C.y) p.fp = null; /* (one never finished, by somebody who was away that August) */ if (!p.fp || !LIVE[p.fp.k] || p.id === ch0 || !HH(p) || !here(p)) continue; ST.mv('in', null, 'h', HH(p), SELLS[p.fp.k], 'fairsale'); if (C.far) continue;
       const e = ev('moment', [p.id], { m: 1, h: 15, p: fairPl(), c: [T.ei[p.fp.ev] ? p.fp.ev : p.bEv], x: { t: SOLD[p.fp.k][ri(2)], c: 'family', fs: p.fp.k }, f: -1 }); ST.mem(p, e, -1); ST.keepTo(e, C.day + 3650); /* (ten years, while they are young) */
     }
   };

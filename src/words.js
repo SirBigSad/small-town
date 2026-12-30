@@ -2949,8 +2949,9 @@
   W.pocket = (p) => {
     const T = ST.T; if (T.pds === undefined || p.d || p.aw || p.jail || T.day - p.b < 6574) return null; const h = p.hh >= 0 ? T.H[p.hh] : null; if (!h) return null;
     const s = p.sp >= 0 && !p.sep ? P(p.sp) : null, e = p.can > 0 && p.why.can > 0 ? T.ei[p.why.can] : null, he = ST.pro(p, 'He');
+    const OTH = { retired: 'Lives on savings and a retirement check once a month', commute: 'Paid in Milford, every Friday', home: 'Takes it out of the household money', jobless: 'Out of work, so it comes out of the household money' };
     const HOW = { w: 'Paid every Friday', b: 'Paid every other Friday', m: 'Paid at the end of the month' };
-    return { pk: ST.cash(p.pk, T.day), short: p.ps > 0 && T.day >= p.ps && T.day < p.ps + 7, how: p.job && p.job.role !== 'owner' && T.L[p.job.pl] ? HOW[ST.payHow(T.L[p.job.pl].k)] : '',
+    return { pk: p.pk > 0 ? ST.cash(p.pk, T.day) : 'Nothing', short: p.ps > 0 && T.day >= p.ps && T.day < p.ps + 7, how: p.job && p.job.role !== 'owner' && T.L[p.job.pl] ? HOW[ST.payHow(T.L[p.job.pl].k)] : p.job ? 'Takes home what the shop leaves at the end of the month' : OTH[p.st] || '',
       can: p.can > 0 ? { t: he + ' keeps ' + ST.cash(p.can, T.day) + ' in a coffee can ' + ST.canAt(h.truck && h.own) + '.', sub: s ? first(s) + ' doesn’t know.' : '', ev: e ? e.i : -1 } : null };
   };
   // ---- who does what, and what's for supper (S21-A, D86, D87) ----
@@ -2959,21 +2960,30 @@
     const e = r[2] > 0 ? ST.T.ei[r[2]] : null; if (!e) return ''; const o = P(e.w[0]), n = o ? o.fn : '';
     if (e.k === 'birth') return o === p ? ST.pro(p, 'he') + ' was old enough' : n + ' was born';
     if (e.k === 'death' || e.k === 'diedaway') return n + ' died'; if (e.k === 'divorce') return 'the divorce'; if (e.k === 'separated') return 'the two of them split up';
-    if (e.k === 'chorefight') return 'the two of them had it out'; { const j = o && (o.inj || []).find((x) => x.indexOf(e.i, 1) > 0); if (j) return n + ' hurt ' + ST.pro(o, 'his') + ' ' + j[0]; } if (/^(fell|checked)$/.test(e.k)) return n + '’s fall'; if (/^(injured|hurt|crash|farmhurt|huntaccident)$/.test(e.k)) return n + ' got hurt';
+    if (e.k === 'chorefight') return o === p ? P(e.w[1]).fn + ' was asked and didn’t' : n + ' had it out with ' + ST.pro(p, 'him'); { const j = o && (o.inj || []).find((x) => x.indexOf(e.i, 1) > 0); if (j) return n + ' hurt ' + ST.pro(o, 'his') + ' ' + j[0]; } if (/^(fell|checked)$/.test(e.k)) return n + '’s fall'; if (/^(injured|hurt|crash|farmhurt|huntaccident)$/.test(e.k)) return n + ' got hurt';
     if (e.k === 'fading') return n + '’s memory started to go'; if (e.k === 'diagnosed' || (o && o.ill && o.ill.ev === e.i)) return n + ' got sick'; if (/^(left|college|enlisted|movedout|ranoff)$/.test(e.k)) return n + ' left'; return '';
   };
+  const HOWDONE = [
+    ['{He} puts too much salt in it. {s} hasn’t told {him}.', 'Everything {He} makes tastes of onion. {s} eats it.', '{s} eats a sandwich at noon so {his} suppers go down easier.', '{He} has never once followed a recipe. {s} noticed years ago.', '{s} feeds some of it to the dog.'],
+    ['{He} still puts the bowls in wrong. {s} moves them after {he} goes to bed.', '{He} leaves the big pan to soak. {s} washes it.', '{He} has broken three of the good glasses. {s} has counted.', '{s} washes the forks again when nobody is looking.', '{He} thinks nobody saw what happened to the blue plate. {s} did.'],
+    ['{He} has turned two of {s}’s shirts pink. {s} hasn’t told {him}.', '{He} shrank {s}’s good sweater. {s} says it was always small.', '{s} folds the towels over again.', '{He} has lost eleven socks since spring. {s} keeps the single ones in a drawer.']
+  ];
+  // Why it had come to a fight about the dishes, when what tipped it was somebody hurt, sick or gone.
+  W.choreWhy = (e) => { const c = (e.c || []).map((i) => ST.T.ei[i]).filter(Boolean)[0], p = P(e.w[0]), w = c && p && c.k !== 'chorefight' ? choreSince(p, [0, 0, c.i]) : ''; return w ? p.fn + ' has done most of it since ' + w + '.' : ''; };
   const careOf1 = (p) => { const e = p.why.caring != null ? ST.T.ei[p.why.caring] : null; return e && P(e.w[0]) ? P(e.w[0]).fn : 'family'; };
   // Everything one person does in the house: [{ t, sub, ev }], what changed hands for a reason first; and what the other one
   // hasn't said about how it is done (sec), Only you know. Null in a home where one grown-up does it all.
   W.chores = (p) => {
-    const T = ST.T, h = p.hh >= 0 && !p.d && !p.aw ? T.H[p.hh] : null, C = h && h.ch; if (!C) return null; const out = [], plain = [], cd = ST.D.CHORES;
+    const T = ST.T, h = p.hh >= 0 && !p.d && !p.aw ? T.H[p.hh] : null, C = h && h.ch; if (!C) return null; const out = [], plain = [], by = {}, cd = ST.D.CHORES;
     for (let k = 0; k < C.length; k++) {
       const r = C[k]; if (!r || r[0] !== p.id || ST.choreOf(h, k) !== p) continue; const w = choreSince(p, r), n = cd[k][1].replace('{n}', k === 6 ? careOf1(p) : '');
-      if (k === 6) out.push({ t: 'Looks after ' + careOf1(p), sub: 'Since ' + ST.year(r[1]), ev: r[2] }); else if (w) out.push({ t: 'Has ' + n + ' since ' + w, sub: '', ev: r[2] }); else if (k === 5) out.push({ t: 'Feeds the animals', sub: '', ev: -1 }); else plain.push(cd[k][0]);
+      if (k === 6) out.push({ t: 'Looks after ' + careOf1(p), sub: 'Since ' + ST.year(r[1]), ev: r[2] }); else if (w) { if (by[r[2]]) by[r[2]].n.push(n); else out.push(by[r[2]] = { n: [n], w: w, sub: '', ev: r[2] }); } else if (k === 5) out.push({ t: 'Feeds the animals', sub: '', ev: -1 }); else plain.push(cd[k][0]);
     }
+    // (Everything that changed hands for the same reason, in one line.)
+    out.forEach((o) => { if (!o.n) return; const d = o.n.filter((x) => /^done /.test(x)).map((x) => x.slice(5)), L = (d.length ? ['done ' + ST.list(d)] : []).concat(o.n.filter((x) => !/^done /.test(x))); o.t = 'Has ' + ST.list(L) + ' since ' + o.w; });
     if (plain.length) out.push({ t: 'Does ' + ST.list(plain), sub: '', ev: -1 }); if (!out.length && (T.day - p.b < 6575 || p.ill || p.jail)) return null; if (!out.length) return { rows: [{ t: 'Doesn’t do much around the house', sub: '', ev: -1 }], sec: null };
     // How the one who took it on late still does it, and nobody has said.
-    let sec = null; const s = p.sp >= 0 && !p.sep ? P(p.sp) : null; if (s && s.hh === p.hh && p.sex === 'm') for (let k = 0; k < 3 && !sec; k++) if (C[k] && C[k][0] === p.id && ST.hash(p.id, s.id, k, 21) < 0.45) sec = [ST.pro(p, 'He') + ' puts too much salt in it.', ST.pro(p, 'He') + ' still puts the bowls in wrong.', ST.pro(p, 'He') + ' has turned two of ' + s.fn + '’s shirts pink.'][k] + ' ' + s.fn + ' hasn’t told ' + ST.pro(p, 'him') + '.';
+    let sec = null; const s = p.sp >= 0 && !p.sep ? P(p.sp) : null; if (s && s.hh === p.hh && p.sex === 'm') for (let k = 0; k < 3 && !sec; k++) if (C[k] && C[k][0] === p.id && ST.hash(p.id, s.id, k, 21) < 0.16) { const L = HOWDONE[k]; sec = L[Math.floor(ST.hash(s.id, p.id, k, 22) * L.length)].replace(/\{He\}/g, ST.pro(p, 'He')).replace(/\{he\}/g, ST.pro(p, 'he')).replace(/\{his\}/g, ST.pro(p, 'his')).replace(/\{s\}/g, s.fn).replace(/\{him\}/g, ST.pro(p, 'him')); }
     return { rows: out, sec: sec };
   };
   // The whole house: [{ k, n: the job, p, y, ev }], and the split when it is not a fair one: { t, ev }.
@@ -2998,6 +3008,11 @@
   // ---- things with a past (S20-B, D89) ----
   W.thingFrom = (t) => { const n = t.hist.length; return n > 1 ? t.hist[n - 2][0] : undefined; };
   W.thingName = (t) => cap(ST.thingW({ tk: t.k, fr: W.thingFrom(t) }, t.own));
+  // The names of a list of things, no two the same: whose it was first, else the year, tells two alike apart.
+  W.thingNames = (L, f) => {
+    const N = L.map(f || W.thingName), n = {}; N.forEach((x) => { n[x] = (n[x] || 0) + 1; }); const first = (t) => ST.full(P(t.hist[0][0]));
+    return N.map((x, i) => { if (n[x] < 2) return x; const same = L.filter((t, j) => N[j] === x), a = first(L[i]), one = same.filter((t) => first(t) === a).length < 2; return x + (one ? ' (first ' + a + '’s)' : ' (' + ST.year(L[i].hist[0][1]) + ')'); });
+  };
   // How somebody came by it, for one row of t.hist (n), in a few words with the year.
   W.thingHow = (t, n) => {
     const r = t.hist[n], y = r[1] > 0 ? ST.year(r[1]) : '', q = n > 0 ? P(t.hist[n - 1][0]) : null, f = q ? ST.full(q) : '', b = t.by >= 0 && P(t.by) ? ST.full(P(t.by)) : '';
@@ -3027,26 +3042,41 @@
   // What happened to it: one row of v.wr. (Rolled: a bad one at a bend or a bridge, by its number.)
   const WRW = [(r, v) => (ST.hash(v.i, r[1], 3) < 0.4 ? 'Rolled ' : 'Wrecked ') + ST.spotAt(r[3]), (r) => 'Ran into ' + r[3], () => 'Caught out in the hail', (r) => 'Broke an axle in the pothole on ' + r[3]];
   W.vehHits = (v) => v.wr.map((r) => ({ t: WRW[r[2]](r, v), y: ST.year(r[1]), ev: ST.T.ei[r[0]] ? r[0] : -1 }));
-  const OWNW = [(r) => 'Had it already in ' + ST.year(r[1]), (r, v) => (v.y >= ST.year(r[1]) ? 'Bought it new, ' : 'Bought it nearly new, ') + ST.year(r[1]), (r) => 'Bought it used in Milford, ' + ST.year(r[1]), (r) => 'Bought it from ' + from5(r) + ', ' + ST.year(r[1]), (r) => 'Handed down by ' + from5(r) + ', ' + ST.year(r[1]), (r) => 'Bought it at ' + from5(r) + '’s estate sale, ' + ST.year(r[1]), (r) => 'It came with ' + from5(r) + ' to one house, ' + ST.year(r[1]), (r) => 'Took it along, ' + ST.year(r[1])];
-  const from5 = (r) => (P(r[4]) ? ST.full(P(r[4])) : 'somebody in town');
-  W.vehOwner = (v, n) => OWNW[v.own[n][2]](v.own[n], v);
-  // How many names it has gone through: a household moving in with another does not count, nor a car taken along.
-  W.vehOwners = (v) => v.own.filter((r) => r[2] < 6).length || 1;
+  const OWNW = [(r) => 'Had it already in ' + ST.year(r[1]), (r, v) => (v.y >= ST.year(r[1]) ? 'Bought it new, ' : 'Bought it nearly new, ') + ST.year(r[1]), (r) => 'Bought it used in Milford, ' + ST.year(r[1]), (r, v, n) => 'Bought it from ' + from5(r, v, n) + ', ' + ST.year(r[1]), (r, v, n) => 'Handed down by ' + from5(r, v, n) + ', ' + ST.year(r[1]), (r) => 'Bought it at ' + from5(r) + '’s estate sale, ' + ST.year(r[1]), (r) => (r[3] === r[4] || !P(r[4]) ? 'Brought it along when they moved in together, ' : 'Shared it once ' + P(r[4]).fn + ' moved in, ') + ST.year(r[1]), (r) => 'Took it along, ' + ST.year(r[1])];
+  // Who it came from. When that is not the name above it in the list, who they were to that one: "Carol Gorman, William’s widow".
+  const from5 = (r, v, n) => {
+    const a = P(r[4]), b = v && n > 0 && !(n === 1 && v.own.length > 5) ? P(v.own[n - 1][3]) : null; if (!a) return 'somebody in town'; if (!b || b === a) return ST.full(a);
+    const k = ST.kin(b, a), g = a.sex === 'f', w = a.wid === b.id || b.wid0 === a.id ? (g ? 'widow' : 'widower') : k === 'spouse' ? (g ? 'wife' : 'husband') : k === 'parent' ? (g ? 'mother' : 'father') : k === 'child' ? (g ? 'daughter' : 'son') : k === 'sibling' ? (g ? 'sister' : 'brother') : k === 'grandchild' ? (g ? 'granddaughter' : 'grandson') : k === 'grandparent' ? (g ? 'grandmother' : 'grandfather') : '';
+    return ST.full(a) + (w ? ', ' + b.fn + '’s ' + w : ', of the same house as ' + b.fn);
+  };
+  W.vehOwner = (v, n) => OWNW[v.own[n][2]](v.own[n], v, n);
+  // The first name in the list is not the first owner of one that came used, nearly new, or already old.
+  W.vehUsed = (v) => { const r = v.own[0], y = ST.year(r[1]); return r[2] === 2 || (r[2] === 1 && v.y < y) || (r[2] === 0 && y - v.y > 3); };
+  // How many people it has gone through: everybody named in the list, and one more when it was used before it came here.
+  W.vehOwners = (v) => { const s = {}; let n = 0; v.own.forEach((r) => { if (!s[r[3]]) { s[r[3]] = 1; n++; } }); return n + (W.vehUsed(v) ? 1 : 0); };
   // The whole of it in one line: "The ’79 Ford with the green door: four owners, rolled at the bridge in 1994, on blocks behind the Tibbs place since 2006."
-  W.vehSum = (v) => { const n = W.vehOwners(v), L = W.vehHits(v), w = L.filter((x, i) => v.wr[i][2] === 0).pop() || L.filter((x, i) => v.wr[i][2] === 1).pop() || L[L.length - 1], lo = (t) => t.replace(/^./, (c) => c.toLowerCase()), now = W.vehNow(v), t2 = v.at ? null : ST.T.H[v.own[v.own.length - 1][0]].truck2, o2 = t2 && t2.v === v.i ? P(t2.who) : null; return W.vehName(v) + ': ' + (v.own.length > 5 ? 'at least ' : '') + numw(n).toLowerCase() + (n === 1 ? ' owner' : ' owners') + (w ? ', ' + lo(w.t) + ' in ' + w.y : '') + ', ' + (o2 ? ST.full(o2) + '’s now' : lo(now)) + '.'; };
+  W.vehSum = (v) => { const n = W.vehOwners(v), L = W.vehHits(v), w = L.filter((x, i) => v.wr[i][2] === 0).pop() || L.filter((x, i) => v.wr[i][2] === 1).pop() || L[L.length - 1], lo = (t) => t.replace(/^./, (c) => c.toLowerCase()), now = W.vehNow(v), t2 = v.at ? null : ST.T.H[v.own[v.own.length - 1][0]].truck2, o2 = t2 && t2.v === v.i ? P(t2.who) : null; return W.vehName(v) + ': ' + (v.own.length > 5 || W.vehUsed(v) ? 'at least ' : '') + numw(n).toLowerCase() + (n === 1 ? ' owner' : ' owners') + (w ? ', ' + lo(w.t) + ' in ' + w.y : '') + ', ' + (o2 ? ST.full(o2) + '’s now' : lo(now)) + '.'; };
   // The births written in a family Bible: the children of everybody who has had it, oldest first.
   W.bibleBirths = (t) => { const s = {}, o = []; ST.heirHands(t).map((q) => q.id).concat(t.hist.map((r) => r[0])).forEach((i) => P(i).kids.forEach((k) => { if (!s[k] && P(k)) { s[k] = 1; o.push(P(k)); } })); return o.sort((a, b) => a.b - b.b || a.id - b.id); };
   // The short month's page: what was in the bank, what the bills came to, what else they could have done, and what it cost them.
   // ---------- the garden and the woods (S21-B, D94, D58; sim17.js and sim15.js) ----------
   // W.garden(l): the garden behind a house as it is now, from l.gdn: { t: a sentence or two, p: who keeps it, rows, ev: the frost
   // that got it }, or { asp } for the asparagus bed of somebody long gone. Null when there is neither.
+  const ASPW = ['An asparagus bed comes up by itself every spring.', 'Asparagus still comes up along the back fence in April.', 'There is an asparagus bed out back that nobody here planted.', 'Every spring there is asparagus by the shed, and nobody does a thing for it.'];
+  const GNOW = {
+    bare: ['Nothing in the ground till spring.', 'It’s frozen hard out there.', 'The seed catalogs are on the kitchen table.', 'Last year’s bean poles are still standing.', 'Snow or mud, depending on the week.'],
+    in: ['It’s planted.', 'The rows are in, and so are the weeds.', 'The peas are up.', 'There’s string on stakes and not much else yet.', 'The tomatoes are in, with a coffee can around each one.'],
+    full: ['The beans are coming in faster than anybody can eat them.', 'The tomatoes are just turning.', 'It’s mostly zucchini.', 'The corn is over everybody’s head.', 'It needs weeding.', 'There are cucumbers under every leaf.'],
+    picked: ['It’s picked, all but the squash.', 'The last tomatoes are on the windowsill.', 'What’s left is pumpkins.', 'The potatoes still have to come up.'],
+    bed: ['It’s put to bed for the winter.', 'There’s straw over the beds.', 'The dead vines are pulled and burned.', 'The kale is still standing. Nobody wants it.']
+  };
   const GSIZE = ['', 'A few rows', 'A good-sized garden', 'Half the yard'];
   W.garden = (l) => {
     const T = ST.T, c = ST.ymd(T.day), g = ST.gardenOf(l), a = l.asp && P(l.asp[0]) && !(g && g[0] === l.asp[0]) ? l.asp : null, out = { t: '', p: null, rows: [], ev: 0, asp: null };
-    if (a) { const p = P(a[0]); out.asp = { p: p, t: 'An asparagus bed comes up by itself every spring. ' + (p.d ? ST.full(p) + ' put it in, back when ' + ST.pro(p, 'he') + ' lived here.' : ST.full(p) + ' put it in and moved away.') }; }
+    if (a) { const p = P(a[0]); out.asp = { p: p, t: ASPW[Math.floor(ST.hash(l.i, a[0], 95) * ASPW.length)] + ' ' + (p.d ? ST.full(p) + ' put it in, back when ' + ST.pro(p, 'he') + ' lived here.' : ST.full(p) + ' put it in and moved away.') }; }
     if (!g) return a ? out : null;
-    const p = P(g[0]), on = g[3] === c.y, m = c.m; out.p = p;
-    out.t = (l.k === 'farm' ? 'A big kitchen garden' : GSIZE[g[1]]) + ', kept by ' + p.fn + ' since ' + g[2] + '. ' + (!on || m < 3 ? (m < 3 ? 'Nothing in the ground till spring.' : m < 5 ? 'Not planted yet this year.' : 'Nothing went in this year.') : m > 9 ? 'It’s put to bed for the winter.' : m > 7 ? 'It’s picked, all but the squash.' : m > 5 ? 'The beans are coming in faster than anybody can eat them.' : 'It’s planted.');
+    const p = P(g[0]), on = g[3] === c.y, m = c.m, one = (k) => GNOW[k][Math.floor(ST.hash(l.i, g[0], c.y, 97) * GNOW[k].length)]; out.p = p;
+    out.t = (l.k === 'farm' ? 'A big kitchen garden' : GSIZE[g[1]]) + ', kept by ' + p.fn + ' since ' + g[2] + '. ' + (!on || m < 3 ? (m < 3 ? one('bare') : m < 5 ? 'Not planted yet this year.' : 'Nothing went in this year.') : one(m > 9 ? 'bed' : m > 7 ? 'picked' : m > 5 ? 'full' : 'in'));
     if (on && g[4]) { if (g[4] & 1) out.rows.push('A late frost got the tomatoes this spring.'); if (g[4] & 2) out.rows.push('Deer have been in it this summer.'); if (g[4] & 4) out.rows.push('Raccoons got the sweet corn.'); }
     out.ev = on && g[4] & 1 && g[5] > 0 && T.ei[g[5]] ? g[5] : 0;
     const w = []; Object.keys(T.fy || {}).forEach((y) => { if (((T.fy[y] || {}).ribbons || []).some((r) => r[0] === p.id && r[1] === 'garden')) w.push(+y); }); if (w.length) out.rows.push('Won the vegetable ribbon at the fair ' + (w.length > 3 ? numw(w.length).toLowerCase() + ' times, the last in ' + w[w.length - 1] : 'in ' + ST.list(w.map(String))) + '.');
@@ -3061,16 +3091,16 @@
     const o = { deer: T.deer, dw: x > 1.25 ? 'more than there have been in years' : x > 1.08 ? 'a few more than usual' : x < 0.6 ? 'hardly any left' : x < 0.88 ? 'fewer than usual' : 'about the usual', coy: T.coy, fish: f > 80 ? 'Plenty' : f > 55 ? 'Some' : f > 25 ? 'Not many' : 'Hardly any', fsub: f > 55 ? '' : f > 25 ? 'The mill’s water does them no good' : 'Nobody eats what they catch', sts: sts.sort(), buck: null };
     if (b) {
       const n = ST.buckName(b[0], true), age = (b[3] ? ST.year(b[3]) : y) - b[1], ev = b[4] > 0 && T.ei[b[4]] ? b[4] : 0, end = b[3] ? T.E.filter((e) => e.k === 'bigbuck' && e.d === b[3] && e.x.e).pop() : null, q = b[5] >= 0 ? P(b[5]) : null;
-      o.buck = { n: n, ev: end ? end.i : ev, by: q, t: b[3] ? (q ? 'Shot in ' + ST.year(b[3]) + ' by ' + ST.full(q) + '. About ' + numw(age).toLowerCase() + ' years old, by the teeth.' : 'He died of old age in ' + ST.year(b[3]) + '. Nobody ever got him.') : ev ? 'About ' + numw(age).toLowerCase() + ' years old, and seen ' + (b[2] > 20 ? 'more times than anybody can count' : numw(b[2]).toLowerCase() + ' times') + ' from deer camp. Nobody’s got him.' : 'Somebody says there’s a big one up on the ridge this year.', said: [] };
+      o.buck = { n: n, ev: end ? end.i : ev, by: q, t: b[3] ? (q ? 'Shot in ' + ST.year(b[3]) + ' by ' + ST.fullS(q) + ' About ' + numw(age).toLowerCase() + ' years old, by the teeth.' : 'He died of old age in ' + ST.year(b[3]) + '. Nobody ever got him.') : ev ? 'About ' + numw(age).toLowerCase() + ' years old, and seen ' + (b[2] > 20 ? 'more times than anybody can count' : numw(b[2]).toLowerCase() + ' times') + ' from deer camp. Nobody’s got him.' : 'Somebody says there’s a big one up on the ridge this year.', said: [] };
       if (!ev && !b[3]) o.buck.n = 'A big buck';
-      else if (!b[3]) T.live.map(P).filter((p) => p.hb && p.hb.hunt > 14 && ST.age(p, T.day) > 17 && ST.here(p)).map((p) => [ST.hash(p.id, b[0], b[1]), p]).sort((r, s) => r[0] - s[0] || r[1].id - s[1].id).slice(0, 3).forEach((r, i) => { const L = BUCKSAY, k = Math.floor(ST.hash(r[1].id, b[1], 'said') * L.length); o.buck.said.push({ p: r[1], t: L[(k + i) % L.length] }); });
+      else if (!b[3]) T.live.map(P).filter((p) => p.hb && p.hb.hunt > 14 && ST.age(p, T.day) > 17 && ST.here(p)).map((p) => [ST.hash(p.id, b[0], b[1]), p]).sort((r, s) => r[0] - s[0] || r[1].id - s[1].id).slice(0, 3).forEach((r, i) => { const L = BUCKSAY, k = Math.floor(ST.hash(b[0], b[1], 90) * L.length); /* (one place to start for the whole card, so no two say the same) */ o.buck.said.push({ p: r[1], t: L[(k + i) % L.length] }); });
     }
     return o;
   };
   const BUCKSAY = ['I had him in the scope, and I sneezed.', 'He stood in my yard and ate my beans, and I had nothing but a rake.', 'Fourteen points. Maybe sixteen. I wasn’t counting, I was shaking.', 'He knows what day the season opens. I swear he does.', 'I followed his tracks three hours, right back to my own truck.', 'He looked at me like I owed him money.'];
   W.SHORTW = { pawn: 'pawn something', sell: 'sell something', doctor: 'skip the doctor', kin: 'borrow from family', tab: 'put it on the book', overtime: 'take extra shifts at the mill', job2: 'take a second job', less: 'live on less', jars: 'eat out of the jars on the shelf' };
   W.SHORTCOST = { pawn: 'There is a day to have it back by.', sell: 'They will see it at somebody else’s house.', doctor: 'What the doctor doesn’t see gets worse.', kin: 'Now there is a debt in the family.', tab: 'The groceries still have to be paid for.', overtime: 'The money is real. So is the lost sleep.', job2: 'Two jobs, and hardly home.', can: 'Nobody at home asked where the money came from.', less: 'Nobody outside the house would know.', jars: 'By spring the shelf is empty.' };
-  W.shortRows = (e) => { const x = e.x, L = (x.o || []).filter((k) => W.SHORTW[k]).map((k) => W.SHORTW[k]); return { bank: x.sv > 0 ? ST.cash(x.sv, e.d) : 'Nothing', bills: ST.cash(x.bl, e.d), other: L.length ? 'They could also ' + L.join(' or ') + '.' : '', cost: W.SHORTCOST[x.k] || '' }; };
+  W.shortRows = (e) => { const x = e.x, L = (x.o || []).filter((k) => W.SHORTW[k]).map((k) => W.SHORTW[k]); const lf = x.sv - x.bl; return { bank: x.sv > 0 ? ST.cash(x.sv, e.d) : 'Nothing', bills: ST.cash(x.bl, e.d), left: lf > 0 ? 'Paying them all would have left ' + ST.cash(lf, e.d) + (lf > x.bl * 0.5 ? ', and nobody wanted to go below that.' : ' for everything else.') : '', other: L.length ? 'They could also ' + L.join(' or ') + '.' : '', cost: W.SHORTCOST[x.k] || '' }; };
   // What this Friday's pay comes to against what is in the till (S19-B, D75). y: ST.payroll.
   W.payLine = (y) => 'Payroll Friday is ' + ST.cash(y.need, ST.T.day) + ' and there’s ' + (y.cash > 0 ? ST.cash(y.cash, ST.T.day) : 'nothing') + (y.sup ? ' once the suppliers are paid' : '') + '.';
   // The building (S19-B, D69): each machine, how old it is and how it is doing: [{ n, y, t, bad, ev }]. Display only.
@@ -3297,7 +3327,7 @@
     tv: (x) => ['A black-and-white television with foil on the antenna.', 'A color television. Nobody turns it off.', 'The television, and a drawer of remotes that don’t go to anything.'][x.x],
     tree: (x) => 'The Christmas tree' + (x.n ? ', with everything breakable moved up high.' : ', a small one this year.'),
     photos: (x) => 'On the wall: ' + (x.ph.map((i) => ST.photoOf(ST.T, i)).filter(Boolean).map((o) => W.photoTitle(o).replace(/^A picture/, 'a picture').replace(/^The /, 'the ')).join('; ')) + (x.n > 3 ? '; and ' + numw(x.n - 3).toLowerCase() + ' more.' : '.'),
-    heir: (x) => cap(x.x) + (x.w >= 0 ? ', from ' + ST.full(P(x.w)) + '.' : ', in the family longer than anybody remembers.'),
+    heir: (x) => cap(x.x) + (x.w >= 0 ? ', from ' + ST.fullS(P(x.w)) : ', in the family longer than anybody remembers.'),
     pet: (x) => { const a = ST.animal(x.a), n = a ? a.n : 'the dog'; return a && a.k === 'cat' ? [n + '’s chair. It was somebody’s once.', 'A warm spot on the sill that belongs to ' + n + '.', 'A saucer for ' + n + ', licked clean.'][x.x] : ['A blanket by the door with ' + n + '’s hair on it.', 'Nose prints on the glass, as high as ' + n + ' can reach.', n + '’s dish, pushed into the corner.'][x.x]; },
     marks: (x) => 'Pencil marks on the door frame: ' + ST.list(x.ids.map(fnOf)) + '.',
     draw: (x) => 'On the fridge: ' + ST.list(x.ids.map((i, n) => KDRAW[x.x[n]] + ', by ' + fnOf(i) + ' (' + ST.age(P(i), ST.T.day) + ')')) + '.',
@@ -3339,7 +3369,7 @@
     frame: (x, o) => inSay(o, 3, ['A quilting frame, and pins in the carpet.', 'A sewing machine under its cover, and a quilt top pinned to the wall.', 'Fabric folded by color, floor to ceiling.', 'A quilt in the frame, half finished. ' + fnOf(x.w) + ' won’t say who it’s for.', 'Coffee cans full of buttons, sorted.', 'A quilting frame that takes up the whole room. You walk around it sideways.']),
     made: (x, o) => { const a = oldest(o); return inSay(o, 4, ['A bed made up for company. Company hasn’t come lately.', 'A bed with everybody’s coats on it.', 'A made bed and an ironing board that never gets put away.', a > 60 && 'A bed made up for when the grandchildren stay.', a > 60 && 'Twin beds with the spreads pulled tight. Nobody has slept in them in years.', a < 45 && 'Nothing in it but a lamp and a mattress still in the plastic.', a < 45 && 'Paint cans and a ladder. They’ll get to it.', 'An exercise bike with shirts hanging off it.', 'Jars of tomatoes and beans on a shelf, with the years on the lids.', o.h.sav < 1500 && 'The door stays shut in the winter to save on heat.', o.h.sav > 40000 && 'A good bed nobody is allowed to sit on.']); },
     boxes: (x, o) => inSay(o, 5, ['Boxes. One says “cords.”', 'Boxes nobody has opened since the last move.', 'Christmas things, stacked to the window.', 'A crib in pieces, a broken fan, and a box of school papers.']),
-    heir: (x, o) => cap(x.x) + (x.w >= 0 ? ', from ' + ST.full(P(x.w)) + '.' : ['. It has always been there.', ', in the family longer than anybody remembers.', '. Nobody is sure which side it came from.', '. It came with somebody’s grandmother.', '. Nobody is allowed to move it.'][(Math.floor(ST.hash(o.h.i, 11, 0) * 5) + (x.n || 0)) % 5])
+    heir: (x, o) => cap(x.x) + (x.w >= 0 ? ', from ' + ST.fullS(P(x.w)) : ['. It has always been there.', ', in the family longer than anybody remembers.', '. Nobody is sure which side it came from.', '. It came with somebody’s grandmother.', '. Nobody is allowed to move it.'][(Math.floor(ST.hash(o.h.i, 11, 0) * 5) + (x.n || 0)) % 5])
   });
   // Every room: { k, name, when, hush (a child who died), rows: [{ t, ev, id }] }. "Marcy’s room until 2019. The sewing room since."
   W.inside = (l) => {
@@ -3633,7 +3663,7 @@
       else if (e.k === 'sideshop' && alive(p)) out.push({ d: e.d, ev: e.i, k: 'side', t: 'Fixing done at my place. If I can’t fix it I won’t charge you.', s: 'Ask for ' + p.fn + '.' });
     }
     // An estate sale coming up on a Saturday (S20-B, D93).
-    (T.todo || []).forEach((t) => { if (t.k !== 'estatesale' || t.d <= now.day || t.d - now.day > 14) return; const p = P(t.p), l = T.L[t.pl]; out.push({ d: Math.max(from, t.d - 14), ev: T.ei[t.ev] ? t.ev : 0, k: 'estate', t: 'Estate sale: the late ' + ST.full(p) + '. Everything goes. ' + ST.dateStr(t.d).split(',')[0] + ' at nine' + (l ? ', on ' + l.st : '') + '.', s: 'Cash only' }); });
+    (T.todo || []).forEach((t) => { if (t.k !== 'estatesale' || t.d <= now.day || t.d - now.day > 14) return; const p = P(t.p), l = T.L[t.pl]; out.push({ d: Math.max(from, t.d - 14), ev: T.ei[t.ev] ? t.ev : 0, k: 'estate', t: 'Estate sale: the late ' + ST.fullS(p) + ' Everything goes. ' + ST.dateStr(t.d).split(',')[0] + ' at nine' + (l ? ', on ' + l.st : '') + '.', s: 'Cash only' }); });
     // A dog that is out (S18-B, D53): a poster while it is.
     (T.lan || []).forEach((r) => { const a = ST.animal(r[0]), L = W.lostNow(a, now), e = L && T.ei[L.ev], h = T.H[r[1]], o = h && ST.adults(h).filter(alive)[0]; if (L && e && o) out.push({ d: Math.max(L.since, from), ev: ST.visible(e, now) ? e.i : 0, who: o.id, k: 'lost', t: 'Lost dog: ' + a.n + ', ' + ST.breedW(a) + '. ' + (a.tm & 2 ? 'Shy. Don’t chase ' + ST.apro(a, 'him') + ', just sit down.' : a.tm & 4 ? 'Friendly. ' + ST.apro(a, 'He') + '’ll come to anybody with food.' : 'Answers to ' + ST.apro(a, 'his') + ' name when ' + ST.apro(a, 'he') + ' feels like it.') + (h.sav > 2000 ? ' Reward.' : ''), s: 'Ask for ' + o.fn + (h.pl >= 0 ? ' on ' + T.L[h.pl].st : '') + '.' }); });
     // A litter ready to go (S18-A, D52): free, or a little money when both sides are the same breed.

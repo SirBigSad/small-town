@@ -569,17 +569,20 @@
   };
 
   // ---------- Paychecks that come late (D11) ----------
-  // On the first of a month, after the families' books: an owner who can't meet Friday's payroll (ST.payShort, S19-B) or is two bad months down with less than eight weeks' pay in the till, or the
-  // mill on short weeks, may miss the next payday or the one after, once in half a year at most. It is made good a week later.
-  const LATEGAP = 180;
-  ST.lateDue = (T, l) => { const b = l.biz; return !!b && !b.closed && !b.pub && !b.stk && b.staff.length > 1 && !(b.lp && ST.C.day - b.lp[1] < LATEGAP) && (l.i === T.millId ? !!b.sw : ST.payShort(l) || (l.own >= 0 && l.k !== 'farm' && b.red >= 2 && b.cash < 8 * ST.payDue(l))); };
+  // On the first of a month, after the families' books: an owner who can't meet Friday's payroll (ST.payShort, S19-B) or has had a bad month with less than twenty weeks' pay in the till (most of that is owed for goods), or the
+  // mill on short weeks, may miss the next payday or the one after, once in ten months at most. It is made good a week later.
+  // (S20-S21 review: with eight weeks' pay and two bad months nobody ever qualified while the town was played, in 90 years; now it
+  // is one late payday in a town about every three years.)
+  const LATEGAP = 300;
+  ST.lateDue = (T, l) => { const b = l.biz; return !!b && !b.closed && !b.pub && !b.stk && b.staff.length > 1 && !(b.lp && ST.C.day - b.lp[1] < LATEGAP) && (l.i === T.millId ? !!b.sw : (l.own >= 0 && l.k !== 'farm' && b.red > 0 && b.cash < 20 * ST.payDue(l)) || ST.payShort(l)); };
+  const lateOdds = (T, l) => (l.i === T.millId ? 0.1 : ST.payShort(l) ? 0.2 : l.biz.red > 1 ? 0.06 : 0.03);
   const lateWhy = (T, l) => {
     const b = l.biz; if (l.i === T.millId) return b.sw; if (b.tn && okE(T, b.tn[1])) return b.tn[1];
     const L = ST.hardCause(l); for (let i = 0; i < L.length; i++) if (okE(T, L[i])) return L[i]; return ST.eqRoot(T, l);
   };
   ST.hook('month', (C) => {
     const T = ST.T; for (let i = 0; i < T.L.length; i++) {
-      const l = T.L[i]; if (!l.biz || l.biz.pub || !ST.lateDue(T, l) || !ch((l.i === T.millId ? 0.1 : 0.12) * (ST.TEST.late || 1))) continue;
+      const l = T.L[i]; if (!l.biz || l.biz.pub || !ST.lateDue(T, l) || !ch(lateOdds(T, l) * (ST.TEST.late || 1))) continue;
       ST.todo(nextPay(l.k, C.day + 1 + ri(12)), 'latepay', { pl: l.i });
     }
   });
@@ -619,7 +622,7 @@
       const m = p.job ? ST.wage(p) : pkBase(T, p, C.day), a = Math.max(3, money(m * ST.pkRate(p) * 0.1));
       if (p.can < canMax(T, p)) { if (ST.coarse || T.pds === undefined) { if (h.sav > -1000) ST.mv('h', h, 'c', p, a, 'can'); } else if (p.pk > a) ST.mv('p', p, 'c', p, a, 'can'); }
     }
-    if (on || ad.length < 2 || !ch(0.0012 * (ST.TEST.can || 1))) return;
+    if (on || ad.length < 2 || !ch(0.0012 * (h.sav < 4000 ? 6 : h.sav < 9000 ? 3 : 1) * (ST.TEST.can || 1))) return; // (oftener where money is short)
     for (let i = 0; i < ad.length; i++) {
       const p = ad[i], s = atHome(p, h); if (!s || !(s.drink >= 2 || p.t[TR.honest] < 50)) continue; const c = canWhy(T, p, s, h); if (!(c > 0) || h.sav < 200) continue;
       p.why.can = X.hold(c); ST.mv('h', h, 'c', p, 20 + ri(5) * 10, 'can'); return;
@@ -641,17 +644,22 @@
     { k: 'kin', ok: (h, ad) => { const q = kinFor(ST.T, h, ad[0]); return q ? [46 - (ad[0].t[TR.nerve] - 50) / 3 + ST.aff(ad[0], q) / 8, q] : null; },
       do: (h, ad, mo, q, x, e) => { const T = ST.T, C = ST.C, p = ad[0], amt = 500 + ri(3) * 250; ST.mv('h', HH(q), 'h', h, amt, 'loan'); const l = ev('loan', [q.id, p.id], { m: 1, h: 20, x: { amt: amt, s: 1 }, c: [e] }); X.hold(l); T.D.push({ i: T.D.length, a: q.id, b: p.id, bh: h.i, amt: amt, d: C.day, ev: l, paid: 0, bad: 0 }); X.promise('pay', p, q, l, C.day + 1100, { amt: amt }); ST.bump(p, q, 6, 5); } },
     { k: 'tab', ok: (h, ad) => { const T = ST.T, i = ST.storeOf(T, h, 'grocery'), l = i >= 0 ? T.L[i] : null; return l && l.biz && !l.biz.closed && ST.tabRoom(l, h, 80) ? [ST.C.y < 1980 ? 52 : ST.C.y < 1995 ? 40 : 26, l] : null; }, do: (h, ad, mo, l, x, e) => { x.pl = l.i; ST.tabPut(l, h, 60 + ri(4) * 20, [e]); } },
-    { k: 'overtime', ok: (h, ad) => { const T = ST.T, b = T.L[T.millId].biz; if (!b || b.closed || b.sw || b.stk || !b.shifts) return null; const p = ad.find((q) => q.job && q.job.pl === T.millId && q.job.role !== 'owner' && age(q) < 62); return p ? [44 + p.t[TR.amb] / 5, p] : null; }, do: (h, ad, mo, p) => { ST.mv('in', null, 'h', h, 420, 'overtime'); if (p.bd !== null) p.bd[0] = Math.max(0, p.bd[0] - 50); p.n[0] = Math.max(0, p.n[0] - 10); } },
+    { k: 'overtime', ok: (h, ad) => { const p = millHand(ST.T, ad); return p ? [44 + p.t[TR.amb] / 5, p] : null; }, do: (h, ad, mo, p) => { ST.mv('in', null, 'h', h, 420, 'overtime'); if (p.bd !== null) p.bd[0] = Math.max(0, p.bd[0] - 50); p.n[0] = Math.max(0, p.n[0] - 10); } },
     { k: 'job2', ok: (h, ad) => (h.j2 || !ad.some((p) => ((p.job && p.job.role !== 'owner') || p.st === 'commute') && age(p) < 62) ? null : [24 + ad[0].t[TR.amb] / 3, ad]), do: (h, ad, mo, w, x, e) => { ST.secondJob(h, ad, e); if (h.j2) x.w = h.j2.w; } },
-    { k: 'can', ok: (h, ad) => { const p = ad.find((q) => q.can >= 120); return p ? [90, p] : null; }, do: (h, ad, mo, p, x) => { x.s = 1; x.n = p.can; ST.mv('c', p, 'h', h, p.can, 'can'); delete p.why.can; } },
+    { k: 'can', ok: (h, ad) => { const p = canHere(ad); return p ? [90, p] : null; }, do: (h, ad, mo, p, x) => { x.s = 1; x.n = p.can; ST.mv('c', p, 'h', h, p.can, 'can'); delete p.why.can; } },
     { k: 'less', ok: (h, ad) => [4 + ad[0].t[TR.trad] / 6, null], do: (h, ad, mo, w, x) => { const y = ST.C.y, L = LESS.filter((r) => y >= r[1] && y <= r[2] && (r[0] !== 'heat' || ST.C.m >= 9 || ST.C.m <= 3) && (r[0] !== 'walk' || h.truck) && (r[0] !== 'milk' || h.m.some((i) => age(P(i)) < 12))); x.v = L[ri(L.length)][0]; ST.mv('in', null, 'h', h, 90, 'saved'); } }
   ];
+  const canHere = (ad) => { for (let i = 0; i < ad.length; i++) if (ad[i].can >= 100) return ad[i]; return null; };
+  const millHand = (T, ad) => { const b = T.L[T.millId].biz; if (!b || b.closed || b.sw || b.stk || !b.shifts) return null; for (let i = 0; i < ad.length; i++) { const q = ad[i]; if (q.job && q.job.pl === T.millId && q.job.role !== 'owner' && age(q) < 62) return q; } return null; };
   ST.shortMonth = (h, ad, mo, mem) => {
-    const T = ST.T, C = ST.C; if (h.sav > mo.out * 1.2 || h.sav < -9000 || (h.sm !== undefined && C.day - h.sm < 720) || (mo.inc - mo.out > mo.out * 0.35 && h.sav > 0) || !ch(0.035 * ST.shelfX(h) * (ST.TEST.short || 1))) return; // (a full shelf keeps most of them away: S21-B, D94)
+    const T = ST.T, C = ST.C, bills = mo.out + mo.heat + mo.fuel + mo.med + mo.bank; if (h.sav > bills * 3 || h.sav < -9000 || (h.sm !== undefined && C.day - h.sm < 720)) return;
+    // Less in the bank than the month's bills. A home with somebody on the line at the mill, or with a coffee can in it, comes to the table
+    // sooner, and while there is still something in the bank: there the extra shifts and the can are at hand. (S20-S21 review: in seven towns neither was ever chosen.)
+    const k = canHere(ad) ? 2 : millHand(T, ad) ? 1 : 0; if (h.sav > bills * (k > 1 ? 3 : k ? 1.8 : 1) || (!k && mo.inc - mo.out > mo.out * 0.35 && h.sav > 0) || !ch((k > 1 ? 0.35 : k ? 0.12 : 0.035) * ST.shelfX(h) * (ST.TEST.short || 1))) return; // (a full shelf keeps most of them away: S21-B, D94)
     const c = ST.tightCause(h, mem, ad); if (!c) return;
     let best = null, bv = -1; const can = []; for (let i = 0; i < ST.SHORTWAYS.length; i++) { const w = ST.SHORTWAYS[i], r = w.ok(h, ad, mo); if (!r) continue; const v = r[0] + rnd() * 34; can.push([r[0], w.k]); if (v > bv) { bv = v; best = [w, r[1]]; } }
     const w = best[0], who = best[1] && best[1].hist ? P(best[1].own) : best[1] && best[1].b !== undefined && best[1].hh === h.i ? best[1] : ad[0], kin = w.k === 'kin' ? best[1] : null;
-    const x = { k: w.k, y: c[0], sv: Math.round(h.sav), bl: Math.round(mo.out) }, o = can.filter((r) => r[1] !== w.k && r[1] !== 'can').sort((a, b) => b[0] - a[0]).slice(0, 2).map((r) => r[1]); if (o.length) x.o = o;
+    const x = { k: w.k, y: c[0], sv: Math.round(h.sav), bl: Math.round(bills) }, o = can.filter((r) => r[1] !== w.k && r[1] !== 'can').sort((a, b) => b[0] - a[0]).slice(0, 2).map((r) => r[1]); if (o.length) x.o = o;
     const e = X.hold(ev('shortmonth', kin ? [who.id, kin.id] : [who.id], { m: 2, h: 20, p: h.pl, c: [c[1]], x: x, f: -1 }));
     ST.kset(h, 'sm').sm = C.day; w.do(h, ad, mo, best[1], T.ei[e].x, e);
   };
@@ -707,7 +715,8 @@
     // A quilt for a wedding: made by a mother, a grandmother or an aunt who sews.
     else if (e.k === 'wedding' && e.w.length > 1 && !ST.T.P[e.w[0]].kids.length && ch(0.3)) { const T = ST.T, w = T.P[e.w[0]].sex === 'f' ? T.P[e.w[0]] : T.P[e.w[1]], m = quilter(T, w) || quilter(T, T.P[w.id === e.w[0] ? e.w[1] : e.w[0]]); if (m) ST.makeThing('quilt', w.id, m.id, e.i, 1); }
     // Twenty-five years at one place, and a watch for it.
-    else if (e.k === 'lastshift' && e.x.yrs >= 25) ST.makeThing('gwatch', e.w[0], -1, e.i, 1);
+    // (At the mill, the bank and the school, and not for everybody: S20-S21 review, it had crowded out the family things.)
+    else if (e.k === 'lastshift' && e.x.yrs >= 25) { const l = ST.T.L[e.p], q = l && (l.k === 'mill' || l.k === 'bank' || l.k === 'school'); if (ch(q ? 0.38 : 0.12)) ST.makeThing('gwatch', e.w[0], -1, e.i, 1); }
     else if (!ST.coarse && MOVEK[e.k]) moveDay(ST.T, e);
   });
   const quilter = (T, p) => {
@@ -770,9 +779,12 @@
     w.forEach((q) => { ST.bump(p, q, 3, 3); X.owe(q, p, m); });
   };
   // A piano that won't go through the door stays in the basement for whoever comes next (l.left; ST.settle, sim1.js).
+  const pianoIn = (t, l) => { if (!l || l.k !== 'home' || l.hh.length || l.left) return false; t.at = ['l', ST.C.day, -1, l.i]; ST.kset(l, 'left').left = t.i; return true; };
+  // (Leaving town too, sim2.js; and one that nobody wanted at the estate sale.)
+  ST.pianoStay = (h, l) => { if (!l || l.k !== 'home' || l.left) return; const L = ST.thingsOf(h); for (let i = 0; i < L.length; i++) if (L[i].k === 'piano' && ch(0.65)) { const w = l.hh; if (w.length === 1 && w[0] === h.i) { l.hh = []; pianoIn(L[i], l); l.hh = w; } else pianoIn(L[i], l); break; } };
   ST.pianoMove = (h, old, pl) => {
     const T = ST.T;
-    if (old && old.k === 'home' && old.hh.length <= 1 && !old.left && pl.i !== old.i) { const L = ST.thingsOf(h); for (let i = 0; i < L.length; i++) if (L[i].k === 'piano' && ch(0.4)) { L[i].at = ['l', ST.C.day, -1, old.i]; ST.kset(old, 'left').left = L[i].i; break; } }
+    if (old && pl.i !== old.i) ST.pianoStay(h, old);
     if (pl.k !== 'home' || !pl.left) return; const t = ST.thingOf(pl.left); ST.kdel(pl, 'left'); if (!t || !t.at || t.at[0] !== 'l') return;
     const p = ST.adults(h)[0], from = t.own; if (!p || mineN(T, p.id) >= MINE) { gone(t, -1, 'nobody'); return; } if (from === p.id) { t.at = null; return; }
     ST.giveThing(t, p.id, 7); ev('foundpiano', [p.id], { m: 1, h: 16, p: pl.i, c: [arrivedBy(T, h)], x: thx(t), f: 2 });
@@ -795,16 +807,21 @@
       const amt = Math.max(2, Math.round(x[1] * (0.5 + H('amt', n) * 0.6))); let b = null, bv = -1e9;
       for (let i = 0; i < L.length; i++) { const q = L[i][1], qh = HH(q); if (!qh || qh.sav < amt * 3 + 500 || got[q.id] > 1) continue; let v = L[i][0] * 0.5 + H('want' + n, q.id) * 40 - (got[q.id] ? 25 : 0); for (let j = 0; j < x[2].length; j++) if (q.hb && q.hb[x[2][j]] > 15) v += 35;
         if (x[0] === 'truck') { const qt = ST.veh(qh); if (qt && (qt.c > 35 || qt.c > veh.c)) continue; v += qt ? 10 : 60; } if (x[0] === 'th' && mineN(T, q.id) >= MINE) continue; if (v > bv) { bv = v; b = q; } }
-      if (!b) { if (x[0] === 'th') gone(x[3], -1, 'sale'); return; }
+      if (!b) { if (x[0] === 'th' && !(x[3].k === 'piano' && pianoIn(x[3], T.L[t.pl]))) gone(x[3], -1, 'sale'); return; }
       got[b.id] = (got[b.id] || 0) + 1; ST.mv('h', HH(b), 'out', null, amt, 'estatesale'); it.push(x[0] === 'th' ? ['th', b.id, amt, x[3].i, x[3].k] : [x[0], b.id, amt]);
       if (x[0] === 'th') { if (!sold) sold = [x[3], b]; ST.giveThing(x[3], b.id, 3); } else if (x[0] === 'truck') { const t0 = ST.veh(HH(b)); theirs(HH(b), veh, 5, null, p.id); if (t0) vgone(t0, t0.c < 15 ? 's' : 't'); it[it.length - 1].push(veh.y, veh.mk, veh.i); }
     });
     if (veh) { ST.kset(h, 'truck').truck = null; if (veh.own[veh.own.length - 1][0] === h.i) vgone(veh, veh.c < 15 ? 's' : 't'); } if (!it.length) return;
     const w = p.will ? P(p.will.m) : null, main = w && away.length > 1 && away.indexOf(w) >= 0 ? w : away.length > 1 ? away[0] : null, run = main || L[0][1], tot = it.reduce((a, x) => a + x[2], 0);
     const e = ev('estatesale', [p.id].concat([run.id]), { m: 2, h: 9, p: t.pl, c: [okE(T, t.ev) ? t.ev : p.dEv], x: { it: it, n: tot }, f: 0 });
-    // Somebody who lives away drives in for the one thing they wanted, and it went that morning.
-    if (!sold) return; const late = away.filter((k) => k !== run && ST.aff(k, p) > 20)[0]; if (!late || !ch(0.6)) return;
-    const x = { th: sold[0].i, tk: sold[0].k, by: sold[1].id, fr: p.id }; X.hold(e); const le = X.hold(ev('toolatesale', [late.id, run.id], { m: 2, h: 14, c: [e], x: x, f: -3 }));
+    // Somebody who lives away drives in for the one thing they wanted, and it went that morning. With no child away, a grandchild, a
+    // sister's boy: here in town too, when nobody thought to tell them (x.hr).
+    if (!sold) return; const miss = (k) => k && !k.d && k !== run && k.id !== sold[1].id && !k.jail && !got[k.id] && age(k) >= 20 && (k.aw || (here(k) && k.hh !== sold[1].hh)) && k.hh !== h.i;
+    let late = away.find((k) => miss(k) && ST.aff(k, p) > -10) || null; const own = !!late;
+    if (!late) { const K = []; p.kids.forEach((i) => P(i).kids.forEach((j) => K.push(P(j)))); ST.sibs(p).forEach((i) => { K.push(P(i)); P(i).kids.forEach((j) => K.push(P(j))); }); let bv = 0; K.forEach((k) => { if (!miss(k)) return; const v = ST.aff(k, p) + (k.aw ? 25 : 0) + (ST.kin(p, k) === 'grandchild' ? 20 : 0); if (v > bv) { bv = v; late = k; } }); }
+    let fr = 0; if (!late) { let bv = 40; for (let i = 0; i < T.live.length; i++) { const q = T.P[T.live[i]]; if (!q.r[p.id] || !miss(q)) continue; const v = ST.aff(q, p); if (v > bv) { bv = v; late = q; fr = 1; } } } // (or an old friend)
+    if (!late || !ch(own ? 0.95 : fr ? 0.4 : 0.85)) return;
+    const x = { th: sold[0].i, tk: sold[0].k, by: sold[1].id, fr: p.id }; if (!late.aw) x.hr = 1; X.hold(e); const le = X.hold(ev('toolatesale', [late.id, run.id], { m: 2, h: 14, c: [e], x: x, f: -3 }));
     ST.bump1(late, run, -20, -8); late.why['grudge' + run.id] = le;
   };
   // Old saves (T.v 26): every family thing a home had (h.hl) becomes somebody's own, with the hand it came from; pockets and
@@ -812,10 +829,13 @@
   X.VSTEP[26] = (T) => {
     if (!T.thg) { ST.kset(T, 'thg').thg = []; ST.kset(T, 'thn').thn = 0; }
     const byN = {}; D.THINGK.forEach((k) => { byN[D.THING[k][0]] = k; });
+    // (A family burned out and staying with kin: its own things are on the kin's shelf, listed in the to-do by name and day. They are
+    // that family's, whoever's house they are in: S20-S21 review.)
+    const guest = (h, t) => { const L = T.todo || []; for (let i = 0; i < L.length; i++) { const d = L[i]; if (d.k !== 'rebuild' || !d.m || d.kh !== h.i || !d.hl || d.hl.indexOf(t.n + '|' + t.d) < 0) continue; const m = d.m.filter((j) => h.m.indexOf(j) >= 0), a = m.find((j) => T.day - T.P[j].b >= 6574); if (m.length) return T.P[a != null ? a : m[0]]; } return null; };
     T.H.forEach((h) => {
       const L = h.hl; if (!L) return;
       if (!h.gone && h.m.length) L.forEach((t) => {
-        const head = T.P[h.m.find((i) => T.day - T.P[i].b >= 6574)] || T.P[h.m[0]], own = t.kid != null && h.m.indexOf(t.kid) >= 0 ? t.kid : t.of != null && h.m.indexOf(t.of) >= 0 ? t.of : head.id, f = t.from != null && T.P[t.from] && t.from !== own ? T.P[t.from] : null, hist = f ? [[f.id, t.d, 0], [own, f.d || t.d, 2]] : [[own, t.d, 0]];
+        const head = guest(h, t) || T.P[h.m.find((i) => T.day - T.P[i].b >= 6574)] || T.P[h.m[0]], own = t.kid != null && h.m.indexOf(t.kid) >= 0 ? t.kid : t.of != null && h.m.indexOf(t.of) >= 0 ? t.of : head.id, f = t.from != null && T.P[t.from] && t.from !== own ? T.P[t.from] : null, hist = f ? [[f.id, t.d, 0], [own, f.d || t.d, 2]] : [[own, t.d, 0]];
         T.thn++; T.thg.push({ i: T.thn, k: byN[t.n] || 'chest', own: own, hist: hist });
       });
       ST.kdel(h, 'hl');
@@ -879,7 +899,7 @@
   const blocks = (h, v, e) => {
     const T = ST.T, C = ST.C, l = h.pl >= 0 ? T.L[h.pl] : null, ad = h.gone ? null : ST.adults(h)[0]; if (!l || l.k !== 'home' || l.blk || !ad) return false;
     const x = ST.vehX(v), last = v.wr.length ? v.wr[v.wr.length - 1] : null; let c = okE(T, e) ? e : last && okE(T, last[0]) && C.day - last[1] < 1100 ? last[0] : -1; x.ln = ad.ln;
-    if (c < 0) c = ev('moment', [ad.id], { m: 1, h: 8, x: Object.assign({ t: '{0}’s {v} quit for good on the county road.', c: 'money' }, ST.vehX(v)) });
+    if (c < 0) c = ev('moment', [ad.id], { m: 1, h: 8, c: [last && okE(T, last[0]) ? last[0] : ST.hhRoot(T, h, null)], x: Object.assign({ t: '{0}’s {v} quit for good on the county road.', c: 'money' }, ST.vehX(v)) }); // (an older wreck, else what brought them here)
     ST.kset(l, 'blk').blk = v.i; v.at = ['b', C.day, l.i, C.day + 1100 + ri(4400)];
     ev('onblocks', [ad.id], { m: 1, h: 17, p: l.i, c: [c], x: x }); return true;
   };
@@ -887,14 +907,19 @@
 
   // ---------- Where the old one goes ----------
   const drivesIn = (h) => { for (let i = 0; i < h.m.length; i++) { const p = P(h.m[i]); if (age(p) >= 16 && ST.drives(p)) return true; } return false; };
+  // How many days whoever has it has had it.
+  ST.heldFor = (v) => (v.own.length ? ST.C.day - v.own[v.own.length - 1][1] : 9999);
+  // Who hands it over: whoever it went by, while they live there; else the first grown-up in the house.
+  const seller = (h, v) => { const r = v.own[v.own.length - 1], q = r && r[0] === h.i ? P(r[3]) : null; return q && !q.d && q.hh === h.i ? q.id : nameOn(h); };
   // Whoever in town would take it: no truck, or one that is about done, and the money for it.
   const buyerOf = (T, h, v, price) => {
-    let b = null, bv = -1; for (let i = 0; i < T.H.length; i++) {
-      const o = T.H[i]; if (o.gone || o === h || o.truck === undefined || o.sav < price + 1500 || !o.m.length) continue; const t = o.truck ? ST.vehAt(o.truck.v) : null; if (t && (t.c > 28 || t.c + 20 > v.c || o.sav < price + 4000)) continue;
+    if (ST.heldFor(v) < 365) return null; // (nobody sells on what they bought this year: S20-S21 review)
+    const old = ST.C.y - v.y > 17; let b = null, bv = -1; for (let i = 0; i < T.H.length; i++) {
+      const o = T.H[i]; if (o.gone || o === h || o.truck === undefined || o.sav < price + 1500 || !o.m.length) continue; if (old && o.sav > 7000) continue; /* (they would get a new one: truck(), sim4.js) */ const t = o.truck ? ST.vehAt(o.truck.v) : null; if (t && (t.c > 28 || t.c + 20 > v.c || o.sav < price + 4000)) continue;
       const s = (t ? 0 : 1) + ST.hashK(T.seed, v.i, o.i, ST.C.day); if (s > bv && drivesIn(o)) { bv = s; b = o; }
     } return b;
   };
-  const sellTo = (h, o, v, price, why) => { const t = ST.veh(o); ST.mv('h', o, 'h', h, price, why); theirs(o, v, 3, null, nameOn(h)); if (t) vgone(t, t.c < 15 ? 's' : 't'); };
+  const sellTo = (h, o, v, price, why) => { const t = ST.veh(o); ST.mv('h', o, 'h', h, price, why); theirs(o, v, 3, null, seller(h, v)); if (t) vgone(t, t.c < 15 ? 's' : 't'); };
   // Sold to pay the bills: to somebody in town when there is somebody, else out of town. Gives the event what it needs.
   ST.sellTruck = (h, v) => {
     const T = ST.T, x = ST.vehX(v), o = buyerOf(T, h, v, 1200); ST.kset(h, 'truck').truck = null;
@@ -911,11 +936,11 @@
     if (!h.truck2) for (let i = 0; i < h.m.length; i++) { const p = P(h.m[i]), a = age(p); if (a >= 16 && a < 22 && p.drv > 0 && !p.jail && !p.nodrive && p.pa.some((k) => h.m.indexOf(k) >= 0)) return p; }
     for (let i = 0; i < h.m.length; i++) { const L = P(h.m[i]).kids; for (let j = 0; j < L.length; j++) { const k = P(L[j]), kh = here(k) && !k.jail ? HH(k) : null; if (kh && kh !== h && kh.truck === null && age(k) >= 18 && ST.drives(k)) return k; } } return null;
   };
-  const giver = (h, p) => { for (let i = 0; i < h.m.length; i++) { const q = P(h.m[i]); if (q !== p && (p.pa.indexOf(q.id) >= 0 || (ST.kin(p, q) === 'grandparent'))) return q; } const q = ST.adults(h)[0]; return q && q !== p ? q : null; };
+  const giver = (h, p, v) => { const s = v ? P(seller(h, v)) : null; if (s && s !== p && (p.pa.indexOf(s.id) >= 0 || ST.kin(p, s) === 'grandparent')) return s; for (let i = 0; i < h.m.length; i++) { const q = P(h.m[i]); if (q !== p && (p.pa.indexOf(q.id) >= 0 || (ST.kin(p, q) === 'grandparent'))) return q; } const q = ST.adults(h)[0]; return q && q !== p ? q : null; };
   // h has no more use for v (its pointer is already off it): handed down, sold in town, left on blocks, or gone. cw(): the
   // small event that set it free, made only when it is needed.
   const passOn = (h, v, cw) => {
-    const T = ST.T, p = v.c > 3 ? heirTo(T, h) : null, g = p ? giver(h, p) : null;
+    const T = ST.T, p = v.c > 3 ? heirTo(T, h) : null, g = p ? giver(h, p, v) : null;
     if (g) { handDown(v, p, g, 0, cw()); return; }
     if (v.c >= 20) { const price = 200 + Math.round(v.c) * 18, o = buyerOf(T, h, v, price); if (o) { sellTo(h, o, v, price, 'truck'); return; } }
     if (v.c < 25 && ch(0.25) && blocks(h, v, -1)) return;
@@ -929,15 +954,16 @@
   };
   // Nothing to drive, and money again: a used one from the lot in Milford.
   ST.findTruck = (h) => { if (!drivesIn(h)) return; ST.mv('h', h, 'out', null, 3000, 'truck'); ST.buyTruck(h, ST.C.y - 3 - ri(8), 60 + ri(30), 2); };
-  // Sixteen, and a license (sim10.js): a grandparent's who no longer drives, or is past 80 and hardly does; else the family's own,
+  // Sixteen, and a license (sim10.js): a grandparent's who no longer drives, or is past 80 and hardly does, when nobody else there drives it; else the family's own,
   // when it is old and they can buy the next one. True when there was one.
+  const stillUsed = (gh, g) => { for (let i = 0; i < gh.m.length; i++) { const q = P(gh.m[i]), a = age(q); if (q !== g && a >= 18 && a < 80 && !q.jail && ST.drives(q)) return true; } return false; };
   ST.handCar = (p, c) => {
     const T = ST.T, h = HH(p); if (!h) return false; const lic = okE(T, c) ? c : okE(T, p.bEv) ? p.bEv : 0;
     for (let i = 0; i < p.pa.length; i++) { const a = p.pa[i] >= 0 ? P(p.pa[i]) : null; if (!a) continue; for (let j = 0; j < a.pa.length; j++) {
-      const g = a.pa[j] >= 0 ? P(a.pa[j]) : null, gh = g && here(g) && !g.jail ? HH(g) : null, v = gh && gh !== h ? ST.veh(gh) : null; if (!v || v.c < 8 || !(g.nodrive || age(g) > 80) || (g.sp >= 0 && P(g.sp).hh === g.hh && !P(g.sp).nodrive && age(P(g.sp)) < 80)) continue;
+      const g = a.pa[j] >= 0 ? P(a.pa[j]) : null, gh = g && here(g) && !g.jail ? HH(g) : null, v = gh && gh !== h ? ST.veh(gh) : null; if (!v || v.c < 8 || !(g.nodrive || age(g) > 80) || stillUsed(gh, g)) continue;
       ST.kset(gh, 'truck').truck = null; handDown(v, p, g, lic); return true;
     } }
-    const v = ST.veh(h), par = giver(h, p); if (!v || !par || v.c > 60 || v.c < 5 || h.sav < 9000 || !ch(0.55)) return false;
+    const v = ST.veh(h), par = v ? giver(h, p, v) : null; if (!v || !par || v.c > 60 || v.c < 5 || h.sav < 9000 || !ch(0.55)) return false;
     ST.mv('h', h, 'out', null, 5000, 'truck'); ST.kset(h, 'truck').truck = null; ST.buyTruck(h, ST.C.y - 1 - ri(4), 82 + ri(12), 2); handDown(v, p, par, lic); return true;
   };
   // Once a month: a young person's car goes where they go, and is let go when they have outgrown it.
@@ -1194,7 +1220,7 @@
   // (ST.jarSave, X.hhMoney's jr and jn), a home with nothing left faster; a full shelf (FULL) keeps most short months away.
   // The simulation reads all of it: any change here changes towns, raise ST.SIM.
   {
-  const FULL = ST.JARFULL = 20, JARMAX = 90, QUART = 2.5, WINTER = [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1];
+  const FULL = ST.JARFULL = 14, JARMAX = 90, QUART = 3, WINTER = [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1];
   const keeps = (p, h) => here(p) && !p.d && !p.jail && p.hh === h.i && age(p) < 88 && !(p.ill && p.ill.k !== 'the flu') && !p.out;
   const yardOk = (l) => l.k === 'home' || l.k === 'farm';
   // The garden that is really there: its row, or null when whoever kept it has moved, died or never planted this year. Pure.
@@ -1207,14 +1233,14 @@
     const g = l.gdn; let p = g ? P(g[0]) : null;
     if (g && !keeps(p, h)) {
       let b = null, bv = 0.12; for (let i = 0; i < h.m.length; i++) { const q = P(h.m[i]); if (q === p || age(q) < 18 || !keeps(q, h)) continue; const v = digs(q, C.y) + (q.sp === p.id || q.wid === p.id || q.pa.indexOf(p.id) >= 0 ? 0.1 : 0); if (v > bv) { bv = v; b = q; } }
-      if (b) { g[0] = b.id; if (!(b.sp === p.id || b.wid === p.id || b.pa.indexOf(p.id) >= 0)) { if (C.y - g[2] >= 6 && !l.asp) ST.kset(l, 'asp').asp = [p.id, g[2]]; g[2] = C.y; } }
+      if (b) { g[0] = b.id; if (!(b.sp === p.id || b.wid === p.id || b.pa.indexOf(p.id) >= 0)) { if (C.y - g[2] >= 6 && !l.asp && beds(l, p.id)) ST.kset(l, 'asp').asp = [p.id, g[2]]; g[2] = C.y; } }
       else if (p.hh === h.i && !p.d && !p.jail) return; // (laid up: nothing goes in this year)
-      else { if (C.y - g[2] >= 6) ST.kset(l, 'asp').asp = [p.id, g[2]]; ST.kdel(l, 'gdn'); }
+      else { if (C.y - g[2] >= 6 && beds(l, p.id)) ST.kset(l, 'asp').asp = [p.id, g[2]]; ST.kdel(l, 'gdn'); }
       p = b;
     }
     if (!l.gdn) {
       if (!ch(0.45)) return; let b = null, bv = 0; for (let i = 0; i < h.m.length; i++) { const q = P(h.m[i]); if (age(q) < 21 || !keeps(q, h)) continue; const v = digs(q, C.y); if (v > bv) { bv = v; b = q; } }
-      if (!b || !ch(Math.min(0.9, bv * (h.sav < 1500 ? 1.3 : 1)))) return; p = b;
+      if (!b || !ch(Math.min(0.9, bv * (h.sav < 4000 ? 1.8 : 1)))) return; p = b;
       ST.kset(l, 'gdn').gdn = [p.id, l.k === 'farm' ? 3 : 1 + (ST.hashK(T.seed, l.i, 'plot') < 0.45 ? 1 : 0) + (h.m.length > 4 ? 1 : 0), C.y, 0, 0, -1];
     }
     if (bold(T, p)) { l.gdn[3] = C.y; l.gdn[4] = 0; l.gdn[5] = -1; }
@@ -1223,10 +1249,10 @@
   const summer = (T) => { const w = T.wxl || ''; let r = 0, hot = 0; for (let i = Math.max(0, w.length - 90); i < w.length; i++) { const k = w.charCodeAt(i); if (k === 114 || k === 116) r++; else if (k === 104) hot++; } return clamp((r < 16 ? 0.55 : r < 22 ? 0.8 : r > 45 ? 0.75 : 1) - hot * 0.015, 0.35, 1); };
   ST.gardenYear = summer;
   // The ones who put it up in jars: the old way, less every year. A freezer does it now.
-  const canner = (h, p, y) => { let t = p.t[TR.trad]; for (let i = 0; i < h.m.length; i++) { const q = P(h.m[i]); if (age(q) >= 40 && q.t[TR.trad] > t) t = q.t[TR.trad]; } return clamp(0.3 + (t - 45) / 130 + (1980 - y) / 210 + (h.sav < 1500 ? 0.12 : 0), 0.05, 0.75); };
+  const canner = (h, p, y) => { let t = p.t[TR.trad]; for (let i = 0; i < h.m.length; i++) { const q = P(h.m[i]); if (age(q) >= 40 && q.t[TR.trad] > t) t = q.t[TR.trad]; } return clamp(0.34 + (t - 45) / 120 + (1985 - y) / 230 + (h.sav < 4000 ? 0.32 : 0) + (age(p) > 64 ? 0.1 : 0), 0.06, 0.85); };
   const pick9 = (T, C, h, l) => {
     const g = l.gdn; if (!g || g[3] !== C.y) return; const p = P(g[0]); if (p.d || p.hh !== h.i) return;
-    let n = g[1] * 44 * (0.65 + skill(p) / 160) * summer(T); if (g[4] & 1) n *= 0.55; if (g[4] & 2) n *= 0.6; if (g[4] & 4) n *= 0.8; if (p.ill || p.out) n *= 0.5;
+    let n = g[1] * 52 * (0.65 + skill(p) / 160) * summer(T); if (g[4] & 1) n *= 0.55; if (g[4] & 2) n *= 0.6; if (g[4] & 4) n *= 0.8; if (p.ill || p.out) n *= 0.5;
     const up = Math.min(JARMAX, Math.round((h.jar || 0) * 0.6 + n * canner(h, p, C.y))); if (up > 0) ST.kset(h, 'jar').jar = up; else if (h.jar) ST.kdel(h, 'jar');
     p.n[3] = Math.min(100, p.n[3] + 6); if (p.hb && p.hb.garden && p.hb.garden < 90) p.hb.garden = Math.round((p.hb.garden + 1.5) * 10) / 10;
     // The rest goes over the fence, wanted or not.
@@ -1261,7 +1287,7 @@
   // Once a year: the jars of a home that is gone, and a garden behind a house that is not there or has stood empty.
   ST.hook('year', () => {
     const T = ST.T, y = ST.C.y; for (let i = 0; i < T.H.length; i++) { const h = T.H[i]; if (h.gone && h.jar) ST.kdel(h, 'jar'); }
-    for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.asp && (!yardOk(l) || y - l.asp[1] > 80)) ST.kdel(l, 'asp'); const g = l.gdn; if (!g) continue; if (g[5] > 0 && !T.ei[g[5]]) g[5] = -1; if (!yardOk(l) || (!l.hh.length && y - g[3] > 1)) { if (yardOk(l) && y - g[2] >= 6) ST.kset(l, 'asp').asp = [g[0], g[2]]; ST.kdel(l, 'gdn'); } }
+    for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.asp && (!yardOk(l) || y - l.asp[1] > 80)) ST.kdel(l, 'asp'); const g = l.gdn; if (!g) continue; if (g[5] > 0 && !T.ei[g[5]]) g[5] = -1; if (!yardOk(l) || (!l.hh.length && y - g[3] > 1)) { if (yardOk(l) && y - g[2] >= 6 && beds(l, g[0])) ST.kset(l, 'asp').asp = [g[0], g[2]]; ST.kdel(l, 'gdn'); } }
   });
   // What a month's groceries are lighter by, in dollars and in quarts: a garden in the summer, the shelf in the winter. Pure.
   const JS = [0, 0];
@@ -1272,6 +1298,8 @@
   };
   ST.jarEat = (h, n) => { const k = (h.jar || 0) - n; if (k > 0) ST.kset(h, 'jar').jar = k; else ST.kdel(h, 'jar'); };
   // How much less likely a month comes up short with a full shelf (ST.shortMonth above).
+  // One gardener in five put in asparagus, and it outlives them (no dice).
+  const beds = (l, i) => ST.hashK(ST.T.seed, l.i, i, 'asp') < 0.2;
   ST.shelfX = (h) => (WINTER[ST.C.m] && h.jar >= FULL ? 0.3 : 1);
   // And a way through one, for a shelf that is not full: nothing but what is in the jars.
   ST.SHORTWAYS.push({ k: 'jars', ok: (h, ad) => (WINTER[ST.C.m] && h.jar >= 8 ? [48 + ad[0].t[TR.trad] / 6, h] : null), do: (h, ad, mo, w, x) => { x.n = Math.min(h.jar, 14); ST.jarEat(h, x.n); ST.mv('in', null, 'h', h, 70, 'saved'); } });
@@ -1337,15 +1365,15 @@
     }
     if (h.sick && !okEv(T, h.ev)) h.ev = -1;
     // Letting them go: after a sickness with little in the till; too old for five in the morning with nobody after them; or years
-    // of milk that brings less than the feed.
-    const sick = h.sick && C.day - h.sick < 900 && b.cash < 9000 ? 0.05 : 0, old = age(o) >= 66 && h.k === 'dairy' ? 0.006 : 0, low = h.k === 'dairy' && (b.red >= 4 || ST.farmDebt(l) > 0.6 * ST.landV(l)) && ST.WY(C.y).milk < 0.9 ? 0.012 : 0, u = (sick + old + low) * (ST.TEST.herdsale || 1);
-    if (u && ch(u)) ST.herdSale(l, [HH(o) ? HH(o).why.land : -1, dry ? ST.dryEv(T) : -1, sick ? -1 : T.econ.rec, sick ? -1 : start(T, l, o)], 0);
+    // of milk that brings less than the feed (x.lo: a few small dairies quit it even with money in the bank).
+    const cheap = h.k === 'dairy' && ST.WY(C.y).milk < 0.9, sick = h.sick && C.day - h.sick < 900 && b.cash < 9000 ? 0.08 : 0, old = age(o) >= 66 ? (h.k === 'dairy' ? 0.02 : 0.008) : 0, low = !cheap ? 0 : b.red >= 4 || ST.farmDebt(l) > 0.6 * ST.landV(l) ? 0.04 : 0.005, other = !(sick + old + low) || T.L.some((q) => q !== l && q.biz && !q.biz.closed && q.biz.hd), u = (sick + old * (other ? 1 : 0.4) + low * (other ? 1 : 0.3)) * (ST.TEST.herdsale || 1); // (the last herd in town holds on longer)
+    if (u && ch(u)) { const e = ST.herdSale(l, [HH(o) ? HH(o).why.land : -1, dry ? ST.dryEv(T) : -1, sick ? -1 : T.econ.rec, sick ? -1 : start(T, l, o)], 0); if (e > 0 && low && !sick && !old) T.ei[e].x.lo = 1; }
   };
   // The hard weather of the last months, or -1.
   const HARD = { blizzard: 1, coldsnap: 1, flood: 1, heatwave: 1, tornado: 1 }, lately = (T, from) => { for (let i = T.E.length - 1; i >= 0 && T.E[i].d > from; i--) if (HARD[T.E[i].k]) return T.E[i].i; return -1; };
   // A barn that stood empty: a younger farmer with something in the till buys a few head at the sale barn in Milford.
   const restock = (T, l, o, C) => {
-    if (l.biz.cash < 12000 || age(o) > 55 || ST.dryY(T) === C.y || !ch(0.06)) return; const h = herdOf(T, l, C.y, 0.35); if (!h) return; ST.kset(l.biz, 'hd').hd = h; ST.placesChanged();
+    if (l.biz.cash < 12000 || age(o) > 60 || ST.dryY(T) === C.y || !ch(T.L.some((q) => q.biz && !q.biz.closed && q.biz.hd) ? 0.06 : 0.35)) return; /* (sooner in a town with no herd left) */ const h = herdOf(T, l, C.y, 0.35); if (!h) return; ST.kset(l.biz, 'hd').hd = h; ST.placesChanged();
     ST.mv('b', l, 'out', null, h.n * LEFT[h.k], 'herdbought'); X.dbAdd(l, 'o', h.n * LEFT[h.k]); if (!ST.coarse) ev('moment', [o.id], { m: 1, h: 15, p: l.i, c: [start(T, l, o)], x: { t: '{0} came home from the sale barn in Milford with ' + h.n + ' head of cattle and stood looking at them until dark.', c: 'work' }, f: 1 });
   };
   // Calving: one night in the first half of March the light in the barn stays on. (ST.awake, sim8.js: who is up.)

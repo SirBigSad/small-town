@@ -76,7 +76,7 @@
   // The garden behind a house (S21-B, D94), and how the woods are doing, on the Town tab (D58).
   UI.gardenCard = (A, l) => {
     const g = ST.gardenOf && (l.k === 'home' || l.k === 'farm') ? W.garden(l) : null; if (!g) return '';
-    return ST.LOOK.label('The garden') + '<div class="card gardencard">' + (g.p ? '<div class="ctext">' + esc(g.t).replace('kept by ' + esc(g.p.fn), 'kept by ' + btn('person', g.p.id, 'nm', esc(g.p.fn))) + '</div>' : '') + g.rows.map((t, i) => '<div class="krow">' + (g.ev && !i ? btn('event', g.ev, 'nm', esc(t)) : esc(t)) + '</div>').join('')
+    return ST.LOOK.label(g.p ? 'The garden' : 'In the yard') + '<div class="card gardencard">' + (g.p ? '<div class="ctext">' + esc(g.t).replace('kept by ' + esc(g.p.fn), 'kept by ' + btn('person', g.p.id, 'nm', esc(g.p.fn))) + '</div>' : '') + g.rows.map((t, i) => '<div class="krow">' + (g.ev && !i ? btn('event', g.ev, 'nm', esc(t)) : esc(t)) + '</div>').join('')
       + (g.asp ? '<div class="krow">' + btn('person', g.asp.p.id, 'nm', esc(g.asp.t)) + '</div>' : '') + '</div>';
   };
   UI.woods = (A) => {
@@ -94,12 +94,13 @@
       else if (s.k === 'lights') for (let i = 0; i < 6; i++) g += '<circle cx="' + (x + 7 + i * (w - 14) / 5) + '" cy="' + (y + (i % 2 ? 1.6 : 0)) + '" r="1.7" fill="' + ['#E0605E', '#7FB2FF', '#E7C47F', '#6FBF73'][i % 4] + '"/>';
       else if (s.k === 'tarp') g += '<path d="M' + (x + w * 0.42) + ' ' + (y - 3) + 'h' + (w * 0.36).toFixed(1) + 'l3 6h-' + (w * 0.36 + 4).toFixed(1) + 'z" fill="#3E7BD6"/>';
       else if (s.k === 'hoop') g += '<g transform="translate(' + (x + w - 4) + ' ' + (b - 17) + ')"><rect x="0" y="0" width="7" height="5" fill="' + (s.x ? '#7A6A58' : '#F2EBD6') + '"/><path d="M3.5 5v11" stroke="' + (s.x ? '#7A6A58' : '#B9C7BE') + '" stroke-width="1.3"/><path d="M1.2 5.4h4.6" stroke="' + (s.x ? '#8A4B2A' : '#E5813C') + '" stroke-width="1.6"/></g>';
-      else if (s.k === 'blocks') { const v = ST.vehAt(s.x); g += '<g transform="translate(' + (x + 3) + ' ' + (b - 8) + ')"><path d="M0 6V3h3l1.5-3h4L10 3h5v3z" fill="' + CARC[v ? v.col : 6] + '"/><path d="M2 6v2.4M12.5 6v2.4" stroke="#8C8C84" stroke-width="2.2"/></g>'; }
+      // (Under the name and over the head count, right of the garden; a little lower beside a shop sign: S20-S21 review.)
+      else if (s.k === 'blocks') { const v = ST.vehAt(s.x); g += '<g class="blk" transform="translate(' + (x + 22) + ' ' + (y + (l.side ? 21 : 16)) + ')"><path d="' + (ST.isCar(v) ? 'M0 6V3h3l1.5-3h4L10 3h5v3z' : 'M0 6V2.6h7L8.5 0h3L13 3h2v3z') + '" stroke="rgba(255,255,255,.4)" stroke-width=".5" fill="' + CARC[v ? v.col : 6] + '"/><path d="M2 6v2.4M12.5 6v2.4" stroke="#8C8C84" stroke-width="2.2"/></g>'; }
       else if (s.k === 'ramp') g += '<path d="M' + (x + w * 0.3) + ' ' + (b + 5) + 'h15v-5z" fill="#B9A37C"/>';
       else if (s.k === 'sale') g += '<g transform="translate(' + (x + 6) + ' ' + (b - 9) + ')"><rect width="9" height="6" rx="1" fill="#F2EBD6"/><path d="M4.5 6v6" stroke="#F2EBD6" stroke-width="1.2"/></g>';
     });
-    // A garden, from planting to the last of it (S21-B, D94): three rows of green, brown before it comes up.
-    { const c = ST.ymd(now.day), q = c.m > 3 && c.m < 10 ? ST.gardenOf(l, c.y) : null; if (q) for (let i = 0; i < 3; i++) g += '<path class="plot" d="M' + (x + 3) + ' ' + (b - 3 - i * 3.4).toFixed(1) + 'h' + (6 + q[1] * 5) + '" stroke="' + (c.m < 5 ? '#7A5B3C' : '#5FA05A') + '" stroke-width="1.7" stroke-dasharray="2 1.2"/>'; }
+    // A garden, from planting to the last of it (S21-B, D94): three rows of green, brown before it comes up. Between the name and the head count, so neither is covered.
+    { const c = ST.ymd(now.day), q = c.m > 3 && c.m < 10 ? ST.gardenOf(l, c.y) : null; if (q) for (let i = 0; i < 3; i++) g += '<path class="plot" d="M' + (x + 5) + ' ' + (y + 16.5 + i * 3.2).toFixed(1) + 'h' + (3 + q[1] * 4) + '" stroke="' + (c.m < 5 ? '#7A5B3C' : '#5FA05A') + '" stroke-width="1.7" stroke-dasharray="2 1.2"/>'; }
     return g ? '<g class="yard" aria-hidden="true">' + g + '</g>' : '';
   };
   // Smoke from the chimneys in the cold months, so a house without any is easy to see.
@@ -360,7 +361,7 @@
     return h;
   };
   // Things with a past (S20-B, D89): rows for a person or a house, and the page of one thing with everybody who had it.
-  UI.thingRows = (L, house) => (L.length ? ST.LOOK.label(house ? 'Things with a past' : 'Things') + '<div class="list boxed">' + L.map((t) => ST.LOOK.row({ act: 'thing', arg: t.i, icon: 'star', title: esc(W.thingName(t)), sub: esc((house ? P(t.own).fn + '’s. ' : '') + W.thingHow(t, t.hist.length - 1)) })).join('') + '</div>' : '');
+  UI.thingRows = (L, house) => (L.length ? ST.LOOK.label(house ? 'Things with a past' : 'Things') + '<div class="list boxed">' + ((N) => L.map((t, i) => ST.LOOK.row({ act: 'thing', arg: t.i, icon: 'star', title: esc(N[i]), sub: esc((house ? P(t.own).fn + '’s. ' : '') + W.thingHow(t, t.hist.length - 1)) })).join(''))(W.thingNames(L)) + '</div>' : '');
   UI.thingsCard = (A, p) => {
     const L = (ST.T.thg || []).filter((t) => t.own === p.id && t.at && t.at[0] === 'p');
     return UI.thingRows(W.things(p).map((x) => x.t)) + L.map((t) => '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(W.pawnW(t)) + '</p>' + (ST.T.ei[t.at[2]] ? btn('event', t.at[2], 'strainwhy', 'Why') : '') + '</div>').join('');
@@ -368,7 +369,7 @@
   UI.thing = (A) => {
     W.use(A); const T = ST.T, LOOK = ST.LOOK, t = ST.thingOf(+A.V.arg); if (!t) return LOOK.topbar({ back: true, eye: 'Things', title: 'Gone' }) + '<div class="note">Nobody has it any more, and nobody remembers where it went.</div>';
     const pw = t.at && t.at[0] === 'p', now = pw ? 'With ' + ST.full(P(t.own)) : W.thingNow(t), per = (p, sub) => LOOK.row({ act: 'person', arg: p.id, face: LOOK.face(p, 40, { ring: false }), title: esc(ST.full(p)), sub: esc(sub) });
-    let h = LOOK.topbar({ back: true, eye: 'A thing with a past', title: W.thingName(t), small: W.thingName(t).length > 16 }) + '<div class="card"><p class="ctext ink">' + esc(now) + '.</p>' + (t.ev > 0 && T.ei[t.ev] ? btn('event', t.ev, 'strainwhy', 'The day it was given') : '') + '</div>';
+    let h = LOOK.topbar({ back: true, eye: 'A thing with a past', title: W.thingName(t), small: W.thingName(t).length > 16 }) + '<div class="card"><p class="ctext ink">' + esc(/\.$/.test(now) ? now : now + '.') + '</p>' + (t.ev > 0 && T.ei[t.ev] ? btn('event', t.ev, 'strainwhy', 'The day it was given') : '') + '</div>';
     if (pw) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(W.pawnW(t)) + '</p></div>'; else if (t.at && T.ei[t.at[2]] && !(T.ei[t.at[2]].x && T.ei[t.at[2]].x.s)) h += btn('event', t.at[2], 'wide', 'What happened to it');
     const old = ST.heirHands(t);
     h += LOOK.label('Who has had it') + '<div class="list boxed">' + old.map((p) => per(p, 'Most likely, before ' + ST.year(t.hist[0][1]) + ' or so')).join('') + t.hist.map((r, n) => per(P(r[0]), W.thingHow(t, n))).join('') + '</div>';
@@ -378,15 +379,17 @@
   // The page of one car or truck (S20-C, D88): what it looks like, who has had it, and what happened to it.
   UI.vehPic = (v) => {
     const m = ST.vehMark(v, ST.year(ST.T.day)), c = CARC[v.col], up = v.at && v.at[0] === 'b', wh = (x) => (up ? '<rect x="' + (x - 7) + '" y="52" width="14" height="14" fill="#8C8C84"/><path d="M' + (x - 7) + ' 59h14" stroke="#6E6E68" stroke-width="1"/>' : '<circle cx="' + x + '" cy="56" r="10" fill="#1B211E"/><circle cx="' + x + '" cy="56" r="4.5" fill="#A9B0AB"/>');
+    // A car, or a truck (D.CARMK).
+    if (ST.isCar(v)) return '<svg viewBox="0 0 160 72" width="160" height="72" aria-hidden="true" style="display:block;margin:0 auto 6px"><path d="M8 53V39q0-5 6-6l22-3 17-13q3-2 7-2h34q5 0 8 3l15 13 24 4q9 2 9 8v10z" fill="' + c + '" stroke="rgba(0,0,0,.35)" stroke-width="1"/><path d="M45 30l12-10q2-1 5-1h13v11zM79 19h14q4 0 6 2l10 9H79z" fill="#BFD6DE"/><path d="M77 32h34v19H77z" fill="' + (m && m[0] === 0 ? CARC[m[1]] : c) + '" stroke="rgba(0,0,0,.35)" stroke-width="1"/><path d="M82 36h6" stroke="#E9E6DB" stroke-width="2"/><rect x="144" y="39" width="5" height="4" rx="1" fill="#F2E3A0"/><rect x="8" y="38" width="3" height="5" fill="#A33"/>' + (m && (m[0] === 2 || m[0] === 5) ? '<path d="M126 35l6 4 5-3M18 38l6 3" stroke="rgba(0,0,0,.45)" stroke-width="1.6" fill="none"/>' : '') + wh(36) + wh(126) + '</svg>';
     return '<svg viewBox="0 0 160 72" width="160" height="72" aria-hidden="true" style="display:block;margin:0 auto 6px"><path d="M10 52V34h62l12-18h30q5 0 8 5l9 13h14q6 0 6 6v12z" fill="' + c + '" stroke="rgba(0,0,0,.35)" stroke-width="1"/><path d="M89 34l9-13h16l9 13z" fill="#BFD6DE"/><path d="M84 34h42v17H84z" fill="' + (m && m[0] === 0 ? CARC[m[1]] : c) + '" stroke="rgba(0,0,0,.35)" stroke-width="1"/><path d="M89 40h6" stroke="#E9E6DB" stroke-width="2"/><rect x="146" y="39" width="5" height="5" rx="1" fill="#F2E3A0"/><rect x="10" y="38" width="3" height="6" fill="#A33"/>' + (m && (m[0] === 2 || m[0] === 5) ? '<path d="M129 37l6 5 5-4M16 40l5 4" stroke="rgba(0,0,0,.45)" stroke-width="1.6" fill="none"/>' : '') + wh(38) + wh(134) + '</svg>';
   };
   UI.vehicle = (A) => {
     W.use(A); const T = ST.T, LOOK = ST.LOOK, v = ST.vehAt(+A.V.arg); if (!v) return LOOK.topbar({ back: true, eye: 'Cars and trucks', title: 'Gone' }) + '<div class="note">Long gone. Nobody remembers where it went.</div>';
-    const nm = W.vehName(v), hits = W.vehHits(v), run = W.vehRun(v), h0 = T.H[v.own[v.own.length - 1][0]], l = v.at && v.at[0] === 'b' ? T.L[v.at[2]] : null;
-    let h = LOOK.topbar({ back: true, eye: cap(ST.D.COLORS[v.col]) + ' · ' + v.y, title: nm, small: nm.length > 16 }) + '<div class="card">' + UI.vehPic(v) + '<p class="ctext ink">' + esc(W.vehSum(v)) + '</p>' + kv(v.at ? 'On the clock' : 'On the clock now', 'About ' + ST.num(Math.max(1, Math.round(v.mi / 1000)) * 1000) + ' miles') + (run ? kv('How it runs', run) : '') + '</div>';
+    const hits = W.vehHits(v), run = W.vehRun(v), h0 = T.H[v.own[v.own.length - 1][0]], l = v.at && v.at[0] === 'b' ? T.L[v.at[2]] : null;
+    let h = LOOK.topbar({ back: true, eye: cap(ST.D.COLORS[v.col]) + ' · ' + v.y, title: 'The ' + ST.yrMk(v) }) + '<div class="card">' + UI.vehPic(v) + '<p class="ctext ink">' + esc(W.vehSum(v)) + '</p>' + kv(v.at ? 'On the clock' : 'On the clock now', 'About ' + ST.num(Math.max(1, Math.round(v.mi / 1000)) * 1000) + ' miles') + (run ? kv('How it runs', run) : '') + '</div>';
     h += l ? btn('place', l.i, 'wide', LOOK.icon('home', 'sm') + 'The house it sits behind') : !v.at && !h0.gone ? btn('hh', h0.i, 'wide', LOOK.icon('home', 'sm') + 'The ' + esc(ST.hhName(h0)) + ' household') : '';
     if (hits.length) h += LOOK.label('What it has been through', hits.length) + '<div class="card">' + hits.map((x) => '<div class="kv"><span>' + (x.ev > 0 ? btn('event', x.ev, 'nm', esc(x.t)) : esc(x.t)) + '</span><b>' + x.y + '</b></div>').join('') + '</div>';
-    return h + LOOK.label('Who has had it') + '<div class="list boxed">' + v.own.map((r, n) => (P(r[3]) ? LOOK.row({ act: 'person', arg: r[3], face: LOOK.face(P(r[3]), 40, { ring: false }), title: esc(ST.full(P(r[3]))), sub: esc(W.vehOwner(v, n)) }) : '')).join('') + '</div>';
+    return h + LOOK.label('Who has had it') + (v.own.length > 5 && v.own[1][4] !== v.own[0][3] ? '<p class="hint">Others had it between the first name and the second.</p>' : '') + '<div class="list boxed">' + v.own.map((r, n) => (P(r[3]) ? LOOK.row({ act: 'person', arg: r[3], face: LOOK.face(P(r[3]), 40, { ring: false }), title: esc(ST.full(P(r[3]))), sub: esc(W.vehOwner(v, n)) }) : '')).join('') + '</div>';
   };
   // ---------- the paper trail (S20-C, D91) ----------
   const paper = (o) => '<div class="eye">' + esc(o.eye) + '</div><h2>' + esc(o.title) + '</h2><div class="card">' + o.lines.map((t) => '<p class="ctext ink">' + esc(t) + '</p>').join('') + '</div>'
@@ -396,14 +399,15 @@
   // At Christmas: the letter this household sent to everybody it knows.
   UI.xmasRow = (A, h, now) => { const c = ST.ymd(now.day), y = c.m === 0 && c.d < 7 ? c.y - 1 : c.m === 11 && c.d > 9 ? c.y : 0, o = y && ST.Z ? ST.Z.xmas(ST.T, h, y) : null; return !o || o.none ? '' : btn('papers', 'x:' + h.i + ':' + y, 'wide', ST.LOOK.icon('note', 'sm') + 'Papers: the Christmas letter'); };
   // What sold at an estate sale, and to whom (S20-B, D93).
-  UI.estateCard = (A, e) => ST.LOOK.label('What sold', e.x.it.length) + '<div class="card">' + e.x.it.map((r) => '<div class="kv"><span>' + (r[0] === 'truck' && r[5] && ST.vehAt(r[5]) ? btn('vehicle', r[5], 'nm', esc(ST.estW(r))) : r[0] === 'th' && ST.thingOf(r[3]) ? btn('thing', r[3], 'nm', esc(ST.estW(r))) : esc(ST.estW(r))) + ' <span class="mut">to</span> ' + btn('person', r[1], 'nm', esc(ST.full(P(r[1])))) + '</span><b>' + esc(ST.cash(r[2], e.d)) + '</b></div>').join('') + kv('In all', esc(ST.cash(e.x.n, e.d))) + '</div>';
+  const soldW = (e) => { const R = e.x.it.filter((r) => r[0] === 'th' && ST.thingOf(r[3])), N = W.thingNames(R.map((r) => ST.thingOf(r[3])), (t) => ST.estW(['th', 0, 0, 0, t.k])); return (r) => (R.indexOf(r) >= 0 ? N[R.indexOf(r)] : ST.estW(r)); };
+  UI.estateCard = (A, e, nm = soldW(e)) => ST.LOOK.label('What sold', e.x.it.length) + '<div class="card">' + e.x.it.map((r) => '<div class="kv"><span>' + (r[0] === 'truck' && r[5] && ST.vehAt(r[5]) ? btn('vehicle', r[5], 'nm', esc(ST.estW(r))) : r[0] === 'th' && ST.thingOf(r[3]) ? btn('thing', r[3], 'nm', esc(nm(r))) : esc(ST.estW(r))) + ' <span class="mut">to</span> ' + btn('person', r[1], 'nm', esc(ST.full(P(r[1])))) + '</span><b>' + esc(ST.cash(r[2], e.d)) + '</b></div>').join('') + kv('In all', esc(ST.cash(e.x.n, e.d))) + '</div>';
   // The kitchen-table month (S20-B, D90): on the page of a household somebody you follow lives in.
   UI.monthCard = (A, h) => {
     const T = ST.T, o = ST.Z && ST.Z.month && (T.follow || []).some((i) => P(i) && P(i).hh === h.i) ? ST.Z.month(T, h, T.day) : null; if (!o || o.none) return '';
     return ST.LOOK.label('The kitchen-table month') + '<div class="card monthcard">' + kv('Coming in, ' + MONTHS[o.m], esc(ST.cash(o.inc, T.day))) + o.lines.map((r) => kv(esc(r[1]), esc(ST.cash(r[2], T.day)))).join('') + '<p class="ctext ink">' + esc(o.left >= 0 ? 'That leaves ' + ST.cash(o.left, T.day) + '.' : 'That is ' + ST.cash(-o.left, T.day) + ' more than came in.') + '</p>' + (o.bill ? '<p class="ctext">' + esc(ST.text(T.ei[o.bill])) + '</p>' : '') + (o.short ? btn('event', o.short, 'strainwhy', 'The month that came up short') : '') + '</div>';
   };
   // The kitchen table, on a short month's page (D90).
-  UI.shortCard = (A, e) => { const o = W.shortRows(e); return ST.LOOK.label('At the kitchen table') + '<div class="card shortcard">' + kv('In the bank', esc(o.bank)) + kv('The month’s bills', esc(o.bills)) + (o.other ? '<p class="ctext">' + esc(o.other) + '</p>' : '') + (o.cost ? '<p class="ctext ink">' + esc(o.cost) + '</p>' : '') + '</div>'; };
+  UI.shortCard = (A, e) => { const o = W.shortRows(e); return ST.LOOK.label('At the kitchen table') + '<div class="card shortcard">' + kv('In the bank', esc(o.bank)) + kv('The month’s bills', esc(o.bills)) + (o.left ? '<p class="ctext">' + esc(o.left) + '</p>' : '') + (o.other ? '<p class="ctext">' + esc(o.other) + '</p>' : '') + (o.cost ? '<p class="ctext ink">' + esc(o.cost) + '</p>' : '') + '</div>'; };
   UI.lateCard = (A, l) => { const T = ST.T, lp = l.biz && l.biz.lp, e = lp ? T.ei[lp[0]] : null; return !e || l.biz.closed || T.day - lp[1] > 60 ? '' : '<div class="card"><p class="ctext ink">' + (T.day < lp[2] ? 'Paychecks here are late. The money is promised for ' + esc(ST.dateStr(lp[2])) + '.' : 'Paychecks here came a week late on ' + esc(ST.dateStr(lp[2])) + '.') + '</p>' + btn('event', e.i, 'strainwhy', 'Why') + '</div>'; };
   UI.payCard = (A, l) => UI.lateCard(A, l) + payMind(l);
   const payMind = (l) => { const y = ST.payroll(l), o = l.own >= 0 ? P(l.own) : null; return y && o ? '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc('On ' + o.fn + '’s mind: ' + W.payLine(y).replace(/^P/, 'p')) + '</p>' + (l.biz.cut ? '<p class="ctext">Everybody has a day less a week until the money is back.</p>' : '') + '</div>' : l.biz.cut && !l.biz.closed ? '<div class="card"><p class="ctext">Everybody here has worked a day less a week since ' + esc(ST.dateStr(l.biz.cut)) + '.</p></div>' : ''; };

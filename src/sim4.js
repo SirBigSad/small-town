@@ -751,7 +751,7 @@
     t.c -= (0.5 + rnd()) * (com ? 1.2 : 0.95) * (ST.stCd && h.pl >= 0 && ST.stCd(T.L[h.pl].st) < 30 ? 1.4 : 1); // a bad street wears a truck out (S3-C)
     if (rnd() < (100 - t.c) / 1100) { const cost = 250 + ri(8) * 100; ST.mv('h', h, 'out', null, cost, 'truck'); if (g) { ST.mv('in', null, 'b', g, cost * 0.7, 'truck'); ST.kset(g.biz, 'rin').rin = (g.biz.rin || 0) + Math.round(cost * 0.7); X.shopIn(g, cost * 0.7); } else T.leak += cost; t.c += 8; if (ad && ch(0.4)) mom([ad.id], '{0}’s {v} broke down on the county road.', 'money', { v: t }); }
     t.c = Math.round(t.c * 100) / 100;
-    if ((t.c < 12 || C.y - t.y > 19) && h.sav > 7000) { ST.mv('h', h, 'out', null, 5000 + ri(5) * 1000, 'truck'); ST.tradeUp(h, t, ad); }
+    if ((t.c < 12 || (C.y - t.y > 19 && ST.heldFor(t) > 1095)) && h.sav > 7000) { ST.mv('h', h, 'out', null, 5000 + ri(5) * 1000, 'truck'); ST.tradeUp(h, t, ad); }
     else if (ST.medAhead && h.sav < 1.5 * ST.medAhead(h) && ad && ST.medOf(h) > 0 && ch(0.3)) {
       // The doctor bills (S7-B, R41): when what is put by is under one and a half times the bills still to come, the truck goes to pay
       // them ('medbills', citing the diagnosis).

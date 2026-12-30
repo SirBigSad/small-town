@@ -37,7 +37,7 @@
     wedyr: { v: 0.01, note: 'engagement chance added per year of courting', moves: ['wed', 'afm-m', 'afm-f'] },
     wedMin: { v: 18, note: 'the youngest an ordinary engagement comes (S8-D; at 16 or 17 only with a baby coming, S8-A)', moves: ['afm-m', 'afm-f', 'afb'] },
     wedYoung: { v: [[0, 3.6, 23], [1970, 3.2, 23], [1980, 2, 23], [1990, 1.2, 23], [2000, 0.8, 23], [2010, 0.6, 23]], note: 'how much readier a pair under 23 is to get engaged than an older one, by the years: [from year, times, under this age] (S8-D, Y5)', moves: ['afm-m', 'afm-f', 'afb', 'ms-never', 'wed'] },
-    firstGap: { v: [[0, 3.2], [1974, 2.2], [1979, 1.6], [1985, 1.2], [1995, 1], [2010, 0.8]], note: 'the first child in the first 18 months of a marriage comes this much sooner, by the years: [from year, times] (S8-D, Y5)', moves: ['afb', 'tfr', 'birth'] },
+    firstGap: { v: [[0, 4.2], [1974, 2.2], [1979, 1.6], [1985, 1.2], [1995, 1], [2010, 0.8]], note: 'the first child in the first 18 months of a marriage comes this much sooner, by the years: [from year, times] (S8-D, Y5)', moves: ['afb', 'tfr', 'birth'] },
     space: { v: [[0, 1.8], [3.5, 0.8], [6, 0.35]], note: 'the next child comes sooner in the first years after the last one, and seldom late: [years since the last, times] (S8-D, Y5)', moves: ['space', 'tfr', 'birth'] },
     single: { v: [[0, 0.03], [1955, 0.05], [1970, 0.08], [1985, 0.13], [2000, 0.16]], note: 'the share who are never the marrying kind, by the year they were born: [from year, share] (S8-D, Y5)', moves: ['nm45-m', 'nm45-f', 'ms-never', 'ms-married', 'wed'] },
     mourn: { v: 270, note: 'days before someone widowed starts seeing anyone (S8-D, Y6)', moves: ['rare-rewed90', 'ms-widowed'] },

@@ -889,20 +889,20 @@
     if (T.deer === undefined) return -1; const x = T.deer / HERD; ST.kset(T, 'deer').deer = Math.max(100, T.deer - Math.round(hunters.length * 0.8 * x + 9 * x));
     let b = T.buck; if (!b || b[3]) { if ((b && C.day - b[3] < 1400) || !ch(0.12 * x)) return -1; let n = ri(D.BUCKN.length); if (b && n === b[0]) n = (n + 1) % D.BUCKN.length; b = [n, C.y - 4 - ri(2), 0, 0, -1, -1]; ST.kset(T, 'buck').buck = b; }
     const u = rnd(); b[2] += Math.min(6, Math.floor(hunters.length * (0.1 + u * 0.35) + 0.4));
-    if (b[4] < 0) { if (b[2] >= 5) { b[4] = X.hold(ev('bigbuck', [], { m: 2, h: 18, c: [e], x: { n: b[0], s: b[2] } })); T.ei[e].x.u = 1; } return -1; }
+    if (b[4] < 0) { if (b[2] >= 5) { b[4] = X.hold(ev('bigbuck', [], { m: 2, h: 18, c: [e], x: { n: b[0], sn: b[2] } })); T.ei[e].x.u = 1; } return -1; }
     if (!okE(T, b[4])) b[4] = -1;
     if (!ch(clamp(0.04 + hunters.length * 0.006 + (C.y - b[1] - 5) * 0.012, 0.03, 0.2) * (ST.TEST.bigbuck || 1))) return -1;
     b[3] = C.day; b[5] = best.id; return b[0];
   };
   // He got him: on record, and in the memory of everybody who was up there (sim4.js lore(): a legend one day).
   ST.buckShot = (T, C, hunters, best, e) => {
-    const b = T.buck, k = X.hold(ev('bigbuck', [best.id], { m: ST.coarse ? 2 : 3, h: 8, c: [b[4], e], x: { n: b[0], s: b[2], e: 'shot', y: C.y - b[1] - 4 }, f: 3 })); T.ei[e].x.u = 1;
+    const b = T.buck, k = X.hold(ev('bigbuck', [best.id], { m: ST.coarse ? 2 : 3, h: 8, c: [b[4], e], x: { n: b[0], sn: b[2], e: 'shot', y: C.y - b[1] - 4 }, f: 3 })); T.ei[e].x.u = 1;
     best.rep = clamp(best.rep + 4, -100, 100); ST.mem(best, k, 3); for (let i = 0; i < hunters.length; i++) if (hunters[i] !== best) ST.mem(hunters[i], k, 1); return k;
   };
   ST.TODO.buckdied = (t) => {
     const T = ST.T, C = ST.C, b = T.buck; if (!b || b[3] || b[4] !== t.b || !okE(T, t.b)) return; let q = null, v = 15;
     for (let i = 0; i < T.live.length; i++) { const p = P(T.live[i]); if (!p.hb || !(p.hb.hunt > v) || age(p) < 18 || p.jail || p.ill || p.out) continue; v = p.hb.hunt; q = p; }
-    b[3] = C.day; const e = X.hold(ev('bigbuck', q ? [q.id] : [], { m: 2, h: 10, c: [t.b], x: { n: b[0], s: b[2], e: 'died', y: C.y - b[1] - 4 }, f: 0 })); if (q) ST.mem(q, e, 1);
+    b[3] = C.day; const e = X.hold(ev('bigbuck', q ? [q.id] : [], { m: 2, h: 10, c: [t.b], x: { n: b[0], sn: b[2], e: 'died', y: C.y - b[1] - 4 }, f: 0 })); if (q) ST.mem(q, e, 1);
   };
   // Coyotes: a cat that is out at night, or somebody's hens. (A cat's own household day, or the hens'.)
   const snatched = (a, h) => {
@@ -979,6 +979,8 @@
   };
   // Deer, coyotes and no big buck yet in an older town (T.v 27, S21-B). No dice; safe to run twice.
   X.VSTEP[27] = (T) => { if (T.deer === undefined) { ST.kset(T, 'deer').deer = HERD; ST.kset(T, 'coy').coy = 6; ST.kset(T, 'buck').buck = null; } (T.A || []).forEach((a) => { if (a.job === undefined) { a.job = ''; a.rp = null; } }); }; // (S21-C: no dog has a job on record yet; the next month sets it)
+  // How often the big buck was seen was once kept in x.s, which marks a secret (S20-S21 review): it is x.sn, and he is in the paper.
+  { const t0 = X.tidy; X.tidy = (T) => { t0(T); if (T.buck !== undefined) T.E.forEach((e) => { if (e.k === 'bigbuck' && e.x && e.x.s !== undefined) { e.x.sn = e.x.s; delete e.x.s; } }); }; }
   X.VMAX = 19;
 
   (ST.simLoaded = ST.simLoaded || {}).sim15 = 1;

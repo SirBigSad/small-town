@@ -936,7 +936,7 @@
     // forget the small stuff
     const cut = C.day - 21, E0 = T.E; let lo = T.eid, n = 0;
     // (Somebody's flu that something later cites is kept for good, so the season it came with is too: S17-A. The same for a late frost and for an animal raised for the fair, S21.)
-    for (let i = 0; i < E0.length; i++) { const e = E0[i]; if (e.i < lo) lo = e.i; if (e.keep === 1 && e.c && (e.k === 'caught' || e.k === 'quitsmoking' || e.k === 'frostkill' || (e.k === 'moment' && e.x.fs))) { const c = T.ei[e.c[0]]; if (c && c.keep > 2) c.keep = 1; } }
+    for (let i = 0; i < E0.length; i++) { const e = E0[i]; if (e.i < lo) lo = e.i; if (e.keep === 1 && e.c && (e.k === 'caught' || e.k === 'quitsmoking' || e.k === 'frostkill')) { const c = T.ei[e.c[0]]; if (c && c.keep > 2) c.keep = 1; } else if (e.keep > 2 && e.k === 'moment' && e.x && e.x.fs && e.c) { const c = T.ei[e.c[0]]; if (c && c.keep > 2 && c.keep < e.keep) c.keep = e.keep; } /* (an animal sold at the fair is kept ten years, and so is the summer it was raised) */ }
     const off = new Uint8Array(T.eid - lo);
     for (let i = 0; i < T.E.length; i++) { const e = T.E[i]; if (e.m === 1 && e.d < cut && (!e.keep || (e.keep > 2 && e.keep < C.day))) { delete T.ei[e.i]; off[e.i - lo] = 1; n++; } } // (keep over 2: kept until that day, S7 review's soups)
     if (n) { T.E = T.E.filter((e) => !off[e.i - lo]); ST.memPrune(T, off, lo); }

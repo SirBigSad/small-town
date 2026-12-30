@@ -421,6 +421,8 @@
   // What the town drives (S20-C, D88): T.V keeps a make as its place in this one list, so a name is changed here and nowhere
   // else. Never reorder it: add at the end.
   D.TRUCKS = ['Ford', 'Chevy', 'Dodge', 'GMC', 'Jeep', 'Buick', 'Olds', 'Plymouth'];
+  // The ones that make cars, by their place in the list; everything else is drawn and spoken of as a truck (display only).
+  D.CARMK = { 5: 1, 6: 1, 7: 1 };
   // Makes that stopped being made: [the last year, the make that took its place]. A newer one of that make is the other one.
   D.TRUCKEND = { 6: [2004, 5], 7: [2001, 2] };
   // The one thing people know a truck by (T.V mark, or worked out from its number): what comes after "with". {c}: a colour.

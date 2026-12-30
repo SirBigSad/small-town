@@ -1177,7 +1177,7 @@
     if (fd) { const amt = 40 * hunters.length; ST.mv('in', null, 'b', fd, amt, 'hunt'); ST.kset(fd.biz, 'rin').rin = (fd.biz.rin || 0) + amt; X.dbAdd(fd, 'i', amt); if (ST.TEST.takings) ST.TEST.takings(fd, amt); }
     // A first deer.
     for (let i = 0; i < kids.length; i++) {
-      const p = kids[i]; ST.setOut(p, C.day + 2, 'camp'); if (!ch(0.4 + p.hb.hunt / 200)) continue;
+      const p = kids[i]; ST.setOut(p, C.day + 2, 'camp'); if (!ch(0.6 + p.hb.hunt / 200)) continue;
       const rf = rifleOf(T, p), by = rf ? T.P[RFROM] : T.P[p.hbBy.hunt], te = p.why.huntby != null && T.ei[p.why.huntby] ? p.why.huntby : -1;
       if (!by) continue;
       // (The rifle's late owner is named in x.rf, not among those it names: the dead are not in an event, law t-after-death.)

@@ -93,8 +93,8 @@ function checkSentence(s, o) {
   { let m; PROMARK.lastIndex = 0; while ((m = PROMARK.exec(s))) { const p = P(+m[2]); if (!p) { out.push([5, 'a pronoun for nobody (' + m[2] + ')']); continue; } const want = ST.PRO[p.sex][m[1]]; if (m[3] !== want && !/^(my|myself|me|your|yourself)$/.test(m[3])) out.push([5, '"' + m[3] + '" for ' + ST.PLAIN.p(p.id) + ' (' + (p.sex === 'm' ? 'a man' : 'a woman') + ')']); }
     PROMARK.lastIndex = 0;
     if (/⟦(p:\d+|t:\w+)⟧/.test(s)) { const rest = s.replace(PROMARK, ' ').replace(/⟦o⟧[A-Za-z]+/g, ' ').replace(/[“"][^”"]*[”"]/g, ' ').replace(MARKS, ''); const m2 = LITERAL.exec(rest); if (m2) out.push([5, 'a "' + m2[1] + '" written by hand, not through ST.pro']); } }
-  // 6
-  if (!o.future) { const re = /⟦d:(\d+)⟧/g; let m; while ((m = re.exec(s))) if (+m[1] > o.today) { out.push([6, (+m[1] - o.today) + ' days ahead']); break; } }
+  // 6 (a late paycheck is promised for a day to come: S20-A)
+  if (!o.future && !/money is promised for ⟦d:|has until ⟦d:\d+⟧ to get it back/.test(s)) { const re = /⟦d:(\d+)⟧/g; let m; while ((m = re.exec(s))) if (+m[1] > o.today) { out.push([6, (+m[1] - o.today) + ' days ahead']); break; } }
   // 7
   { const re = /⟦late:(\d+)⟧/g; let m; while ((m = re.exec(s))) { const p = P(+m[1]); if (p && (!p.d || p.d > o.today)) out.push([7, ST.PLAIN.p(p.id) + ' is alive']); } }
   // 8
@@ -102,6 +102,7 @@ function checkSentence(s, o) {
     if (/\b\d[\d,]* dollars\b/i.test(plain)) out.push([8, 'bare "dollars"']);
     if (/\$\d{4,}/.test(plain)) out.push([8, 'no comma: "' + plain.match(/\$\d{4,}/)[0] + '"']); }
   // 9
+  if (/\b[JS]r\.\.(?!\.)/.test(plain)) out.push([9, '"Jr.."']);
   if (BANNED.test(plain)) out.push([9, '"' + plain.match(BANNED)[0] + '"']);
   // 12
   if (o.soft) { const w = W.strongIn(plain) || (!o.words && /\baffairs?\b/i.test(plain) ? 'affair' : ''); if (w) out.push([12, '"' + w + '"']); }

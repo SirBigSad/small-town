@@ -115,6 +115,8 @@
     return lnIdx;
   };
   // The surname p had just before event number ei.
+  // A name at the end of a sentence: "Jr." already has its full stop.
+  ST.fullS = (p) => { const s = ST.full(p); return /\.$/.test(s) ? s : s + '.'; };
   ST.lnAt = (p, ei) => {
     if (!p) return '';
     const evs = lnIndex()[p.id]; if (!evs) return p.ln;
@@ -339,8 +341,10 @@
   // drawer's cause is the thief's own trouble (ST.drawerWho tells it, under Only you know). And that a furnace quit because the
   // family bought the house once: what brought them is a cause only of what they found the week they moved in.
   const HOUSEK = ST.HOUSEK = { partfail: 1, leftbroken: 1, gotfixed: 1, fixedagain: 1 };
+  // (And that the town was founded once is no reason for a fight about the dishes, a herd sold or a truck that quit: S20-S21 review.)
+  const NOTF = { chorefight: 1, herdsale: 1, herdsick: 1, calving: 1, calledpete: 1, handmedown: 1 };
   ST.drawerKnown = (e) => ST.T.E.some((x) => x.k === 'caughtdrawer' && x.c && x.c.indexOf(e.i) >= 0);
-  const quietC = (e, c) => (e.k === 'drawershort' ? !ST.drawerKnown(e) : ((HOUSEK[e.k] && !(e.x && e.x.mt)) || (e.k === 'loan' && e.x && e.x.pt != null)) && (c.k === 'founded' || !!(ST.BROUGHT && ST.BROUGHT[c.k])));
+  const quietC = (e, c) => (c.k === 'founded' && (NOTF[e.k] || (e.k === 'moment' && e.x && e.x.vh)) ? true : e.k === 'drawershort' ? !ST.drawerKnown(e) : ((HOUSEK[e.k] && !(e.x && e.x.mt)) || (e.k === 'loan' && e.x && e.x.pt != null)) && (c.k === 'founded' || !!(ST.BROUGHT && ST.BROUGHT[c.k])));
   ST.causes = (e) => { const c = (e.c || []).map((i) => ST.T.ei[i]).filter((x) => x), w = e.x && e.x.cw ? ST.T.ei[e.x.cw] : null; if (w && c.indexOf(w) < 0) c.unshift(w); return c.filter((x) => !quietC(e, x)); };
   ST.effects = (e) => ST.T.E.filter((x) => (x.c && x.c.indexOf(e.i) >= 0) || (x.x && x.x.cw === e.i)).filter((x) => !quietC(x, e));
   // The chain of causes, deepest first-cause last, each with the event it led to.

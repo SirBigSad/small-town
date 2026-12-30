@@ -344,6 +344,7 @@
     const T = ST.T, mem = h.m.map(P), ad = ST.adults(h);
     const yrs = Math.round((ST.C.day - Math.min.apply(null, mem.map((p) => p.arr))) / 365);
     const e = ev('left', ad.map((p) => p.id), { m: m || (yrs > 15 ? 3 : 2), c: causes, x: { why: whyText, n: mem.length, yrs: yrs, fam: 1 } }); ST.moved(e, whyText, mem.length);
+    if (T.thg && h.pl >= 0) ST.pianoStay(h, T.L[h.pl]); // (S20-B, D93)
     mem.forEach((p) => { if (p.aw) ST.cenAway(p); p.aw = ST.C.day; });
     mem.forEach((p) => { ST.dropRoles(p); if (p.dt >= 0) { P(p.dt).dt = -1; p.dt = -1; } p.awWhy = whyText; p.awEv = e; p.hh = -1; Object.keys(p.r).forEach((id) => { const o = P(+id); if (o && here(o) && p.r[id][0] > 45) ST.mem(o, e, -1); }); });
     h.m = []; ST.dissolve(h, 'movedaway'); ST.relive(); if (whyText === 'a fresh start' || whyText === 'a job elsewhere') ST.clanGo(ad, e); return e;
@@ -918,7 +919,7 @@
       if (mo && fa.sex === 'm' && age(mo) < 44.2 && age(mo) >= 18) {
         const nk = mo.kids.length, base = Math.max(mo.afr >= 0 && P(mo.afr).sex === 'm' ? 0.42 : 0, [0.34, 0.3, 0.15, 0.06, 0.02][Math.min(4, nk)]) * (C.y < 1985 ? 1.3 : 1) * (h && h.sav < -2000 ? 0.6 : 1) * (age(mo) >= 40 ? 0.25 : age(mo) > 37 ? 0.4 : 1) * ST.fz(mo) / 70; // (a late baby after 40, what her body allows, and a lover: S8-A, R40, R23)
         const last = nk ? P(mo.kids[nk - 1]) : null;
-        if (!mo.preg && (!last || C.day - last.b > 400) && ch(base * ST.toneX('birth') * (mo.afr >= 0 ? 2.5 : 1) * ST.TUNE.conceive.v * ST.WY(C.y).birthx / 52 * ST.cal('con', C.m) * (last ? ST.tuneAt('space', (C.day - last.b) / 365.25) : C.day - (mo.ms || 0) < 548 ? ST.tuneAt('firstGap', C.y) : 1))) ST.X.conceive(mo, fa); // (the first child of a new marriage, and the next ones close behind, S8-D)
+        if (!mo.preg && (!last || C.day - last.b > 400) && ch(base * ST.toneX('birth') * (mo.afr >= 0 ? 2.5 : 1) * ST.TUNE.conceive.v * ST.WY(C.y).birthx / 52 * ST.cal('con', C.m) * (last ? ST.tuneAt('space', (C.day - last.b) / 365.25) : C.day - (mo.ms || 0) < 548 ? ST.tuneAt('firstGap', C.y) : C.y < 1974 && C.day - (mo.ms || 0) > 1826 ? 0.4 : 1))) ST.X.conceive(mo, fa); // (the first child of a new marriage, and the next ones close behind, S8-D)
       }
       const both = ST.aff(p, s) + ST.aff(s, p);
       const cold = ST.X.cold(p, s, h, both); // the day the marriage went cold is written down (sim4.js)

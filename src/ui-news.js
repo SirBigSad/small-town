@@ -10,6 +10,13 @@
   // A div that acts as a button, so the names inside it can be tapped on their own (E24).
   const tap = (act, arg, cls, inner) => '<div class="' + cls + '" role="button" tabindex="0"' + attr(act, arg) + '>' + inner + '</div>';
   const textL = (e) => UI.linked(ST.text(e, UI.LINK));
+  // The place button of an event: when somebody else has the building or the house by now, it says so.
+  const OWNH = { estatesale: 1, shortmonth: 1, chorefight: 1, pawned: 1, foundstash: 1, evicted: 1, foreclosed: 1, burglary: 1, fire: 1 };
+  const placeNow = (e) => {
+    const T = ST.T, l = T.L[e.p], n = ST.plName(l).replace(/^./, (c) => c.toUpperCase()), low = (s) => String(s).toLowerCase().replace(/^the /, '');
+    if (l.biz && !l.biz.pub && low(ST.pnEv(e, T)) !== low(n)) return n + ' is there now';
+    const h = l.k === 'home' && l.hh.length && OWNH[e.k] ? T.H[l.hh[0]] : null; return h && !e.w.some((i) => h.m.indexOf(i) >= 0 || (T.P[i] && T.P[i].hh0 === h.i)) ? 'The ' + ST.plural(ST.hhName(h)) + ' are there now' : n;
+  };
   const note = (t) => '<div class="note">' + t + '</div>';
   const when = (e, now) => (UI.whenShort ? UI.whenShort(e, now) : ST.dateStr(e.d));
 
@@ -192,7 +199,7 @@
     let h = LOOK.topbar({ back: true, eye: [cat(e), ST.dateStr(e.d), ST.clock(e.h)].map((x) => '<span class="nw">' + esc(x) + '</span>').join(' · '), title: 'What happened', right: UI.pinnable(e) ? UI.pinBtn(A, e, true) : '' });
     h += '<div class="bigtext">' + UI.linked(ST.text(e, UI.LINK)) + '</div>';
     if (ST.hushed(e)) h += '<div class="note">' + icon('lock', 'xs') + ' <span class="tag sec">Only you know</span> Only you and the people involved know this. It isn’t in the paper.</div>';
-    if (e.p != null && e.p >= 0 && T.L[e.p]) h += '<div class="chips">' + btn('place', e.p, 'chip', icon('pin', 'xs') + esc(ST.plName(T.L[e.p]).replace(/^./, (c) => c.toUpperCase()))) + '</div>';
+    if (e.p != null && e.p >= 0 && T.L[e.p]) h += '<div class="chips">' + btn('place', e.p, 'chip', icon('pin', 'xs') + esc(placeNow(e))) + '</div>';
     if (e.k === 'vote') h += UI.voteCard(A, e);
     if (e.k === 'election' && e.x) h += UI.electionCard(A, e);
     if (e.k === 'death' && P(e.w[0]) && P(e.w[0]).dEv === e.i) h += UI.obitCard(A, P(e.w[0]));
@@ -210,7 +217,7 @@
     if (e.k === 'benefit' && W.benefit) { const b = W.benefit(e); if (b.cm.length) h += LOOK.label('Who came', b.n) + '<div class="fchips scrollx">' + b.cm.slice(0, UI.lim(A, 20)).map((id) => btn('person', id, 'pchip', face(P(id), 28, { ring: false }) + '<span>' + esc(ST.full(P(id))) + (id === b.top ? '<small>Gave the most</small>' : '') + '</span>')).join('') + (b.n > b.cm.length ? '<span class="chip">' + esc(ST.num(b.n - b.cm.length) + ' more') + '</span>' : '') + '</div>'; }
     // (S11-B, R80) What the editor did with it, which only the player is told.
     { const ed = T.ed ? P(e.k === 'printed' ? e.w[1] : e.k === 'lettered' && !e.x.pr ? T.ed.id : -1) : null, r = e.x && e.x.r != null ? T.R[e.x.r] : null;
-      const say = e.k === 'printed' ? 'None of it is true. ' + (ed ? ST.full(ed) + ' heard it from somebody and believed it.' : '') : e.x && e.x.soft ? (e.x.soft > 0 ? 'The Ledger gave this less room than it would anybody else. It is the editor’s own family.' : 'The Ledger gave this more room than it needed. The editor can’t stand ' + ST.full(P(e.w[0])) + '.') : '';
+      const say = e.k === 'printed' ? 'None of it is true. ' + (ed ? ST.full(ed) + ' heard it from somebody and believed it.' : '') : e.x && e.x.soft ? (e.x.soft > 0 ? 'The Ledger gave this less room than it would anybody else. It is the editor’s own family.' : 'The Ledger gave this more room than it needed. The editor can’t stand ' + ST.fullS(P(e.w[0]))) : '';
       if (say) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(say) + '</p></div>'; }
     if (e.k === 'argue') h += UI.ladderCard(e); // (S17-A, D29)
     h += UI.versions(A, e) + UI.speechBtn(e, now) + (W.nearMiss(e) ? '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(W.nearMiss(e).t) + '</p><p class="ctext">' + esc(W.nearMiss(e).sub) + '</p></div>' : ''); // (S17-B, D20, D41)
@@ -231,6 +238,7 @@
     if (e.k === 'search' && W.searchers) { const b = W.searchers(e); if (b.cm.length) h += LOOK.label('Who went looking', b.n) + '<div class="fchips scrollx">' + b.cm.map((id) => btn('person', id, 'pchip', face(P(id), 28, { ring: false }) + '<span>' + esc(ST.full(P(id))) + '</span>')).join('') + (b.n > b.cm.length ? '<span class="chip">' + esc(ST.num(b.n - b.cm.length) + ' more') + '</span>' : '') + '</div>'; }
     if (e.k === 'wedding' || e.k === 'funeral') h += UI.ordCard(A, e); // (S19-B, D72)
     if (e.k === 'funeral' && W.funeralFood) { const fd = W.funeralFood(e); if (fd.length) h += LOOK.label('What people brought', fd.length) + '<div class="list boxed">' + fd.map((x) => LOOK.row({ act: 'person', arg: x.p.id, face: face(x.p, 32), title: esc(x.n), sub: esc(ST.full(x.p)) })).join('') + '</div>'; } // (S21-A, D86)
+    if (e.k === 'chorefight') { const y = W.choreWhy(e); if (y) h += note(esc(y)); } // (S21-A)
     if (e.k === 'shortmonth') h += UI.shortCard(A, e); // (S20-A, D90)
     if (e.k === 'estatesale') h += UI.estateCard(A, e); // (S20-B, D93)
     if (e.x && e.x.th && ST.thingOf(e.x.th)) h += btn('thing', e.x.th, 'wide', 'Whose it was, and where it is now'); // (S20-B, D89)
@@ -251,7 +259,7 @@
     const step = (x, gap) => (gap ? '<div class="gap">' + esc(gap) + '</div>' : '') + tap('event', x.i, 'it', '<span class="t-small gold num">' + ST.dateStr(x.d) + '</span><span class="etext">' + textL(x) + sec(x) + '</span>');
     const ch = ST.chain(e).map((c) => c.e).sort((a, b) => a.d - b.d || a.i - b.i).slice(-UI.lim(A, 20));
     // Whose hand it was, before anybody in town knows (S14 review).
-    if ((e.k === 'drawershort' && !ST.drawerKnown(e)) || (e.k === 'accused' && e.x == null)) { const d = e.k === 'drawershort' ? e : (e.c || []).map((i) => T.ei[i]).find((x) => x && x.k === 'drawershort' && !ST.drawerKnown(x)), q = d && P(d.x.by), cz = d && (d.c || []).map((i) => T.ei[i]).find((x) => x && ST.visible(x, now)); if (q) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">It was ' + btn('person', q.id, 'nm', esc(ST.full(q))) + '. Nobody at the shop has worked it out.</p>' + (cz ? btn('event', cz.i, 'link', 'What pushed ' + ST.pro(q, 'him') + ' to it', 'What pushed ' + ST.pro(q, 'him') + ' to it') : '') + '</div>'; }
+    if ((e.k === 'drawershort' && !ST.drawerKnown(e)) || (e.k === 'accused' && e.x == null)) { const d = e.k === 'drawershort' ? e : (e.c || []).map((i) => T.ei[i]).find((x) => x && x.k === 'drawershort' && !ST.drawerKnown(x)), q = d && P(d.x.by), cz = d && (d.c || []).map((i) => T.ei[i]).find((x) => x && ST.visible(x, now)); if (q) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">It was ' + btn('person', q.id, 'nm', esc(ST.full(q))) + ST.fullS(q).slice(ST.full(q).length) + ' Nobody at the shop has worked it out.</p>' + (cz ? btn('event', cz.i, 'link', 'What pushed ' + ST.pro(q, 'him') + ' to it', 'What pushed ' + ST.pro(q, 'him') + ' to it') : '') + '</div>'; }
     h += label('How it came to this');
     h += ch.length ? '<div class="chain story">' + ch.map((x, n) => step(x, n && x.d > ch[n - 1].d ? W.gap(x.d - ch[n - 1].d) : '')).join('')
       + (e.d > ch[ch.length - 1].d ? '<div class="gap">' + esc(W.gap(e.d - ch[ch.length - 1].d)) + '</div>' : '') + '<div class="it now"><span class="t-small num frog">' + ST.dateStr(e.d) + ' · This story</span><span class="etext">' + UI.linked(thisLine(e)) + '</span></div></div>'
