@@ -4351,6 +4351,41 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 4).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; ST.placesChanged(); W.use(H.A); W.cache.clear(); Z.clear(); }
   if (ST.pack() !== before0) bad('the checks changed the town');
 }
+// S23-A (D13, D23): every step of every plan, the Plan card, and what is borrowed and lent.
+{
+  const bad = (w, t) => { fails++; console.log('FAIL S23-A: ' + w + (t ? ': ' + String(t).slice(0, 700) : '')); }, W = ST.W, Z = ST.Z, X = ST.X, T0 = ST.T, C0 = ST.C, before0 = ST.pack();
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, txt = (h) => String(h).replace(/<svg.*?<\/svg>/g, ' ').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '), JG = /undefined|NaN|null|\{| \.|,,|\.\.|’s’s/;
+  try {
+    const T1 = ST.unpack(KIDS[7]), HB = DA.harness(ST, T1, { quiet: true }), V = HB.V; T1.min = 14 * 60; W.use(HB.A); const day = T1.day, evs = [], L0 = T1.live.map(ST.P).filter((x) => ST.age(x, day) > 24 && !x.jail), p = L0[0], q = L0.find((x) => x.hh !== p.hh && x.sex !== p.sex), r = L0.find((x) => x.hh !== p.hh && x.hh !== q.hh), G = T1.L.find((x) => x.k === 'grocery' && x.biz && !x.biz.closed);
+    const mk = (k, w, x, c, m, pl) => { const i = X.hold(ST.ev(k, w, { m: m || 1, h: 10, p: pl == null ? -1 : pl, c: c, x: x })); evs.push(i); return i; }, base = X.hold(ST.ev('favor', [p.id, q.id], { m: 1, c: [T1.foundEv] })), P0 = ST.D.PLAN, a0 = [T1.foundEv];
+    const BK = { save: ['money'], home: ['no'], find: ['none', 'hold'], loan: ['bank'], open: ['taken'], move: ['taken', 'money'], pay: ['money'], class: ['baby', 'tired'], talk: ['no'], knock: ['feud'], file: ['full'], vote: ['lost'], lead: ['none', 'love'], tell: ['kin'], go: [] };
+    for (const k in P0) P0[k].forEach((sc, i) => (k === 'shop' ? ['bakery', 'farm', 'alley'] : ['']).forEach((ty) => {
+      const X0 = (o) => Object.assign({ k: k, sc: sc, n: i + 1, tot: P0[k].length }, ty ? { ty: ty } : {}, k === 'leave' && i < 2 ? { s: 1 } : {}, o), two = [p.id, q.id];
+      mk('planstep', sc === 'save' || sc === 'open' ? [p.id] : two, X0(sc === 'save' && k !== 'leave' || sc === 'loan' || sc === 'pay' ? { a: 9000 } : sc === 'find' ? { was: 'The Gentry Diner', st: 'Maple St' } : sc === 'quit' ? { at: G.i } : sc === 'class' ? { kd: 1 } : {}), a0); if (sc === 'loan') mk('planstep', [p.id], X0({ own: 1 }), a0); if (sc === 'quit') mk('planstep', [p.id], X0({ away: 'Milford' }), a0);
+      (BK[sc] || []).forEach((b) => { const w = /no|hold|feud|love|kin|bank/.test(b) && b !== 'none' ? two : [p.id]; mk('planstep', w, X0({ b: b }), a0); mk('planstep', w, X0({ b: b, up: 1, hw: [[sc, -2, -1, day]] }), a0, 2); });
+    }));
+    ['ladder', 'jumper', 'cash', 'dish', 'chairs'].forEach((w) => { if (ST.D.LEND[w]) mk('stillgot', [p.id, q.id], { mo: 14, w: w }, [base]); }); const t = ST.makeThing('skillet', p.id, -1, T1.foundEv, 0) || ST.thingsBy(p.id)[0]; mk('stillgot', [p.id, q.id], { mo: 2, w: 'thing', tk: t.k, th: t.i }, [base]);
+    const sale = mk('estatesale', [r.id, p.id], { it: [['mower', q.id, 40]], n: 40, lb: [['ladder', p.id, day - 500], ['skillet', q.id, day - 200]] }, a0, 2);
+    t.at = ['b', day - 700, base, q.id]; ST.kset(T1, 'lent').lent = [[p.id, q.id, 'ladder', day - 430, 21, base, 0], [p.id, q.id, t.i, day - 700, 21, base, 0], [r.id, p.id, 'cash', day - 10, 30, base, 0], [r.id, p.id, 'roaster', day - 60, 14, base, 0]]; q.td = [['lent', day - 9, base, day + 20, p.id]];
+    p.plan = { k: 'shop', ty: 'bakery', steps: [['save', 1, -1, evs[0], day - 90], ['find', 1, r.id, -1, day - 60], ['loan', -1, q.id, evs[1], day - 30], ['quit', 0, -1, -1, 0], ['open', 0, -1, -1, 0]], since: day - 100, ev: base, at: day - 30, nx: day + 9, lot: -1, ln: 0 };
+    r.plan = { k: 'leave', ty: '', steps: [['save', 1, -1, -1, day - 90], ['lead', 0, -1, -1, 0], ['tell', 0, -1, -1, 0], ['go', 0, -1, -1, 0]], since: day - 100, ev: base, at: day - 90, nx: day + 9, lot: -1, ln: 0 };
+    // The grocery, opened through a plan.
+    const ps = X.hold(ST.ev('planstep', [q.id], { m: 2, p: G.i, c: a0, x: { k: 'shop', sc: 'open', n: 5, tot: 5, ty: 'grocery', hw: [['save', 1, -1, day - 900], ['home', 1, p.id, day - 860], ['find', 1, -1, day - 800], ['loan', 1, -1, day - 760], ['open', 1, -1, day - 700]] } })), op = X.hold(ST.ev('opened', [q.id], { m: 3, p: G.i, c: [ps], x: { type: 'grocery', was: '' } })); T1.E.forEach((e) => { if (e.k === 'opened' && e.p === G.i && e.i !== op) e.k = 'moment'; }); T1.ei[op].d = day - 700; G.biz.open = day - 700; T1.E.sort((a, b) => a.d - b.d || a.i - b.i);
+    ST.rnd = ST.ri = ST.pick = ST.ch = () => { throw new Error('the dice were rolled'); }; W.cache.clear(); Z.clear();
+    const pk = ST.pack(), say = (e) => W.catchSay({ kind: 'one', e: e, evs: [e], key: 'x' + e.i, head: '' }, HB.A).text;
+    evs.forEach((i) => { const e = T1.ei[i], sy = say(e), L = [ST.text(e), W.headline(e), sy].concat(ST.diaryLine ? e.w.map((id) => ST.diaryLine(e, ST.P(id)) || 'x') : []); if (process.env.SHOW) console.log(L.join(' | ')); L.forEach((t2) => { if (!t2 || JG.test(t2)) bad('the words of ' + e.k, t2); }); if (!ST.CATMAP[e.k]) bad('no category', e.k); if (e.x.s && /step|plan|list/.test(sy)) bad('Roger tells a secret', sy); });
+    { const e = T1.ei[evs[0]]; if (ST.text(e) !== ST.full(p) + ': saved ' + ST.cash(9000, e.d) + ' to open a bakery (1 of 6).') bad('the first step reads', ST.text(e)); }
+    { const t2 = txt(HB.draw('the plan', () => HB.UI.person(HB.A), () => { V.arg = p.id; V.tab = 'now'; })); if (process.env.SHOW) console.log(t2.slice(t2.indexOf(' Plan '), t2.indexOf(' Plan ') + 900)); if (!/Plan Open a bakery 3 of 5: the loan 1\. The savings Done/.test(t2) || !/Held up by /.test(t2) || !/Borrowed 2 /.test(t2) || !/Lent 2 /.test(t2) || !/Only you know It is .*\. 14 months\./.test(t2) || JG.test(t2)) bad('the Now tab', t2.slice(0, 2500)); }
+    { const t2 = txt(HB.draw('a plan to leave', () => HB.UI.person(HB.A), () => { V.arg = r.id; V.tab = 'now'; })); if (!/Only you know Plan Get out of town 2 of 4: somewhere to go/.test(t2)) bad('a plan nobody knows', t2.slice(0, 1500)); }
+    { const L = W.list(q); if (!L.some((x) => /^Take .*’s (ladder|cast-iron skillet) back$/.test(x.t))) bad('the list', JSON.stringify(L)); }
+    { const t2 = txt(HB.draw('the sale', () => HB.UI.event(HB.A), () => { V.arg = sale; })); if (!/Whose is this\? A ladder that was never /.test(t2) || /undefined|NaN|null/.test(t2)) bad('the estate sale', t2.slice(0, 900)); }
+    { const t2 = txt(HB.draw('the thing', () => HB.UI.thing(HB.A), () => { V.arg = t.i; })); if (!/Lent to /.test(t2)) bad('the thing', t2.slice(0, 500)); }
+    { const o = Z.shopLife(G), b = Z.CHECK.shopLife(T1, o), t2 = (o.rows || []).map((x) => x.t).join(' | '); if (process.env.SHOW) console.log(t2); if (b || !/had enough put by to start .*said yes .*found the place .*The bank said yes.* opened it/.test(t2)) bad('its whole life', b || t2); }
+    if (ST.pack() !== pk) bad('looking changed the town');
+    fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x));
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 4).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; ST.placesChanged(); W.use(H.A); W.cache.clear(); Z.clear(); }
+  if (ST.pack() !== before0) bad('the checks changed the town');
+}
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

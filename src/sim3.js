@@ -546,7 +546,7 @@
       }
       // A place of their own: a down payment, and the bank holds the rest as a mortgage.
       // (S3-B, R47: at what the house is worth, a fifth down and a mortgage from the bank, ST.buyHome in sim7.js.)
-      if (!h.own && !h.tmp && h.sav > 6000 && ad.length && ch(0.12)) ST.buyHome(h, ad);
+      if (!h.own && !h.tmp && h.sav > 6000 && ad.length && ch(0.12) && !(ad[0].plan !== null && ad[0].plan.k === 'house') && !ST.planHouse(h, ad[0])) ST.buyHome(h, ad); // (S23-A, D13: whoever has their heart set on a place makes a plan of it)
     })(T.H[i]);
   }
   function tightCause(h, mem, ad) {
@@ -727,7 +727,7 @@
     const T = ST.T, c = T.council;
     const stay = c.seats.map(P).filter((p) => here(p) && age(p) < 78 && ch(0.82));
     c.dec = c.seats.filter((id) => stay.indexOf(P(id)) < 0); // they chose not to run again
-    const ch2 = adultsHere().filter((p) => c.seats.indexOf(p.id) < 0 && age(p) >= 28 && age(p) < 72 && ST.C.day - p.arr > 1800 && p.rep > 0 && !p.jail && ((p.goal && p.goal.k === 'office') || p.t[TR.amb] > 74)).sort((a, b) => b.rep + b.t[TR.amb] / 2 - a.rep - a.t[TR.amb] / 2).slice(0, 4);
+    const ch2 = adultsHere().filter((p) => c.seats.indexOf(p.id) < 0 && age(p) >= 28 && age(p) < 72 && ST.C.day - p.arr > 1800 && p.rep > 0 && !p.jail && ((p.goal && p.goal.k === 'office') || p.t[TR.amb] > 74)).sort((a, b) => b.rep + b.t[TR.amb] / 2 + ST.planRun(b) - a.rep - a.t[TR.amb] / 2 - ST.planRun(a)).slice(0, 4); // (whoever has been knocking on doors goes first: S23-A)
     const mayor = c.mayor >= 0 && stay.indexOf(P(c.mayor)) >= 0 ? P(c.mayor) : null;
     const rival = stay.concat(ch2).filter((p) => p !== mayor && p.rep > 15).sort((a, b) => (mayor ? ST.aff(a, mayor) - ST.aff(b, mayor) : 0) + (b.t[TR.amb] - a.t[TR.amb]) / 4)[0];
     c.race = { c: stay.concat(ch2).map((p) => p.id), m: [mayor, rival].filter((x) => x).map((p) => p.id) };

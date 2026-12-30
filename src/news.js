@@ -18,6 +18,8 @@
       { t: 'A list of bad checks by the register at the grocery, and a thank-you when one is paid.', try: 'On the Map, tap the grocery and open it. If By the register is there, do the names and the amounts stay apart? Most weeks it is empty.' },
       { t: 'Room 6 at the motel, for whoever just moved out. The register says who else has stayed, and why.', try: 'On the Map, tap the motel if your town has one and open it. Is every line of The register easy to read?' },
       { t: 'The garage: trucks waiting on parts, and a mechanic who knows who hit the deer.', try: 'On the Map, tap the garage and open it. Tap a truck under In the bays. Does its page say it is there?' },
+      { t: 'Plans with real steps: save, find the shop, get the loan, give notice, open. Other people help, or stand in the way.', try: 'Open a few grown-ups on Now until you find a card called Plan. Are the steps in order, and does tapping one open what happened?' },
+      { t: 'The borrowed ladder: things lent and never returned. After three years it is theirs, and nobody says so.', try: 'Look for Borrowed or Lent on a person’s Now tab. Does the line under Only you know say where the thing is?' },
       'Once in a long while a shop is robbed at closing. After it there is a buzzer on the door, and nobody closes alone.',
       'Not yet tried on a phone.'
     ]

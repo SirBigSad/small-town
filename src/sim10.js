@@ -72,6 +72,7 @@
     p.n[3] = Math.max(0, p.n[3] - 15); p.sx = Math.min(100, (p.sx || 0) + 20);
   };
   ST.dreamGaveUp = gaveUp;
+  ST.dreamTried = (p, e) => tried(p, ST.T.ei[e]); // (a plan given up counts as one try: S23-A)
   // The parent's regret behind a child's leaving: a mother or father who gave up on getting out, or on a shop of their
   // own (the 'gaveup' event, or 0 when it is not on record; -1 for none).
   ST.parentRegret = (p) => {
@@ -115,7 +116,7 @@
     else if (k === 'opened' || k === 'tookover' || k === 'handover' || k === 'farmback') {
       const farm = k === 'farmback' || (e.x && e.x.type === 'farm') || (k === 'tookover' && T.L[e.p] && T.L[e.p].k === 'farm');
       if (live(p) && p.dr.k === (farm ? 'farm' : 'shop') && !(k === 'tookover' && e.p === T.millId)) madeIt(p, e);
-    } else if (k === 'loandenied') { if (live(p) && (p.dr.k === 'shop' || p.dr.k === 'farm') && e.x && e.x.for === 'shop') tried(p, e); }
+    } else if (k === 'loandenied') { if (live(p) && (p.dr.k === 'shop' || p.dr.k === 'farm') && e.x && e.x.for === 'shop' && !(p.plan !== null && p.plan.k === 'shop')) tried(p, e); } // (inside a plan the bank's no is one step's trouble, S23-A)
     else if (k === 'election') {
       for (let i = 0; i < w.length; i++) { const q = T.P[w[i]]; if (live(q) && q.dr.k === 'seat') madeIt(q, e); }
       const race = T.council.race; if (race) for (let i = 0; i < race.c.length; i++) { const q = T.P[race.c[i]]; if (w.indexOf(q.id) < 0 && live(q) && q.dr.k === 'seat') tried(q, e); }

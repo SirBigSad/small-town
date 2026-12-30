@@ -169,7 +169,7 @@ const LAWTEST = {
   'm-pocket': (ST, T) => { addPerson(T, { b: T.day - 40 * YR, pk: 12, can: 0 }); },
   'm-holder-gone': (ST, T) => { ST.TEST.ledger = require('./ledger.js').fresh(ST, T); const h = first(T.H, (x) => x.gone && !x.sav, 'household gone'); h.gone = T.day; h.sav = 5; return () => { delete ST.TEST.ledger; }; },
   // (A town with no closed shop gets one: a copy of a shop, closed long ago, off the edge of the map, with nobody in it.)
-  'm-closed-cash': (ST, T) => { let l = T.L.find((x) => x.biz && !x.biz.pub && x.biz.closed); if (!l) { const src = first(T.L, (x) => x.biz && !x.biz.pub && x.k !== 'mill' && x.k !== 'farm', 'shop'); l = JSON.parse(JSON.stringify(src)); Object.assign(l, { i: T.L.length, n: 'Lawtest Shop', x: -400, y: -400, st: 'Lawtest Rd', z: 'edge', own: -1, hh: [], was: [] }); Object.assign(l.biz, { staff: [], closed: T.day - 900, cash: 0 }); T.L.push(l); } l.biz.cash = (l.biz.cash || 0) + 100; },
+  'm-closed-cash': (ST, T) => { let l = T.L.find((x) => x.biz && !x.biz.pub && x.biz.closed); if (!l) { const src = first(T.L, (x) => x.biz && !x.biz.pub && x.k !== 'mill' && x.k !== 'farm' && x.k !== 'garage' && x.k !== 'motel', 'shop'); l = JSON.parse(JSON.stringify(src)); Object.assign(l, { i: T.L.length, n: 'Lawtest Shop', x: -400, y: -400, st: 'Lawtest Rd', z: 'edge', own: -1, hh: [], was: [] }); Object.assign(l.biz, { staff: [], closed: T.day - 900, cash: 0 }); T.L.push(l); } l.biz.cash = (l.biz.cash || 0) + 100; },
   'm-negative': (ST, T) => { first(T.H, (x) => !x.gone && x.m.length && !(x.why && x.why.broke != null) && !T.D.some((d) => d.bh === x.i), 'household').sav = -20000; },
   'm-price': (ST, T) => { first(T.L, (x) => x.biz && x.biz.pr != null, 'shop with prices').biz.pr = 0; },
   // ---- Story ----
@@ -190,6 +190,8 @@ const LAWTEST = {
   'census-n': (ST, T) => { const r = T.cen[T.cen.length - 1]; r.n += 400; r.age[5] += 400; },
   'k-job': (ST, T) => { const p = first(live(T), (x) => ST.age(x, T.day) > 30, 'grown-up'), k = first(live(T), (x) => x !== p && ST.age(x, T.day) < 14, 'child'); p.kw = [[k.id, 'drink', -1, T.day, 0]]; },
   'p-register': (ST, T) => { const l = first(T.L, (x) => x.k === 'garage' && x.biz && !x.biz.closed, 'garage'); ST.kset(l.biz, 'reg').reg = [[T.day - 5, 1, 'fair', 3, -1]]; },
+  't-plan': (ST, T) => { const p = T.live.map((i) => T.P[i]).find((q) => ST.age(q) > 30); p.plan = { k: 'house', ty: '', steps: [['save', 0, -1, -1, 0], ['find', 1, -1, -1, T.day - 4], ['loan', 0, -1, -1, 0], ['move', 0, -1, -1, 0]], since: T.day - 9, ev: -1, at: T.day, nx: T.day, lot: -1, ln: 0 }; },
+  'm-lent': (ST, T) => { const a = T.live[0], b = T.live[1]; ST.kset(T, 'lent').lent = [[a, b, 'ladder', T.day - 9, 21, -1, 0], [a, b, 'ladder', T.day - 5, 21, -1, 0]]; },
   'p-bays': (ST, T) => { const l = first(T.L, (x) => x.k === 'garage' && x.biz && !x.biz.closed, 'garage'); ST.kset(l.biz, 'bay').bay = [[T.V[0].i, T.day - 5, 0, T.day + 3, -1, 200, 5, 0], [T.V[0].i, T.day - 5, 0, T.day + 3, -1, 200, 5, 0]]; },
   'p-checks': (ST, T) => { const l = first(T.L, (x) => x.k === 'grocery' && x.biz && !x.biz.closed, 'grocery'); ST.kset(l.biz, 'bc').bc = [[T.live[0], 40, T.day - 5, 0, T.foundEv]]; },
   'p-mill': (ST, T) => { const b = T.L[T.millId].biz; if (!b.cu.length) b.cu.push([0, 0.3, T.day + 900, -1]); b.cu.push(b.cu[0].slice()); },

@@ -306,6 +306,18 @@
   D.THINGK = ['bible', 'watch', 'rifle', 'recipe', 'quilt', 'chest', 'ring', 'clock', 'skillet', 'piano']; // (what a home may have from the start, in the order the names were always picked)
   // The rest of an estate sale (S20-B, D93): [code, 1990 dollars, the hobbies that make somebody want it].
   D.ESTATE = [['tools', 90, ['wood', 'engine']], ['table', 60, []], ['bed', 70, []], ['dishes', 15, ['bake']], ['rods', 25, ['fish']], ['mower', 60, ['garden']], ['sewing', 45, ['quilt']], ['books', 8, ['read']], ['chair', 30, []], ['jars', 6, ['garden', 'bake']]];
+  // Plans with steps (S23-A, D13, sim18.js). The simulation reads this: the steps of each kind of plan, in order. ('home' only with a
+  // husband or wife to talk to, 'quit' only with a job to give notice at.)
+  D.PLAN = { shop: ['save', 'home', 'find', 'loan', 'quit', 'open'], house: ['save', 'find', 'loan', 'move'], school: ['apply', 'pay', 'class', 'grad'], seat: ['talk', 'knock', 'file', 'vote'], leave: ['save', 'lead', 'tell', 'go'] };
+  // Things lent (S23-A, D23): [what it is ("an extension ladder"), its short name ("ladder"), the days before it is wanted back, what the
+  // favor behind it was (o: any good turn, r: a repair, m: a move), the hobby that makes somebody likely to own one ('' for anybody)].
+  D.LEND = {
+    ladder: ['an extension ladder', 'ladder', 21, 'or', 'wood'], digger: ['a post-hole digger', 'post-hole digger', 21, 'o', 'garden'], saw: ['a circular saw', 'saw', 21, 'or', 'wood'], drill: ['a drill', 'drill', 14, 'or', 'wood'],
+    cables: ['a set of jumper cables', 'jumper cables', 7, 'o', 'engine'], sockets: ['a socket set', 'socket set', 21, 'or', 'engine'], tiller: ['a garden tiller', 'tiller', 14, 'o', 'garden'], dolly: ['a hand truck', 'hand truck', 7, 'm', ''],
+    pads: ['a stack of moving blankets', 'moving blankets', 14, 'm', ''], roaster: ['a roasting pan', 'roasting pan', 14, 'o', 'bake'], punch: ['a punch bowl', 'punch bowl', 14, 'o', ''], tent: ['a tent', 'tent', 30, 'o', 'fish'],
+    cooler: ['a cooler', 'cooler', 14, 'o', 'fish'], book: ['a book', 'book', 60, 'o', 'read'], chairs: ['six folding chairs', 'folding chairs', 14, 'om', ''], cash: ['some money', 'money', 30, 'o', ''], dish: ['a casserole dish', 'casserole dish', 60, '', '']
+  };
+  D.LENDK = Object.keys(D.LEND);
   D.WAGE = { owner: 2000, 'animal control officer': 2100, 'dog warden': 2100, 'line worker': 2600, machinist: 3100, foreman: 3700, 'office clerk': 2400, cook: 2000, server: 1700, bartender: 1900, cashier: 1700, stocker: 1700, butcher: 2400, clerk: 1800, plumber: 2600, groomer: 1700, vet: 4500, 'vet tech': 1900, roofer: 2300, mechanic: 2600, farmhand: 1900, baker: 1900, 'counter help': 1600, stylist: 1900, driver: 1600, barista: 1600, loader: 1800, 'pharmacy tech': 2500, 'desk clerk': 1700, housekeeper: 1600, principal: 4200, teacher: 3200, coach: 3300, janitor: 2100, doctor: 7000, nurse: 3400, receptionist: 2000, 'police chief': 4000, deputy: 3000, pastor: 2500, secretary: 1900, 'town clerk': 2600, 'road crew': 2500, librarian: 2300, 'bank manager': 4500, teller: 2200, editor: 2600, reporter: 2100, 'summer help': 240 };
   D.COLLEGE = { doctor: 1, teacher: 1, principal: 1, pastor: 1, nurse: 1, 'bank manager': 1, coach: 1, librarian: 1, vet: 1 };
 

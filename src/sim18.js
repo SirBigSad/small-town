@@ -338,6 +338,7 @@
     const o = x[4] >= 0 ? T.P[x[4]] : null;
     if (x[0] === 'sorry') { ST.speakAgain(p, o); ST.bump(p, o, 9, 8); say('family', [p.id, o.id], '{0} went over to {1}’s and said {0e} was sorry.', [x[2]]); }
     else if (x[0] === 'dish') { if (o && here(o)) { ST.bump1(o, p, 3, 2); say('family', [p.id, o.id], '{0} took {1}’s dish back, with something in it.', [x[2]]); } }
+    else if (x[0] === 'lent') { const r = lentRow(T, x[4], p.id); if (r) { say('family', [p.id, x[4]], '{0} finally took {1} back ' + (typeof r[2] === 'number' ? D.THING[ST.thingOf(r[2]).k][1] : D.LEND[r[2]][1]) + ' {1e} had lent {0o}.', [x[2]]); lentBack(T, r, 3); } }
     else if (x[0] === 'knee' || x[0] === 'cough') p.n[4] = Math.min(100, p.n[4] + 4);
   };
   // Left too long. True when that is the end of it.
@@ -346,7 +347,8 @@
     if (k === 'sorry') return over > SORRYDAYS - 60 || ST.aff(p, o) < -20 || !!ST.rel(p, o)[4];
     if (k === 'knee') return over > 1100;
     if (over < 0) return false;
-    if (k === 'dish') { if (over < 45) return false; if (o && here(o)) ST.bump1(o, p, -6, -4); return true; }
+    if (k === 'dish') { if (over < 45) return false; if (o && here(o)) { ST.bump1(o, p, -6, -4); lendIt(T, o, p, 'dish', x[2], x[1]); } return true; } // (it isn't on the list any more, but it is still her dish: S23-A)
+    if (k === 'lent') return over > 90 || !lentRow(T, x[4], p.id);
     if (k === 'cough') { if (p.cg !== null && p.cg[3] < 2) return true; if (!p.ill && p.sy === null && !p.out && ch(0.5)) lungs(T, C, p, x[2]); return true; }
     if (k === 'gutter') { if (h) ST.gutterLeft(h, p); return true; }
     if (k === 'furnace') { if (h) ST.furnaceLeft(h); return true; }
@@ -533,11 +535,250 @@
     if (k === 'limp') { const t = tdHas(p, 'knee'); if (t) t[3] = C.day; }
   };
 
+  // ======================= S23-A: plans with steps (D13) =======================
+  // p.plan (null for nobody's business): { k: 'shop', 'house', 'school', 'seat' or 'leave' (D.PLAN), ty: the kind of shop, steps: [[the step,
+  // 0 to come, 1 done or minus the times it was blocked, who helped or stood in the way or -1, its event or -1, the day]], since, ev: what
+  // started it (kept while the plan lives), at: the day the step they are on began, nx: nothing more before that day, lot, ln: the loan
+  // the bank has said yes to }. A plan moves once in four weeks at most. Each step done or blocked is a 'planstep' (work or family, m 1)
+  // that goes back to what started the plan, and names the step before it (x.cw). The last one, done or given up, is m 2: it carries how
+  // the whole thing went (x.hw), and a shop's opening cites it. Blocked twice on the same step, it is given up: one try at the dream
+  // (sim10.js). Nothing here reads who is followed.
+  const HHo = (p) => (p.hh >= 0 ? ST.T.H[p.hh] : null), PLANLIFE = 2600, SAVE = { shop: 9000, leave: 3000 };
+  const stepAt = ST.planAt = (pl) => { for (let i = 0; i < pl.steps.length; i++) if (pl.steps[i][1] !== 1) return i; return -1; };
+  ST.planStart = (p, k, cz, o) => {
+    const T = ST.T, C = ST.C; cz = cz.filter((x) => okE(T, x)); if (!cz.length && p.mem && p.mem.length && okE(T, p.mem[p.mem.length - 1][0])) cz = [p.mem[p.mem.length - 1][0]]; if (!cz.length || p.plan !== null || (okE(T, p.why.noplan) && C.day - T.ei[p.why.noplan].d < 730)) return false;
+    let ev0 = cz[0]; for (let i = 1; i < cz.length; i++) if (T.ei[cz[i]].d > T.ei[ev0].d) ev0 = cz[i]; // (the latest of them is what set it off)
+    const wife = p.sp >= 0 && here(T.P[p.sp]) && T.P[p.sp].hh === p.hh, job = !!p.job || p.st === 'commute', steps = [];
+    D.PLAN[k].forEach((c) => { if ((c === 'home' && !wife) || (c === 'quit' && !job)) return; steps.push([c, 0, -1, -1, 0]); });
+    p.plan = { k: k, ty: (o && o.ty) || '', steps: steps, since: C.day, ev: keepTo(ev0, C.day + PLANLIFE), at: C.day, nx: C.day + 14, lot: -1, ln: 0 }; return true;
+  };
+  const plansOf = (T, k) => { let n = 0; for (let i = 0; i < T.live.length; i++) { const pl = T.P[T.live[i]].plan; if (pl !== null && pl.k === k) n++; } return n; };
+  // Whose plan has a shop on Main spoken for already (they have seen it, and nobody else gets it while they sort out the rest), or a kind
+  // of shop. (startBiz and a plan's look around, sim2.js. Asked a few times a year.)
+  ST.planHeld = (T, p, lot, ty) => { for (let i = 0; i < T.live.length; i++) { const q = T.P[T.live[i]], pl = q.plan; if (pl === null || q === p || pl.k !== 'shop' || pl.lot < 0) continue; if (lot >= 0 ? pl.lot === lot : pl.ty === ty) return true; } return false; };
+  const evIn = (T, p, ks) => { if (p.mem) for (let i = p.mem.length - 1; i >= 0; i--) { const e = T.ei[p.mem[i][0]]; if (e && ks[e.k] === 1) return e.i; } return -1; };
+  // A place of their own: the shop (or the farm) somebody with drive has been thinking about. What set it off: the dream, being out of
+  // work, money that came in, or the closing that left a window on Main dark.
+  ST.planShop = (p, h) => {
+    const T = ST.T, ty = ST.shopWant(T, p); if (!ty || (!ST.shopSpot(T, ty, p) && !ch(0.025))) return false; let shut = -1; // (with nothing empty to look at, hardly anybody starts)
+    if (ty !== 'farm') for (let i = T.E.length - 1; i >= 0 && T.E[i].d > ST.C.day - 7305 && shut < 0; i--) { const e = T.E[i]; if (e.k === 'closed' && e.p >= 0 && T.L[e.p].biz && T.L[e.p].biz.closed && T.L[e.p].z === 'main') shut = e.i; }
+    const cz = [p.dr && !p.dr.ok && (p.dr.k === 'shop' || p.dr.k === 'farm') ? p.dr.ev : -1, p.why.jobless, h.why.windfall, evIn(T, p, SETOFF)];
+    return ST.planStart(p, 'shop', cz.some((x) => okE(T, x)) ? cz : [shut, ST.wantHH(T, h)], { ty: ty });
+  };
+  const SETOFF = { passedover: 1, laidoff: 1, fired: 1, layoffs: 1, divorce: 1, retired: 1 };
+  // Whoever rents and has their heart set on a house makes a plan of it, instead of one roll at the bank (households(), sim3.js).
+  ST.planHouse = (h, p) => (p.plan === null && p.goal && p.goal.k === 'home' && !(okE(ST.T, h.why.denied) && ST.C.day - ST.T.ei[h.why.denied].d < 365) && ST.homeWant(h, p) !== null ? ST.planStart(p, 'house', [ST.wantHH(ST.T, h)]) : false);
+  // The other goals with steps to them, looked at when somebody takes stock (mind(), sim2.js): a seat on the council, in the year before
+  // the race, and evening classes in Milford (from 1964) for somebody with drive and no college.
+  ST.planMind = (p, a, h) => {
+    const T = ST.T, C = ST.C; if (!h || p.jail || p.ill) return;
+    if (a >= 28 && a < 71 && p.rep > 0 && p.goal && (p.goal.k === 'office' || (p.dr && p.dr.k === 'seat' && !p.dr.ok)) && (C.y % 2 === 1 || C.m < 7) && !T.council.race && T.council.seats.indexOf(p.id) < 0 && C.day - p.arr > 1800) {
+      if (!ch(0.045) || plansOf(T, 'seat') > 3) return; let el = T.council.lastFail != null ? T.council.lastFail : -1; if (!okE(T, el)) { el = -1; for (let j = T.E.length - 1; j >= 0 && el < 0; j--) if (T.E[j].k === 'election' || T.E[j].k === 'vote') el = T.E[j].i; }
+      ST.planStart(p, 'seat', [el]); return;
+    }
+    if (p.edu >= 2 || a >= 44 || C.y < 1964 || p.t[TR.amb] < 52 || h.sav < 2000 || p.drink >= 2 || (p.job && p.job.role === 'owner') || p.st === 'student' || !ch(0.005)) return;
+    const baby = p.kids.length ? T.P[p.kids[p.kids.length - 1]].bEv : -1, so = evIn(T, p, SETOFF); ST.planStart(p, 'school', okE(T, so) ? [so] : [baby, ST.wantHH(T, h)]);
+  };
+  // How much further up the list knocking on doors puts somebody when the race is announced (announce(), sim3.js).
+  ST.planRun = (p) => (p.plan !== null && p.plan.k === 'seat' && p.plan.steps[1][1] === 1 ? 60 : 0);
+  // The last step of a plan is kept for good when it led to a shop, or in the town's last ten years of past and in play.
+  const lastM = (T, pl, up) => ((pl.k === 'shop' && !up) || !ST.coarse || ST.C.day > T.start - 3652 ? 2 : 1);
+  const stepEv = (T, p, pl, i, m, x, who, c, f, lot) => {
+    const s = pl.steps[i], C = ST.C; x.k = pl.k; x.sc = s[0]; x.n = i + 1; x.tot = pl.steps.length; if (pl.ty) x.ty = pl.ty;
+    if (!okE(T, pl.ev)) { const m = p.mem || []; for (let j = m.length - 1; j >= 0 && !okE(T, pl.ev); j--) if (okE(T, m[j][0])) pl.ev = m[j][0]; } // (what set it off has been let go: the last thing that still weighs on them)
+    let cw = -1; for (let j = pl.steps.length - 1; j >= 0; j--) if (okE(T, pl.steps[j][3]) && pl.steps[j][3] > cw) cw = pl.steps[j][3]; if (cw > 0) x.cw = cw;
+    if (pl.k === 'leave' && s[0] !== 'go' && !(pl.steps[2] && pl.steps[2][1] === 1) && !(s[0] === 'tell' && !x.b)) x.s = 1; // (nobody at home knows yet)
+    s[4] = C.day; if (who >= 0) s[2] = who; if (m === 2 && pl.k === 'shop' && !x.up) x.hw = pl.steps.map((r) => [r[0], r[1], r[2], r[4]]);
+    const e = ev('planstep', who >= 0 ? [p.id, who] : [p.id], { m: m, h: 9 + ((p.id + C.day) % 10), p: lot != null ? lot : -1, c: [okE(T, pl.ev) ? pl.ev : cw].concat(c || []), x: x, f: f, nm: m < 2 || x.s ? 1 : 0 });
+    if (okE(T, pl.ev)) keepTo(pl.ev, C.day + 800); s[3] = e; if (m === 1 && (!ST.coarse || C.day > T.start - 800)) keepTo(e, C.day + 800); return e;
+  };
+  const did = (T, p, pl, i, x, who, wait, c, lot) => {
+    const last = i === pl.steps.length - 1; pl.steps[i][1] = 1; if (who >= 0) pl.steps[i][2] = who;
+    const e = stepEv(T, p, pl, i, last ? lastM(T, pl) : 1, x || {}, who, c, last ? 2 : 1, lot); pl.at = ST.C.day; pl.nx = ST.C.day + (wait || 20);
+    p.n[3] = Math.min(100, p.n[3] + (last ? 12 : 3)); if (last) p.plan = null; return e;
+  };
+  const stuck = (T, p, pl, i, b, who, wait, c, over) => {
+    const s = pl.steps[i]; s[1] = s[1] - 1; const up = over || s[1] <= -2, x = { b: b }; if (up) x.up = 1;
+    const e = stepEv(T, p, pl, i, up ? lastM(T, pl, 1) : 1, x, who, c, up ? -2 : -1); pl.at = ST.C.day; pl.nx = ST.C.day + wait;
+    p.n[3] = Math.max(0, p.n[3] - (up ? 10 : 4)); if (!up) return e;
+    p.plan = null; p.why.noplan = e; if (ST.T.ei[e].m === 1) keepTo(e, ST.C.day + 740);
+    if (p.dr && !p.dr.ok && b !== 'lost' && (p.dr.k === pl.k || (p.dr.k === 'farm' && pl.ty === 'farm') || (p.dr.k === 'seat' && pl.k === 'seat'))) ST.dreamTried(p, e);
+    return e;
+  };
+  // Who has the keys to an empty shop: whoever closed it, or a child of theirs who won't sign. [who, 1 when they won't have it].
+  const holder = (T, p, lot) => {
+    let o = null; for (let i = T.E.length - 1; i >= 0; i--) { const e = T.E[i]; if ((e.k === 'closed' || e.k === 'opened' || e.k === 'tookover' || e.k === 'handover') && e.p === lot.i) { o = e.k === 'handover' ? T.P[e.w[1]] || T.P[e.w[0]] : T.P[e.w[0]]; break; } }
+    if (!o || o === p) return null; if (here(o)) return o.hh === p.hh ? null : [o, ST.aff(o, p) < -10 || ch(0.12) ? 1 : 0];
+    let k = null; for (let i = 0; i < o.kids.length; i++) { const q = T.P[o.kids[i]]; if (q !== p && here(q) && q.hh !== p.hh && ST.C.day - q.b > 7670 && (!k || ST.aff(q, p) < ST.aff(k, p))) k = q; }
+    return k ? [k, ST.aff(k, p) < (o.kids.indexOf(p.id) >= 0 ? 15 : -10) || ch(0.12) ? 1 : 0] : null;
+  };
+  const friendOf = (T, p, f) => { const ks = ST.rkeys(p); let b = null, bv = 25; for (let i = 0; i < ks.length; i++) { const r = p.r[ks[i]]; if (r[0] <= bv) continue; const q = T.P[+ks[i]]; if (f(q)) { bv = r[0]; b = q; } } return b; };
+  const grown = (p) => ST.C.day - p.b > 6575;
+  const STEP = {
+    save: (T, C, p, h, pl, i) => {
+      const lot = pl.k === 'house' ? ST.homeWant(h, p) : null, kid = pl.k === 'shop' && p.pa.some((id) => id >= 0 && T.P[id].hh === p.hh) && h.m[0] !== p.id;
+      if (pl.k === 'house' ? lot !== null && h.sav > 11500 : h.sav > (kid ? 26000 : SAVE[pl.k])) { const x = {}; if (pl.k !== 'leave' && !kid) x.a = Math.round(Math.min(h.sav * (pl.k === 'house' ? 0.7 : 1), 40000) / 500) * 500; did(T, p, pl, i, x, -1); return; }
+      if (C.day - pl.at > 730) stuck(T, p, pl, i, 'money', -1, 60, [h.why.tight, h.why.broke]);
+    },
+    home: (T, C, p, h, pl, i) => {
+      const s = p.sp >= 0 ? T.P[p.sp] : null; if (!s || !here(s) || s.hh !== p.hh) { pl.steps[i][1] = 1; pl.at = C.day; return; }
+      if (ch(0.62 + ST.aff(s, p) / 250 + (h.sav > 18000 ? 0.12 : 0) - s.t[TR.nerve] / 500 + (pl.steps[i][1] < 0 ? 0.12 : 0))) { did(T, p, pl, i, null, s.id); return; }
+      ST.bump1(p, s, -5, -2); if (pl.steps[i][1] < 0) ST.bump1(p, s, -8, -4); stuck(T, p, pl, i, 'no', s.id, 120);
+    },
+    find: (T, C, p, h, pl, i) => {
+      if (pl.k === 'house') { const l = ST.homeWant(h, p); if (!l) { if (C.day - pl.at > 240) stuck(T, p, pl, i, 'none', -1, 240); return; } pl.lot = l.i; did(T, p, pl, i, l.k === 'home' ? { st: l.st } : { st: l.st, bare: 1 }, -1, 0, null, l.i); return; }
+      if (!ST.shopFits(T, pl.ty, p)) { const ty = ST.shopWant(T, p); if (!ty) { stuck(T, p, pl, i, 'none', -1, 240); return; } pl.ty = ty; }
+      // (The town has no bar, or no grocery: whoever is looking around Main opens that, unless it is their own old trade they are after.)
+      if (pl.ty !== 'farm' && !(p.last && T.L[p.last.pl] && T.L[p.last.pl].k === pl.ty)) { const nd = ST.shopNeed(T, p); if (nd && { grocery: 1, diner: 1, bar: 1, hardware: 1, garage: 1 }[pl.ty] !== 1) pl.ty = nd; }
+      const l = ST.shopSpot(T, pl.ty, p); if (!l) { if (C.day - pl.at > 200) stuck(T, p, pl, i, 'none', -1, 300); return; }
+      const w = holder(T, p, l); if (w && w[1]) { ST.bump1(p, w[0], -10, -5); stuck(T, p, pl, i, 'hold', w[0].id, 150); return; }
+      pl.lot = l.i; did(T, p, pl, i, l.n ? { was: l.n } : {}, w ? w[0].id : -1, 0, null, l.i);
+    },
+    loan: (T, C, p, h, pl, i) => {
+      let amt; if (pl.k === 'house') { const l = pl.lot >= 0 && T.L[pl.lot].k === 'home' ? T.L[pl.lot] : null; amt = Math.round((l ? X.value(l) : X.value({ cd: 95, st: T.L[pl.lot].st, z: T.L[pl.lot].z })) * 0.8); }
+      else amt = Math.round((12000 - ST.shopPut(p, h, pl.ty === 'farm')) / 500) * 500;
+      if (amt < 500) { did(T, p, pl, i, { own: 1 }, -1); return; }
+      const m = X.bankMgr(), who = m >= 0 && m !== p.id && T.P[m].hh !== p.hh ? m : -1;
+      if (X.bankAsk(p, amt, pl.k, pl.ev)) { pl.ln = amt; did(T, p, pl, i, { a: amt }, who); return; }
+      stuck(T, p, pl, i, 'bank', who, pl.k === 'house' ? 300 : 210, [X.denied]);
+    },
+    quit: (T, C, p, h, pl, i) => {
+      if (p.job && p.job.role === 'owner') { p.plan = null; return; }
+      if (!p.job && p.st !== 'commute') { pl.steps[i][1] = 1; pl.at = C.day; return; }
+      const l = p.job ? T.L[p.job.pl] : null, b = l && !l.biz.pub && l.own >= 0 && here(T.P[l.own]) && l.own !== p.id ? l.own : -1;
+      did(T, p, pl, i, l ? { at: l.i } : { away: p.com.town }, b, 25, null, l ? l.i : -1);
+    },
+    open: (T, C, p, h, pl, i) => {
+      if (!ST.shopFits(T, pl.ty, p)) { stuck(T, p, pl, i, 'taken', -1, 60); if (p.plan !== null) pl.ty = ST.shopWant(T, p) || pl.ty; return; }
+      if (!ST.shopSpot(T, pl.ty, p)) { stuck(T, p, pl, i, 'taken', -1, 200); return; }
+      ST.startBiz(p, h, -1, { ty: pl.ty, ln: pl.ln, fin: (l) => did(T, p, pl, i, {}, -1, 0, null, l.i) });
+    },
+    move: (T, C, p, h, pl, i) => {
+      const l = pl.lot >= 0 ? T.L[pl.lot] : null; if (l && l.k === 'home' && l.hh.length && pl.steps[i][1] === 0) { stuck(T, p, pl, i, 'taken', -1, 50); return; }
+      const ad = ST.adults(h); if (ad[0] !== p) { p.plan = null; return; }
+      if (!ST.buyHome(h, ad, { lot: pl.lot, fin: (x) => did(T, p, pl, i, {}, -1, 0, null, x.i) }) && C.day - pl.at > 200) stuck(T, p, pl, i, 'money', -1, 200);
+    },
+    apply: (T, C, p, h, pl, i) => { const f = friendOf(T, p, (q) => here(q) && q.edu === 2 && q.hh !== p.hh && grown(q)); if (f) ST.bump(p, f, 2, 3); did(T, p, pl, i, {}, f ? f.id : -1, 30); },
+    pay: (T, C, p, h, pl, i) => { if (h.sav < 3600) { if (C.day - pl.at > 400) stuck(T, p, pl, i, 'money', -1, 300, [h.why.tight, h.why.broke]); return; } ST.mv('h', h, 'out', null, 2400, 'tuition'); did(T, p, pl, i, { a: 2400 }, -1, 240); },
+    class: (T, C, p, h, pl, i) => {
+      const kids = p.kids.some((k) => T.P[k].hh === p.hh && C.day - T.P[k].b < 4400), baby = babyIn(T, p, C.day);
+      if ((baby && baby.pa.indexOf(p.id) >= 0 && pl.steps[i][1] === 0) || ST.tired(p) || p.low || p.grief > 150) { stuck(T, p, pl, i, baby && baby.pa.indexOf(p.id) >= 0 ? 'baby' : 'tired', -1, 200, [baby && baby.pa.indexOf(p.id) >= 0 ? baby.bEv : p.why.grief]); return; }
+      const s = p.sp >= 0 && here(T.P[p.sp]) && T.P[p.sp].hh === p.hh ? T.P[p.sp] : null, g = kids ? s || friendOf(T, p, (q) => here(q) && q.hh !== p.hh && grown(q)) : null; if (g) ST.bump1(p, g, 4, 4);
+      did(T, p, pl, i, kids && g ? { kd: 1 } : {}, g ? g.id : -1, 250);
+    },
+    grad: (T, C, p, h, pl, i) => { p.edu = 2; p.js = Math.min(100, p.js + 12); p.rep = Math.min(100, p.rep + 3); p.md = Math.min(100, p.md + 12) | 0; did(T, p, pl, i, { yr: Math.max(1, Math.round((C.day - pl.since) / 365)) }, -1); },
+    talk: (T, C, p, h, pl, i) => { const s = p.sp >= 0 && here(T.P[p.sp]) && T.P[p.sp].hh === p.hh ? T.P[p.sp] : friendOf(T, p, (q) => here(q) && q.hh !== p.hh && grown(q)); if (s && ST.aff(s, p) < 0 && pl.steps[i][1] === 0) { stuck(T, p, pl, i, 'no', s.id, 60); return; } did(T, p, pl, i, {}, s ? s.id : -1); },
+    knock: (T, C, p, h, pl, i) => {
+      if (C.y % 2 === 1 && C.m < 9) return; // (nobody opens the door for that a year and a half ahead)
+      const fd = ST.feuds(p).find((id) => here(T.P[+id])); if (fd != null && pl.steps[i][1] === 0) { p.rep = Math.max(-100, p.rep - 2); stuck(T, p, pl, i, 'feud', +fd, 45, [p.why['grudge' + fd]]); return; }
+      const f = friendOf(T, p, (q) => here(q) && q.hh !== p.hh && grown(q) && q.t[TR.soc] > 45); p.rep = Math.min(100, p.rep + 3); if (f) ST.bump(p, f, 3, 3); did(T, p, pl, i, {}, f ? f.id : -1);
+    },
+    file: (T, C, p, h, pl, i) => { if (C.y % 2 === 0 && ((C.m === 8 && C.d > 8) || C.m > 8) && C.day - pl.at > 20) stuck(T, p, pl, i, 'full', -1, 300); },
+    vote: (T, C, p, h, pl) => { if (!T.council.race && C.day - pl.at > 120) p.plan = null; }, // (dropped out of a race that never came to a vote)
+    lead: (T, C, p, h, pl, i) => {
+      let k = null; const S = ST.sibs(p); for (let j = 0; j < S.length && !k; j++) { const q = T.P[S[j]]; if (q.aw && !q.d && !q.jail) k = q; } if (!k) k = friendOf(T, p, (q) => q.aw && !q.d && !q.jail && grown(q));
+      if (ch(k ? 0.75 : 0.45)) { did(T, p, pl, i, {}, k ? k.id : -1); return; } if (C.day - pl.at > 150) stuck(T, p, pl, i, 'none', -1, 120);
+    },
+    tell: (T, C, p, h, pl, i) => {
+      const L = p.pa.map((id) => (id >= 0 ? T.P[id] : null)).filter((q) => q && here(q)), sick = L.find((q) => q.ill); if (!L.length) { const f = friendOf(T, p, (q) => here(q) && grown(q)); did(T, p, pl, i, {}, f ? f.id : -1); return; }
+      if (sick && pl.steps[i][1] === 0) { stuck(T, p, pl, i, 'kin', sick.id, 240, [sick.ill.ev]); return; }
+      const q = L.reduce((a, b) => (ST.aff(b, p) > ST.aff(a, p) ? b : a)); q.n[2] = Math.max(0, q.n[2] - 8); did(T, p, pl, i, {}, q.id);
+    },
+    go: (T, C, p, h, pl, i) => {
+      const cz = [p.dr.ev, p.why.jobless, p.why.divorce, p.why.grief]; const e = did(T, p, pl, i, {}, -1);
+      const l = ST.leave1(p, 'the city', [e].concat(cz), 2); if (T.ei[l]) T.ei[l].x.dr = 1;
+    }
+  };
+  const planGo = (T, C, p) => {
+    const pl = p.plan, h = HHo(p); if (!h || p.jail) { p.plan = null; return; } if (C.day < pl.nx || p.ill || p.out) return;
+    // What makes a plan pointless: it came about some other way.
+    const own = p.job && p.job.role === 'owner';
+    if ((own && pl.k !== 'house' && pl.k !== 'seat') || (pl.k === 'house' && (h.own || h.tmp || ST.adults(h)[0] !== p)) || (pl.k === 'seat' && T.council.seats.indexOf(p.id) >= 0) || (pl.k === 'school' && p.edu >= 2) || (pl.k === 'shop' && C.day - p.b > 22280)) { p.plan = null; return; }
+    let i = stepAt(pl); if (i < 0) { p.plan = null; return; }
+    // Somebody to stay for.
+    if (pl.k === 'leave' && (p.sp >= 0 || (p.dt >= 0 && ch(0.12)) || p.kids.length || !p.dr || p.dr.ok)) { const o = p.sp >= 0 ? p.sp : p.dt; if (o >= 0 && here(T.P[o])) stuck(T, p, pl, i, 'love', o, 0, null, 1); else p.plan = null; return; }
+    STEP[pl.steps[i][0]](T, C, p, h, pl, i);
+  };
+  ST.planGo = (p) => planGo(ST.T, ST.C, p);
+  ST.hook('ev', (e) => {
+    if (e.k !== 'announce' && e.k !== 'election') return; const T = ST.T, L = e.k === 'announce' ? e.w : T.council.race ? T.council.race.c : [];
+    for (let j = 0; j < L.length; j++) {
+      const p = T.P[L[j]], pl = p.plan; if (pl === null || pl.k !== 'seat') continue; const S = pl.steps;
+      if (e.k === 'announce') { if (S[2][1] === 1) continue; for (let i = 0; i < 2; i++) if (S[i][1] !== 1) S[i][1] = 1; did(T, p, pl, 2, {}, -1, 0, [e.i]); }
+      else if (S[2][1] === 1) { if (e.w.indexOf(p.id) >= 0) did(T, p, pl, 3, {}, -1, 0, [e.i]); else stuck(T, p, pl, 3, 'lost', -1, 0, [e.i], 1); }
+    }
+  });
+  ST.hook('week', (p) => { if (p.plan !== null && (((ST.C.day / 7) | 0) + p.id) % 4 === 2) { if (here(p)) planGo(ST.T, ST.C, p); else p.plan = null; } });
+
+  // ======================= S23-A: the borrowed ladder (D23) =======================
+  // T.lent, LENTMAX at most: [whose it is, who has it, what (a D.LEND code, or the number of a thing with a past), the day, how many days
+  // it was meant for, the favor behind it, the day it was last asked about]. A good turn (X.owe, sim4.js) now and then sends somebody home
+  // with a ladder; a dish nobody took back (the list on the fridge) is one too. Kept from the last ten years of the past on.
+  // Past its time the lender thinks a little less of them every month, and asks ('stillgot', play only: that puts it on the list).
+  // After three years it has quietly changed owners: nobody says so. A thing with a past is at t.at = ['b', day, event, who has it].
+  const LENTMAX = 80, KEEPS = 1096;
+  const lentOf = (T) => T.lent || (ST.kset(T, 'lent').lent = []);
+  const codeOf = (r) => (typeof r[2] === 'number' ? 'thing' : r[2]);
+  const lentRow = ST.lentRow = (T, a, b) => { const L = T.lent; let r = null; if (L) for (let i = 0; i < L.length; i++) if (L[i][0] === a && L[i][1] === b && (!r || L[i][6] > r[6])) r = L[i]; return r; };
+  const lentOff = (T, r) => { const i = T.lent.indexOf(r); if (i >= 0) T.lent.splice(i, 1); };
+  const lendIt = (T, o, p, w, e, day) => {
+    const L = lentOf(T); for (let i = 0; i < L.length; i++) if (L[i][0] === o.id && (L[i][2] === w || (L[i][1] === p.id && w === 'dish'))) return null;
+    if (L.length >= LENTMAX) return null; const r = [o.id, p.id, w, day, typeof w === 'number' ? 21 : D.LEND[w][2], keepTo(e, ST.C.day + KEEPS + 400), 0]; L.push(r); return r;
+  };
+  // Back where it belongs.
+  const lentBack = (T, r, up) => {
+    lentOff(T, r); const o = T.P[r[0]], p = T.P[r[1]], h = o.hh >= 0 ? T.H[o.hh] : null; if (up && here(o) && !p.d) ST.bump1(o, p, up, 2);
+    if (r[2] === 'cash' && h && p.hh >= 0) ST.mv('h', T.H[p.hh], 'h', h, 20, 'lentback'); else if (typeof r[2] === 'number') { const t = ST.thingOf(r[2]); if (t && t.at && t.at[0] === 'b') t.at = null; }
+  };
+  // It is theirs now.
+  const lentKept = (T, r) => { lentOff(T, r); if (typeof r[2] !== 'number') return; const t = ST.thingOf(r[2]); if (t && t.at && t.at[0] === 'b') ST.giveThing(t, r[1], 8); };
+  const LENDK = { favor: 'o', heater: 'o', mowed: 'o', movehelp: 'm', gotfixed: 'r' };
+  ST.lendOn = (o, p, e) => {
+    const T = ST.T, C = ST.C, k = LENDK[e.k]; if (!k || C.day < T.start - 3652 || o.hh === p.hh || p.hh < 0 || !here(o) || !here(p) || !grown(o) || !grown(p) || !ch(0.4)) return;
+    if (k === 'o' && ch(0.1)) { const A = ST.thingsBy(o.id); for (let i = 0; i < A.length; i++) if (A[i].k === 'rifle' || A[i].k === 'deer' || A[i].k === 'skillet') { if (lendIt(T, o, p, A[i].i, e.i, C.day)) A[i].at = ['b', C.day, e.i, p.id]; return; } }
+    const O = []; for (let i = 0; i < D.LENDK.length; i++) { const w = D.LEND[D.LENDK[i]]; if (w[3].indexOf(k) >= 0 && (w[4] === '' || (o.hb && o.hb[w[4]] > 10))) O.push(D.LENDK[i]); } if (!O.length) return;
+    const w = ST.pick(O), oh = HHo(o), ph = HHo(p); if (w === 'cash' && (oh.sav < 500 || ph.sav > 2500)) return; if (lendIt(T, o, p, w, e.i, C.day) && w === 'cash') ST.mv('h', oh, 'h', ph, 20, 'lent');
+  };
+  ST.hook('month', (C) => {
+    const T = ST.T, L = T.lent; if (!L) return;
+    for (let i = L.length - 1; i >= 0; i--) {
+      const r = L[i], o = T.P[r[0]], p = T.P[r[1]], n = C.day - r[3];
+      if (p.d) { if (C.day - p.d > 60) lentBack(T, r, 0); continue; } // (whoever cleared out the house brought it over)
+      if (o.d || !here(o)) { lentKept(T, r); continue; }
+      if (!here(p)) { if (!p.jail) { ST.bump1(o, p, -8, -6); lentKept(T, r); } continue; } // (it went with them, in the truck)
+      if (o.hh === p.hh) { r[2] === 'cash' ? lentOff(T, r) : lentBack(T, r, 0); continue; }
+      if (n > KEEPS) { lentKept(T, r); continue; }
+      const over = n - r[4]; if (over > 0) ST.bump1(o, p, -1, 0);
+      if (tdHas(p, 'lent', o.id)) continue;
+      if (n > 6 && ch((over > 0 ? 0.13 : 0.4) * ST.steadyX(p)) && !(r[2] === 'cash' && HHo(p).sav < 50)) { lentBack(T, r, 1); continue; }
+      if (!ST.coarse && over > 45 && !o.jail && !o.out && C.day - r[6] > 200 && okE(T, r[5]) && ch(0.22 * (ST.TEST.stillgot || 1))) {
+        r[6] = C.day; const x = { mo: Math.max(2, Math.round(n / 30.4)), w: codeOf(r) }; if (x.w === 'thing') { const t = ST.thingOf(r[2]); x.tk = t.k; x.th = t.i; }
+        const e = ev('stillgot', [o.id, p.id], { m: 1, h: 10 + ST.ri(9), c: [r[5]], x: x, f: 0 }); keepTo(e, C.day + 200); if (x.w !== 'cash') tdAdd(p, 'lent', e, 40, o.id);
+      }
+    }
+  });
+  // The lender dies: whoever has their things now is owed the ladder; with nobody left here, nobody asks for it again.
+  ST.hook('die', (p) => {
+    const T = ST.T, L = T.lent; if (!L) return;
+    for (let i = L.length - 1; i >= 0; i--) {
+      const r = L[i]; if (r[0] !== p.id) continue; let q = p.wid0 != null && T.P[p.wid0] && here(T.P[p.wid0]) ? T.P[p.wid0] : null; for (let j = 0; j < p.kids.length && !q; j++) { const k = T.P[p.kids[j]]; if (here(k) && grown(k)) q = k; }
+      if (!q) { lentKept(T, r); continue; } if (q.id === r[1] || q.hh === T.P[r[1]].hh) { if (typeof r[2] === 'number') lentKept(T, r); else lentOff(T, r); continue; }
+      r[0] = q.id; if (typeof r[2] === 'number') { const t = ST.thingOf(r[2]); if (t && t.at) { const at = t.at; ST.giveThing(t, q.id, 2); t.at = at; } }
+    }
+  });
+  // What turns up in the yard at an estate sale (sim17.js) that was never theirs: "Whose is this?" [[what, whose, since], ...]
+  ST.lentSale = (p) => {
+    const T = ST.T, L = T.lent, out = []; if (L) for (let i = L.length - 1; i >= 0; i--) { const r = L[i]; if (r[1] !== p.id || r[2] === 'cash') continue; if (out.length < 4 && here(T.P[r[0]])) out.push([codeOf(r) === 'thing' ? ST.thingOf(r[2]).k : r[2], r[0], r[3]]); lentBack(T, r, 0); } return out;
+  };
+  // Old saves (T.v 29): nothing lent yet. Goals become plans when their people next take stock. No dice; safe to run twice.
+  X.VSTEP[29] = (T) => { if (!T.lent) ST.kset(T, 'lent').lent = []; };
+  { const init18 = X.init; X.init = (T) => { init18(T); if (!T.lent) ST.kset(T, 'lent').lent = []; }; }
+
   // ---------- Old saves (T.v 22) ----------
   // Every grown-up who lives here gets a body from their age, work and troubles as they stand, and the habits they have (no
   // dice). The lists start empty. Safe to run twice.
   X.VSTEP[22] = (T) => { const L = T.live || []; for (let i = 0; i < L.length; i++) { const p = T.P[L[i]]; if (p && p.bd == null && !p.d && !p.aw && !p.jail && p.st !== 'student' && T.day - p.b >= 6575) { seed(T, p, T.day); if (p.hab == null) habSeed(T, p, T.day); } } };
-  X.VMAX = 28; // (step 23 is in sim14.js: S17; step 24 in sim15.js: S18; step 25 in sim16.js: S19; step 26 in sim17.js: S20; step 27 in sim17.js: S21; step 28 in sim16.js: S22)
+  X.VMAX = 29; // (step 23 is in sim14.js: S17; step 24 in sim15.js: S18; step 25 in sim16.js: S19; step 26 in sim17.js: S20; step 27 in sim17.js: S21; step 28 in sim16.js: S22; step 29 above: S23)
 
   (ST.simLoaded = ST.simLoaded || {}).sim18 = 1;
 })(typeof window !== 'undefined' ? (window.ST = window.ST || {}) : (global.ST = global.ST || {}));

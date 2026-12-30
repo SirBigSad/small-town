@@ -675,7 +675,7 @@
   // ['p', day to have it back by, its 'pawned' event, dollars] in the pawn shop, ['s', day, event] stolen, ['l', day, -1, lot] left
   // behind in a basement (l.left is its number), ['g', day, event, how] gone for good. T.thn: the next number.
   // How: 0 had it from the start, 1 made for them or earned, 2 a will, 3 an estate sale, 4 a husband or wife who died, 5 given,
-  // 6 bought from a neighbor, 7 found in the basement. At most three a person and 400 in all. The simulation reads all of it.
+  // 6 bought from a neighbor, 7 found in the basement, 8 borrowed and never given back (S23-A: t.at ['b', day, event, who has it]). At most three a person and 400 in all. The simulation reads all of it.
   const THMAX = 400, MINE = 3;
   const things = (T) => T.thg || (ST.kset(T, 'thg').thg = []);
   ST.thingOf = (i) => { const L = ST.T.thg; if (L) for (let n = 0; n < L.length; n++) if (L[n].i === i) return L[n]; return null; };
@@ -818,7 +818,7 @@
     });
     if (veh) { ST.kset(h, 'truck').truck = null; if (veh.own[veh.own.length - 1][0] === h.i) vgone(veh, veh.c < 15 ? 's' : 't'); } if (!it.length) return;
     const w = p.will ? P(p.will.m) : null, main = w && away.length > 1 && away.indexOf(w) >= 0 ? w : away.length > 1 ? away[0] : null, run = main || L[0][1], tot = it.reduce((a, x) => a + x[2], 0);
-    const e = ev('estatesale', [p.id].concat([run.id]), { m: 2, h: 9, p: t.pl, c: [okE(T, t.ev) ? t.ev : p.dEv], x: { it: it, n: tot }, f: 0 });
+    const e = ev('estatesale', [p.id].concat([run.id]), { m: 2, h: 9, p: t.pl, c: [okE(T, t.ev) ? t.ev : p.dEv], x: { it: it, n: tot }, f: 0 }); { const lb = ST.lentSale(p); if (lb.length) T.ei[e].x.lb = lb; } // (what was never theirs to sell: S23-A)
     // Somebody who lives away drives in for the one thing they wanted, and it went that morning. With no child away, a grandchild, a
     // sister's boy: here in town too, when nobody thought to tell them (x.hr).
     if (!sold) return; const miss = (k) => k && !k.d && k !== run && k.id !== sold[1].id && !k.jail && !got[k.id] && age(k) >= 20 && (k.aw || (here(k) && k.hh !== sold[1].hh)) && k.hh !== h.i;

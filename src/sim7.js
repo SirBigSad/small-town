@@ -453,18 +453,26 @@
     ST.vacantNear = bk ? bk.id : -1;
     return best;
   };
+  // A house this family could buy: empty, a fifth down in the bank, and not one a landlord keeps for renting (one that has stood empty
+  // a year is sold).
+  const canBuy = (T, h, l) => l.k === 'home' && !l.hh.length && !l.ab && !l.hold && !(l.lp != null && X.lordOf(l) >= 0 && !(l.v && T.day - l.v > 365)) && h.sav > X.value(l) * 0.2 + 3000;
+  // The one a family with a plan sets its heart on (S23-A), or a lot to build on, or null; and why it wants a place.
+  ST.homeWant = (h, head) => { const T = ST.T, c = []; for (let i = 0; i < T.L.length; i++) if (canBuy(T, h, T.L[i])) c.push(T.L[i]); return c.length ? ST.homeScore(c, head, h.sav) : ST.emptyLot('res'); };
+  ST.wantHH = (T, h) => wantHH(T, h);
   // A place of their own (households(), sim3.js; 12% of months for a renting family with money put by): an empty house
   // at what it is worth today (X.value), a fifth down and the rest from the bank over 20 years; else a lot to build on.
   // (The plan said 15 years; at 15 only a third of the owners still owed anything, and the bank held 34 loans on seed 7,
   // under the 40-140 the plan asks for. Twenty years, and the insurance and upkeep tuned to keep the cost near 520.)
   // The money goes to whoever owns the empty house (a family still here, or the bank). Returns true if they moved.
-  ST.buyHome = (h, ad) => {
-    const T = ST.T, C = ST.C, head = ad[0];
-    if (h.why.denied != null && T.ei[h.why.denied] && C.day - T.ei[h.why.denied].d < 365) return false;
-    const c = []; for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.k === 'home' && !l.hh.length && !l.ab && !l.hold && !(l.lp != null && X.lordOf(l) >= 0 && !(l.v && T.day - l.v > 365)) && h.sav > X.value(l) * 0.2 + 3000) c.push(l); } // (a landlord keeps a rental for renting, and sells one that has stood empty a year)
+  // (pl: bought through a plan, S23-A: the bank has said yes already, pl.lot is the house they had their eye on, and pl.fin(lot) writes
+  // the plan's last step down.)
+  ST.buyHome = (h, ad, pl) => {
+    const T = ST.T, C = ST.C, head = ad[0], c = [];
+    const g = pl ? 0 : 1; if (g && h.why.denied != null && T.ei[h.why.denied] && C.day - T.ei[h.why.denied].d < 365) return false;
+    for (let i = 0; i < T.L.length; i++) if (canBuy(T, h, T.L[i])) c.push(T.L[i]);
     // A family renting a house from the bank may buy that one (half the time), and stay put.
     const cur = h.pl >= 0 ? T.L[h.pl] : null, stay = cur && cur.k === 'home' && X.lordOf(cur) === -2 && h.sav > X.value(cur) * 0.2 + 3000 && ch(0.5);
-    let home = stay ? cur : c.length ? ST.homeScore(c, head, h.sav) : null, lot = null, price;
+    let home = pl && pl.lot >= 0 && c.indexOf(T.L[pl.lot]) >= 0 ? T.L[pl.lot] : stay ? cur : c.length ? ST.homeScore(c, head, h.sav) : null, lot = null, price;
     if (home) price = X.value(home);
     else {
       // Creek-side lots are cheap because of the water. Before there is a levee only some will risk it.
@@ -472,18 +480,19 @@
       price = X.value({ cd: 95, st: lot.st, z: lot.z });
       if (h.sav <= price * 0.2 + 3000) return false;
     }
-    const down = Math.round(price * 0.2), loan = price - down, why = wantHH(T, h);
-    if (!X.bankAsk(head, loan, 'house', why)) return false;
+    const down = Math.round(price * 0.2), loan = price - down, why = g ? wantHH(T, h) : -1;
+    if (g && !X.bankAsk(head, loan, 'house', why)) return false;
+    const pe = g ? -1 : pl.fin(home || lot);
     if (home) {
       const was = home.was.length ? home.was[home.was.length - 1] : '', sell = ST.lordHH(home, h), rb = !sell;
       ST.settle(h, home); h.own = 1; home.own = h.i; ST.kdel(home, 'lord'); ST.kdel(home, 'lp');
       if (sell) { ST.mv('h', h, 'h', sell, down, 'downpay'); ST.mv('in', null, 'h', sell, loan, 'housesale'); } else { ST.mv('h', h, 'out', null, down, 'downpay'); if (rb) bankIn(price); }
       ST.kset(h, 'mort').mort = 240; const x = sell ? { was: was, price: price, from: sell.i } : { was: was, price: price }; if (home === cur) x.rent = 1;
-      const e = ev('boughthome', ad.map((p) => p.id), { m: 2, p: home.i, x: x, f: 2 });
+      const e = ev('boughthome', ad.map((p) => p.id), { m: 2, p: home.i, c: [pe], x: x, f: 2 });
       X.bankLend(h, head, loan, 240, 'house', e); if (home !== cur) ST.welcome(h, e);
     } else {
       ST.buildHome(h, lot); ST.mv('h', h, 'out', null, down, 'build');
-      ST.kset(h, 'mort').mort = 240; const e = ev('builthome', ad.map((p) => p.id), { m: 2, p: lot.i, x: { price: price }, f: 3 });
+      ST.kset(h, 'mort').mort = 240; const e = ev('builthome', ad.map((p) => p.id), { m: 2, p: lot.i, c: [pe], x: { price: price }, f: 3 });
       X.bankLend(h, head, loan, 240, 'house', e); ST.welcome(h, e);
     }
     return true;
@@ -538,8 +547,8 @@
   ST.saidNo = (b) => b.nol > 0 && ST.C.day - b.nol < 1096;
   ST.shopOwed = (h) => { let n = 0; const L = ST.T.BL; for (let i = 0; i < L.length; i++) if (L[i].h === h.i && L[i].why === 'shop') n += L[i].left; return n; };
   // (Told no, an owner doesn't go back over the same shop for three years: b.nol. last: with the doors about to close they ask all the same.)
-  ST.shopLoan = (p, pl, amt, cause, last) => {
-    const h = HH(p), b = pl.biz; if (!h || !(amt >= 500) || (!last && ST.saidNo(b))) return false; if (!X.bankAsk(p, amt, 'shop', cause)) { ST.kset(b, 'nol').nol = ST.C.day; return false; }
+  ST.shopLoan = (p, pl, amt, cause, last, yes) => { // (yes: the bank said so before the doors opened, S23-A)
+    const h = HH(p), b = pl.biz; if (!h || !(amt >= 500) || (!last && !yes && ST.saidNo(b))) return false; if (!yes && !X.bankAsk(p, amt, 'shop', cause)) { ST.kset(b, 'nol').nol = ST.C.day; return false; }
     const mi = X.bankMgr(), e = mi >= 0 && mi !== p.id && cause > 0 && ST.T.ei[cause] ? ev('loan', [mi, p.id], { m: 2, c: [cause], p: pl.i, x: { amt: amt, bank: 1 } }) : -1;
     ST.mv('in', null, 'b', pl, amt, 'bankloan'); X.bankLend(h, p, amt, 60, 'shop', e);
     return true;

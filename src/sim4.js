@@ -323,6 +323,7 @@
   const FVMAX = 20;
   X.owe = (helper, helped, evId) => {
     helper.fv = helper.fv || {}; helper.fv[helped.id] = (helper.fv[helped.id] || 0) + 1; const e = evId > 0 ? ST.T.ei[evId] : null; const fe = helper.fe = helper.fe || {}; fe[helped.id] = [e ? evId : -1, ST.C.day]; if (e && e.k === 'help' && !ST.coarse) e.keep = 1;
+    if (e && ST.lendOn) ST.lendOn(helper, helped, e); // (and now and then they go home with a ladder: S23-A, D23, sim18.js)
     const ks = Object.keys(helper.fv); if (ks.length <= FVMAX) return;
     let old = null, od = Infinity; for (let i = 0; i < ks.length; i++) { const d = fe[ks[i]] ? fe[ks[i]][1] : -Infinity; if (d < od || (d === od && +ks[i] < +old)) { od = d; old = ks[i]; } }
     delete helper.fv[old]; delete fe[old];
@@ -970,7 +971,7 @@
     // How well-off the average household is, nudged by how big the town is.
     const level = (hhs / Math.max(1, nh)) * clamp(Math.sqrt(nh / 95), 0.8, 1.12);
     Object.keys(SPEND).forEach((k) => share(k, k === 'grocery' && hhs ? level * table / hhs : level)); // (what is on the table: S21-A, D86)
-    share('bar', clamp(drink / Math.max(1, nh) * 5.2, 0.5, 1.4) * level); share('motel', 1);
+    share('bar', clamp(drink / Math.max(1, nh) * 5.2, 0.88, 1.4) * level); /* (0.5 until S23-A: with a few drinkers short a bar never had a year's living in it. One closed every year for decades and the next man opened it the same week; a bar takes a plan to open now, and the town would have none.) */ share('motel', 1);
     leak += ST.awayTrade(T, spent, SPEND, level); // the supercenter in Milford and the parcels in the mail (S10-B, R55)
     T.spent = spent; T.leak = Math.round(leak); ST.kset(T, 'hhs').hhs = hhs; ST.usualTight(); // (regulars in the red, S14-C, sim16.js)
   };

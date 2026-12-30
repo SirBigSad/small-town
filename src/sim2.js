@@ -319,6 +319,7 @@
     p.oq = null; // (nobody is left to ask, S12-A)
     if (p.ns !== null) ST.speakAgain(p, P(p.ns[0])); p.rf = null; // (S17-A)
     p.vw = null; // (and nobody to vote with, S12-C)
+    p.plan = null; // (S23-A)
     if (p.pk !== 0 || p.can !== 0) ST.pocketEnd(p); // (what they had on them, and what they had hidden: S20-A, D11, sim17.js)
     if (p.sj) p.sj = null; // (a summer job ends with the leaving: one came home at 28 still a lifeguard, S12-S13 prep)
     if (i >= 0) { c.seats.splice(i, 1); if (c.mayor === p.id) c.mayor = -1; ST.kset(T, 'seatGap').seatGap = 1; }
@@ -382,7 +383,7 @@
       const a = age(p), h = HH(p);
       if (!here(p) || !p.goal || p.goal.k !== 'leave' || !p.dr || p.dr.k !== 'leave' || p.dr.ok || p.kids.length || a < 20 || a > 40 || p.sp >= 0 || (p.job && p.job.role === 'owner') || !h || h.sav <= 3000) return;
       const cz = [p.dr.ev, why(p, 'jobless'), why(p, 'job'), why(p, 'divorce'), why(p, 'grief'), why(h, 'tight')].filter((x) => x >= 0 && T.ei[x]);
-      if (ch(U.goleave.v * lx * (a < 25 ? U.leave18.v : 1))) { const e = ST.leave1(p, 'the city', cz, 2); if (T.ei[e]) T.ei[e].x.dr = 1; }
+      if (p.plan === null && ch(U.goleave.v * lx * (a < 25 ? U.leave18.v : 1))) ST.planStart(p, 'leave', cz); // (S23-A, D13: they put money by, find something and tell the family first: sim18.js)
     }
   };
   // A family from somewhere else. role: a job the town needs filled (doctor, pastor, teacher...). Nobody comes for no
@@ -1092,7 +1093,7 @@
         if (boss && (ST.aff(boss, p) < -50 || p.drink >= 3 || p.pill >= 3) && ch(ST.TUNE.fired.v)) { const e = ST.lose(p, 'fired', [why(p, 'drinking'), why(p, 'pills'), why(boss, 'grudge' + p.id)]); ST.bump(p, boss, -25, -20); p.why['grudge' + boss.id] = e; return; }
       }
       // Striking out on their own.
-      if (p.job.role !== 'owner' && a >= 24 && a < 56 && p.t[TR.amb] > 62 && h && h.sav > (atHome(p, h) ? 30000 : 16000) && ch(0.012 * ST.toneX('open'))) ST.startBiz(p, h);
+      if (p.job.role !== 'owner' && a >= 24 && a < 56 && p.t[TR.amb] > 62 && p.plan === null && h && h.sav > (atHome(p, h) ? 24000 : 7000) && ch(ST.SHOPPLAN * ST.toneX('open') * shopPull(ST.T))) ST.planShop(p, h); // (S23-A, D13: it takes a plan now, sim18.js, not one roll)
     } else if (p.st === 'jobless') {
       if (!p.jl) p.jl = C.day;
       const months = (C.day - p.jl) / 30;
@@ -1106,7 +1107,7 @@
         delete p.why.jobless; return;
       }
       { const ra = ST.tuneAt('retAge', C.y); if (a >= ra) { ST.retire(p, ra); return; } }
-      if (a < 56 && p.t[TR.amb] > 55 && h && h.sav > (atHome(p, h) ? 30000 : 14000) && (a >= 21 || !atHome(p, h)) && ch(0.01 * ST.toneX('open'))) { ST.startBiz(p, h); return; }
+      if (a < 56 && p.t[TR.amb] > 55 && p.plan === null && h && h.sav > (atHome(p, h) ? 24000 : 7000) && (a >= 21 || !atHome(p, h)) && ch(ST.SHOPPLAN * ST.toneX('open') * shopPull(ST.T))) ST.planShop(p, h);
       // Long out of work with nothing coming: the family starts looking elsewhere.
       if (months > 7 && h && ch(ST.TUNE.leave.v * ST.WY(C.y).leavex * (months / 8)) && ST.adults(h).every((x) => !x.job && x.st !== 'commute') && T.council.seats.indexOf(p.id) < 0) {
         if (a < 30 && ST.adults(h).length > 1 && h.m[0] !== p.id && p.sp < 0) ST.leave1(p, 'to find work', [why(p, 'jobless')], 2);
@@ -1148,21 +1149,20 @@
     for (let i = E.length - 1; i >= 0 && E[i].d >= from; i--) { const e = E[i]; if ((e.k !== 'closed' && e.k !== 'landsold') || e.p == null || e.p < 0) continue; if (type !== 'farm' && e.x && e.x.type === type) return e.i; if (here1 < 0 && e.p === lot.i) here1 = e.i; }
     return here1;
   };
-  ST.startBiz = (p, h, cause) => { // (cause: what brought the family here, for a clan that opens a shop, S10-C)
-    const T = ST.T, kid = atHome(p, h), share = kid ? 0.25 : 1; // the family stakes a grown child, but not everything it has
-    const farm = T.L.find((l) => l.k === 'farm' && l.z === 'farm' && l.biz.closed && !l.hh.length && !l.sold);
-    if (farm && ch(0.5)) {
-      const fgap = shutOf(T, 'farm', farm);
-      // A parent with money may put up part of it (S3-A, R36: x.stake on the opening).
-      const put = Math.round(Math.min(START, h.sav * 0.6 * share)), sk = kid ? null : ST.stake(p, h, put); ST.mv('h', h, 'out', null, put - (sk ? sk.amt : 0), 'newshop'); ST.openBiz(farm, 'farm', p, put);
-      if (kid) { const mem = [p]; if (p.sp >= 0 && P(p.sp).hh === p.hh) mem.push(P(p.sp)); mem.slice().forEach((x) => x.kids.forEach((k) => { const c = P(k); if (c.hh === p.hh && mem.indexOf(c) < 0) mem.push(c); })); const nh = ST.mkHH(mem, farm); nh.own = 1; ST.mvSet('h', nh, 500, 'start'); }
-      else { ST.settle(h, farm); h.own = 1; }
-      const e = ev('opened', [p.id], { m: 3, p: farm.i, x: sk ? { type: 'farm', was: farm.was[farm.was.length - 1] || '', stake: sk.amt, sb: sk.by } : { type: 'farm', was: farm.was[farm.was.length - 1] || '' }, c: [why(p, 'jobless'), cause > 0 ? cause : -1, fgap], f: 3 }); p.why.biz = e; return;
-    }
-    // A shop goes on Main St, in an empty storefront nobody lives in.
-    let lot = T.L.find((l) => l.z === 'main' && l.biz && l.biz.closed && !l.biz.pub && !l.hh.length) || ST.emptyLot('main'); if (!lot) return;
-    const have = {}; T.L.forEach((l) => { if (l.biz && !l.biz.closed) have[l.k] = (have[l.k] || 0) + 1; });
-    const opts = D.NEWBIZ.filter((k) => !have[k] && !beat(T, k) && !(ST.C.y < D.BIZFROM[k])); if (!opts.length) return;
+  const farmLot = (T, p) => T.L.find((l) => l.k === 'farm' && l.z === 'farm' && l.biz.closed && !l.hh.length && !l.sold && !ST.planHeld(T, p, l.i));
+  const mainLot = (T, p) => { const l = T.L.find((x) => x.z === 'main' && x.biz && x.biz.closed && !x.biz.pub && !x.hh.length && !ST.planHeld(T, p, x.i)); if (l) return l; const e = ST.emptyLot('main'); return e && !ST.planHeld(T, p, e.i) ? e : null; };
+  // Where a shop of that kind could go today (a plan's look around, S23-A): the empty farm, or an empty storefront on Main nobody lives in.
+  // (Not one that somebody else's plan has spoken for.)
+  ST.shopSpot = (T, ty, p) => (ty === 'farm' ? farmLot(T, p) : mainLot(T, p)) || null;
+  // Still worth opening: nobody has opened one since, and no chain sells the same.
+  ST.shopFits = (T, ty, p) => { if (ty === 'farm') return true; if (ST.planHeld(T, p, -1, ty)) return false; for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.k === ty && l.biz && !l.biz.closed) return false; } return !beat(T, ty); };
+  // A town needs its grocery, its diner and its bar before it needs a florist: the first of them that is missing, and nobody has a plan for. ''.
+  const NEED = ['grocery', 'diner', 'bar', 'hardware', 'garage'];
+  ST.shopNeed = (T, p) => { for (let j = 0; j < 5; j++) if (ST.shopFits(T, NEED[j], p)) return NEED[j]; return ''; };
+  // What somebody would open: what the town can't do without, their old line of work, or one of the first few there is room for. '' for nothing.
+  const shopKind = (T, p) => {
+    const have = {}; T.L.forEach((l) => { if (l.biz && !l.biz.closed) have[l.k] = (have[l.k] || 0) + 1; }); D.NEWBIZ.forEach((k) => { if (!have[k] && ST.planHeld(T, p, -1, k)) have[k] = 1; }); // (or spoken for)
+    const opts = D.NEWBIZ.filter((k) => !have[k] && !beat(T, k) && !(ST.C.y < D.BIZFROM[k])); if (!opts.length) return '';
     // A town needs its grocery, its diner and its bar before it needs a florist.
     const need = ['grocery', 'diner', 'bar', 'hardware', 'garage'].filter((k) => !have[k] && !beat(T, k));
     let type = need.length ? need[0] : opts[ri(Math.min(opts.length, 5))];
@@ -1171,15 +1171,44 @@
     const lastK = p.last && T.L[p.last.pl] ? T.L[p.last.pl].k : '';
     if (D.NEWBIZ.indexOf(lastK) >= 0 && !have[lastK] && !beat(T, lastK) && !(ST.C.y < D.BIZFROM[lastK])) type = lastK; // their old line of work, if it is a Main St one
     else if (inn) type = 'motel'; else if (!need.length && !have.trades && ch(ST.tradesFor(p))) type = 'trades'; else if (!need.length && !have.groomer && ST.C.y >= D.BIZFROM.groomer && ch(ST.groomFor(p))) type = 'groomer'; else if (!need.length && !have.vet && ST.C.y >= D.BIZFROM.vet && ch(ST.vetFor(p))) type = 'vet'; // (S18-A, D59; the vet: S18-B, D50) (trades: somebody good with their hands: S15-B, D82, sim17.js)
-    const put = Math.round(Math.min(START, h.sav * 0.7 * share)), sk = kid ? null : ST.stake(p, h, put); ST.mv('h', h, 'out', null, put - (sk ? sk.amt : 0), 'newshop');
+    return type;
+  };
+  // The kind a plan is made for: a farm when one stands empty, half the time.
+  // (Four times as many while the town is without a bar, or any of the five it can't do without. Counted once a day.)
+  const shopPull = (T) => { const K = ST.K(T); if (K.spull == null || K.spullD !== T.day) { K.spullD = T.day; K.spull = ST.shopNeed(T, null) && ST.shopSpot(T, 'shop', null) ? 4 : 1; } return K.spull; };
+  ST.SHOPPLAN = 0.022; // how often, a week, somebody with drive and money put by starts planning a shop (S23-A), times the year's mood for openings
+  ST.shopWant = (T, p) => (farmLot(T, p) && ch(0.5) ? 'farm' : shopKind(T, p));
+  // What the household can put into it today.
+  ST.shopPut = (p, h, farm) => Math.round(Math.min(START, h.sav * (farm ? 0.6 : 0.7) * (atHome(p, h) ? 0.25 : 1)));
+  // cause: what brought the family here, for a clan that opens a shop (S10-C). pl: opened through a plan (S23-A, D13, sim18.js), with
+  // its kind (pl.ty), the loan the bank has already said yes to (pl.ln) and pl.fin(lot), which writes the plan's last step down: the
+  // opening goes back to it. Returns the opening, or -1.
+  ST.startBiz = (p, h, cause, pl) => {
+    const T = ST.T, kid = atHome(p, h);
+    const farm = pl && pl.ty !== 'farm' ? null : farmLot(T, p); if (pl && pl.ty === 'farm' && !farm) return -1;
+    if (farm && (pl || ch(0.5))) {
+      const fgap = shutOf(T, 'farm', farm), jl = why(p, 'jobless'); if (pl) cause = pl.fin(farm);
+      // A parent with money may put up part of it (S3-A, R36: x.stake on the opening).
+      const put = ST.shopPut(p, h, 1), sk = kid ? null : ST.stake(p, h, put); ST.mv('h', h, 'out', null, put - (sk ? sk.amt : 0), 'newshop'); ST.openBiz(farm, 'farm', p, put);
+      if (kid) { const mem = [p]; if (p.sp >= 0 && P(p.sp).hh === p.hh) mem.push(P(p.sp)); mem.slice().forEach((x) => x.kids.forEach((k) => { const c = P(k); if (c.hh === p.hh && mem.indexOf(c) < 0) mem.push(c); })); const nh = ST.mkHH(mem, farm); nh.own = 1; ST.mvSet('h', nh, 500, 'start'); }
+      else { ST.settle(h, farm); h.own = 1; }
+      const e = ev('opened', [p.id], { m: 3, p: farm.i, x: sk ? { type: 'farm', was: farm.was[farm.was.length - 1] || '', stake: sk.amt, sb: sk.by } : { type: 'farm', was: farm.was[farm.was.length - 1] || '' }, c: [cause > 0 ? cause : -1, jl, fgap], f: 3 }); p.why.biz = e;
+      if (pl && pl.ln > 0) ST.shopLoan(p, farm, pl.ln, e, 0, 1); return e;
+    }
+    // A shop goes on Main St, in an empty storefront nobody lives in.
+    const lot = ST.shopSpot(T, 'shop', p); if (!lot) return -1;
+    const type = pl ? pl.ty : shopKind(T, p); if (!type) return -1;
+    const lastK = p.last && T.L[p.last.pl] ? T.L[p.last.pl].k : '', jl = why(p, 'jobless'); if (pl) cause = pl.fin(lot);
+    const put = ST.shopPut(p, h, 0), sk = kid ? null : ST.stake(p, h, put); ST.mv('h', h, 'out', null, put - (sk ? sk.amt : 0), 'newshop');
     // (What it came of: losing a job; the town's last one of its kind closing; the trade learned in the job before; or the
     // closing that left this storefront empty.)
     const old = lot.n, gap = shutOf(T, type, lot), trade = type === lastK && p.last.since ? ST.evOn(T, p.last.since, TOOK, p.id, p.last.pl) : -1;
     ST.openBiz(lot, type, p, put);
-    const e = ev('opened', [p.id], { m: 3, p: lot.i, x: sk ? { type: type, was: old || '', stake: sk.amt, sb: sk.by } : { type: type, was: old || '' }, c: [why(p, 'jobless'), cause > 0 ? cause : -1, gap, trade], f: 3 });
+    const e = ev('opened', [p.id], { m: 3, p: lot.i, x: sk ? { type: type, was: old || '', stake: sk.amt, sb: sk.by } : { type: type, was: old || '' }, c: [cause > 0 ? cause : -1, jl, gap, trade], f: 3 });
     ST.kset(lot.biz, 'ev').ev = e; p.why.biz = e; p.n[3] = 90;
-    // Short of what a shop needs to start (12,000): the rest from the bank, if the manager says yes (S3-B, R49).
-    if (put < 12000 && ST.shopLoan) ST.shopLoan(p, lot, Math.round((12000 - put) / 500) * 500, e);
+    // Short of what a shop needs to start (12,000): the rest from the bank, if the manager says yes (S3-B, R49). A plan has asked already.
+    if (pl && pl.ln > 0) ST.shopLoan(p, lot, pl.ln, e, 0, 1); else if (put < 12000 && ST.shopLoan) ST.shopLoan(p, lot, Math.round((12000 - put) / 500) * 500, e);
+    return e;
   };
   // Somebody who has had this place already and handed it on. A farm or the mill had gone back and forth between a husband and
   // wife every year: now, while nobody younger wants it, whoever has it keeps going (to eighty), and a place never goes back to
@@ -1636,6 +1665,7 @@
     else if (p.rep < -15 || p.t[TR.nerve] > 75) f = 'talk';
     else if (p.pa[1] >= 0 && P(p.pa[1]).drink >= 2 && p.sex === 'm') f = 'parent';
     p.fear = f;
+    if (p.plan === null && a >= 20) ST.planMind(p, a, h); // (a goal that has steps to it becomes a plan: S23-A, D13, sim18.js)
   }
   // Growing up leaves marks. Run once at 18.
   ST.comeOfAge = (p) => {

@@ -857,6 +857,52 @@
     toolatesale: (e, F) => (e.x.hr ? 'Nobody told ' + F.p(e.w[0]) + ' about the sale in time. By the afternoon ' + ST.thingW(e.x, e.w[0], F.p) + ' had sold.' : F.p(e.w[0]) + ' drove in for ' + ST.thingW(e.x, e.w[0], F.p) + '. It had sold that morning.')
   });
   Object.assign(CAT, { pawned: 'money', gotback: 'family', lostthing: 'loss', soldthing: 'money', movehelp: 'family', foundpiano: 'family', estatesale: 'town', toolatesale: 'loss' });
+  // Plans with steps, and things lent (S23-A, D13, D23). ST.planGoal(x, p): "open a bakery"; ST.planGer: "opening a bakery"; ST.planStepW: one
+  // step's name. x: the event's own, or the plan with its ty.
+  const aBiz = (ty) => { const l = (D.BIZ[ty] || { label: 'shop' }).label; return (/^[aeiou]/.test(l) ? 'an ' : 'a ') + l; };
+  ST.planGoal = (x, p) => (x.k === 'shop' ? (x.ty === 'farm' ? 'work a farm of ' + ST.pro(p, 'his') + ' own' : 'open ' + aBiz(x.ty)) : { house: 'buy a house', school: 'finish evening classes', seat: 'win a seat on the council', leave: 'get out of town' }[x.k]);
+  ST.planGer = (x, p) => (x.k === 'shop' ? (x.ty === 'farm' ? 'a farm of ' + ST.pro(p, 'his') + ' own' : 'opening ' + aBiz(x.ty)) : { house: 'buying a house', school: 'evening classes', seat: 'the council race', leave: 'leaving town' }[x.k]);
+  const PSTEP = { save: 'the savings', home: 'talking it over', find: 'finding the place', loan: 'the loan', quit: 'giving notice', open: 'the keys', move: 'moving in', apply: 'signing up', pay: 'the tuition', class: 'the classes', grad: 'finishing', talk: 'telling the family', knock: 'knocking on doors', file: 'filing for it', vote: 'the vote', lead: 'somewhere to go', tell: 'telling the family', go: 'the day' };
+  ST.planStepW = (c) => PSTEP[c];
+  // What happened at a step, after the name: "saved $9,000 to open a bakery".
+  const planDid = (e, F) => {
+    const x = e.x, p = P(e.w[0]), o = e.w.length > 1 ? F.p(e.w[1]) : '', $ = (n) => ST.cash(n, e.d), his = ST.pro(p, 'his'), T = ST.T, up = x.up ? ' again' : '';
+    switch (x.sc) {
+      case 'save': return x.b ? 'could not get the money together to ' + ST.planGoal(x, p) : x.k === 'leave' ? 'has some money put by to leave town' : x.a ? 'saved ' + $(x.a) + ' to ' + ST.planGoal(x, p) : 'has the money together to ' + ST.planGoal(x, p);
+      case 'home': return x.b ? o + ' said no' + up : 'talked it over at home, and ' + o + ' said yes';
+      case 'find': if (x.k === 'house') return x.b ? 'nothing ' + ST.pro(p, 'he') + ' can afford is for sale' : 'has ' + his + ' heart set on ' + (x.bare ? 'a lot' : 'a house') + ' on ' + x.st;
+        return x.b === 'hold' ? o + ' won’t sign for the empty ' + (x.ty === 'farm' ? 'farm' : 'shop') : x.b ? (x.ty === 'farm' ? 'no farm is for sale' : 'nothing on Main is empty') : (x.ty === 'farm' ? 'walked the empty farm' : x.was ? 'looked over the old ' + x.was.replace(/^The /, '') + ' building' : 'found a place on Main') + (o ? ', and ' + o + ' will let it go' : '');
+      case 'loan': return x.b ? (o ? o + ' at the bank' : 'the bank') + ' said no' + up : x.own ? 'has enough put by to do it without the bank' : (o ? o + ' at the bank' : 'the bank') + ' said yes to ' + $(x.a);
+      case 'quit': return 'gave notice at ' + (x.at != null && T.L[x.at] ? x.pn || ST.plName(T.L[x.at]) : 'the job in ' + x.away);
+      case 'open': return x.b ? 'somebody else got there first' : x.ty === 'farm' ? 'signed for the farm' : 'got the keys to the place on Main';
+      case 'move': return x.b === 'taken' ? 'the house sold to somebody else' : x.b ? 'the money ran short on the house' : 'signed the papers on the house';
+      case 'apply': return 'signed up for evening classes in Milford' + (o ? ', with a letter from ' + o : '');
+      case 'pay': return x.b ? 'could not pay for evening classes' : 'paid ' + $(x.a) + ' for evening classes';
+      case 'class': return x.b === 'baby' ? 'put off evening classes for the baby' : x.b ? 'dropped a term of evening classes, worn out' : 'is halfway through evening classes' + (x.kd && o ? ', while ' + o + ' watches the kids' : '');
+      case 'grad': return 'finished evening classes in Milford';
+      case 'talk': return x.b ? o + ' doesn’t want ' + ST.pro(p, 'him') + ' to run' : o ? 'told ' + o + ' about running for council' : 'made up ' + his + ' mind to run for council';
+      case 'knock': return x.b ? o + ' shut the door on ' + ST.pro(p, 'him') : 'went door to door about the council' + (o ? ' with ' + o : '');
+      case 'file': return x.b ? 'did not make it onto the ballot' : 'filed to run for council';
+      case 'vote': return x.b ? 'lost the race for council' : 'won a seat on the council';
+      case 'lead': return x.b ? 'found nothing in the city yet' : 'has a room waiting in the city' + (o ? ', through ' + o : '');
+      case 'tell': return x.b ? 'is staying while ' + o + ' is sick' : 'told ' + (o || 'everybody') + ' about leaving';
+      default: return x.b ? 'is staying because of ' + o : 'packed for the city';
+    }
+  };
+  // Given up: why, where the plan has been named already.
+  const planEnd = (e, F) => {
+    const x = e.x, p = P(e.w[0]), o = e.w.length > 1 ? F.p(e.w[1]) : '', he = ST.pro(p, 'he');
+    return x.b === 'love' ? he + ' won’t leave ' + o : x.b === 'kin' ? o + ' is sick' : x.sc === 'save' || x.sc === 'pay' ? 'the money never came together' : x.b === 'money' ? 'the money ran short' : x.b === 'baby' ? 'there is a baby now' : x.b === 'tired' ? 'it wore ' + ST.pro(p, 'him') + ' out' : x.b === 'full' ? he + ' never made it onto the ballot' : x.b === 'lost' ? he + ' lost' : x.sc === 'lead' ? he + ' found nothing in the city' : planDid(e, F);
+  };
+  const planOf = (e, F) => (e.x.up ? planEnd(e, F) : e.x.b === 'love' ? 'is staying because of ' + F.p(e.w[1]) : planDid(e, F));
+  // Something lent: "ladder", or the thing with a past by its own name.
+  ST.lentW = (w, id) => { if (w !== 'thing') return D.LEND[w][1]; const t = ST.thingOf(id); return t ? D.THING[t.k][1] : 'things'; };
+  const lentE = (x) => (x.w === 'thing' ? D.THING[x.tk][1] : D.LEND[x.w][1]);
+  Object.assign(TXT, {
+    planstep: (e, F) => (e.x.up ? F.p(e.w[0]) + ' gave up on ' + ST.planGer(e.x, P(e.w[0])) + ': ' + planOf(e, F) + '.' : F.p(e.w[0]) + ': ' + planOf(e, F) + ' (' + e.x.n + ' of ' + e.x.tot + ').'),
+    stillgot: (e, F) => F.p(e.w[0]) + ' to ' + F.p(e.w[1]) + ': “' + (e.x.w === 'cash' ? 'You remember that ' + ST.cash(20, e.d) + '?' : 'You still got my ' + lentE(e.x) + '?') + '” (' + e.x.mo + ' month' + (e.x.mo === 1 ? '' : 's') + ').'
+  });
+  Object.assign(CAT, { planstep: 'work', stillgot: 'family' });
   // Cars and trucks (S20-C, D88). ST.yrMk: "’79 Ford".
   const yrMk = ST.yrMk = (x) => '’' + String(x.y).slice(2) + ' ' + ST.truckMk(x.mk, x.y);
   Object.assign(TXT, {
@@ -1497,6 +1543,21 @@
     gotback: (e, p) => (e.x.st ? 'They found it. ' : 'I went back for it, like I said I would. ') + 'It’s home.',
     lostthing: () => 'The ticket ran out. I drove past the pawn shop and didn’t stop.',
     soldthing: (e, p) => 'The dealer counted it out on the kitchen table. I didn’t watch him carry it out.',
+    planstep: (e, p) => {
+      const x = e.x, o = e.w.length > 1 ? nm1(e.w[1]) : '', he = o ? ST.pro(P(e.w[1]), 'He') : ''; if (e.w[0] !== p.id) return '';
+      if (x.b === 'love') return 'I had it all worked out, and then ' + o + '. I put the suitcase back.'; if (x.up) return 'I’m done with it. ' + (x.k === 'shop' ? 'Let somebody else have the shop.' : x.k === 'seat' ? 'Let somebody else sit through the meetings.' : 'Maybe it was never going to happen.');
+      switch (x.sc) {
+        case 'save': return x.b ? 'Counted it again. It is not enough.' : 'Counted the money twice. It’s enough to start. I didn’t tell anybody how long I’ve been counting.';
+        case 'home': return x.b ? 'Told ' + o + ' the whole plan. ' + he + ' said no before I got to the good part.' : o + ' said yes. I had my arguments ready and didn’t need one.';
+        case 'find': return x.b === 'hold' ? o + ' won’t sign. ' + he + ' has the keys and ' + he.toLowerCase() + ' knows it.' : x.b ? 'Looked again. There’s nothing. I drive by slower than I need to.' : 'I found the place. I stood there longer than I needed to.';
+        case 'loan': return x.b ? 'The bank said no. I wore the good shirt for that.' : x.own ? 'I won’t need the bank after all. I like that better.' : 'The bank said yes. I read the paper three times and signed it.';
+        case 'quit': return 'Gave my notice. I said it fast.'; case 'open': return x.b ? 'Somebody beat me to it. Back to looking.' : 'I have the keys. They’re heavier than they look.'; case 'move': return x.b ? 'We lost the house.' : 'Signed my name eleven times. It’s ours.';
+        case 'apply': return 'Signed up for the evening classes. I’ll be the oldest one there.'; case 'pay': return x.b ? 'The tuition will have to wait.' : 'Paid the school. No backing out now.'; case 'class': return x.b ? 'Missed class again. I’ll make it up next term.' : 'Halfway. I fall asleep on the books, but I’m halfway.'; case 'grad': return 'I finished. They read my name out and I nearly didn’t stand up.';
+        case 'talk': return x.b ? o + ' doesn’t want me to run. I’m thinking about it.' : 'Said it out loud tonight: I’m running.'; case 'knock': return x.b ? o + ' shut the door before I finished the sentence.' : 'Knocked on doors till dark. Most of them opened.'; case 'file': return x.b ? 'I’m not on the ballot. Two more years.' : 'Filed the papers. My name is on it.'; case 'vote': return x.b ? 'I lost. I shook hands.' : 'I won. I keep thinking they’ll call back.';
+        case 'lead': return x.b ? 'Called about a room in the city. It was gone already.' : 'There’s a room waiting for me. I haven’t told them at home.'; case 'tell': return x.b ? 'I can’t go now, not with ' + o + ' sick.' : 'I told them. Nobody shouted.'; default: return 'Everything I own fits in the car.';
+      }
+    },
+    stillgot: (e, p) => (e.w[0] === p.id ? 'Asked ' + nm1(e.w[1]) + (e.x.w === 'cash' ? ' about the money. I felt small doing it.' : ' about my ' + lentE(e.x) + ' again. I shouldn’t have to ask.') : nm1(e.w[0]) + (e.x.w === 'cash' ? ' asked about the money. I’d hoped it was forgotten.' : ' asked about the ' + lentE(e.x) + '. I’ve been meaning to.')),
     movehelp: (e, p) => (e.w[3] === p.id ? 'They got all of it up the steps before dark. I owe them more than sandwiches.' : 'Helped ' + nm1(e.w[3]) + ' move. My back will have something to say tomorrow.'),
     foundpiano: () => 'There’s a piano in the basement. Out of tune. Ours now, I suppose.',
     handmedown: (e, p) => { const g = P(e.w[1]); return e.w[0] === p.id ? (g && g.d ? 'I drive ' + nm1(g.id) + '’s old ' + ST.truckMk(e.x.mk, e.x.y) + ' now. I haven’t moved the seat.' : 'The old ' + ST.truckMk(e.x.mk, e.x.y) + ' is mine now. ' + (g ? nm1(g.id) : 'They') + ' told me three things not to do with it.') : g === p ? 'Gave ' + nm1(e.w[0]) + ' the keys to the old ' + ST.truckMk(e.x.mk, e.x.y) + '. Checked the oil twice first.' : ''; },

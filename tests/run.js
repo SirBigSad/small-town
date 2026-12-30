@@ -240,6 +240,12 @@ if (T.ph) {
   const E = (k) => T.E.filter((e) => e.k === k), m = ST.motelLot(T), g = T.L.find((l) => l.k === 'garage' && l.biz && !l.biz.closed), r = {}; ((m && m.biz.reg) || []).forEach((x) => { r[x[2]] = (r[x[2]] || 0) + 1; });
   console.log('motel ' + (m ? ST.plName(m) + ', ' + JSON.stringify(r) + ', by the week ' + ST.roomers(T, m).length : 'none') + ', stays on record ' + E('stayedat').length + ' | in the bays ' + ((g && g.biz.bay) || []).length + ', two weeks for a part ' + E('inthebay').length + ', wrecks through a bay ' + E('crash').filter((e) => e.x.bay).length + ', smelled of beer ' + E('crash').filter((e) => e.x.sm).length + ', a mechanic as witness ' + E('witness').filter((e) => e.x.how === 'bay').length);
 }
+// Plans begun and finished, and things lent (S23-A, D13, D23).
+{
+  const P2 = {}, now = {}, L = T.lent || []; T.E.forEach((e) => { if (e.k !== 'planstep' || !(e.x.up || e.x.n === e.x.tot && !e.x.b)) return; const o = P2[e.x.k] = P2[e.x.k] || [0, 0]; o[e.x.up ? 1 : 0]++; }); live.forEach((p) => { if (p.plan) now[p.plan.k] = (now[p.plan.k] || 0) + 1; });
+  const op = T.E.filter((e) => e.k === 'opened'), sale = T.E.filter((e) => e.k === 'estatesale' && e.x.lb).length;
+  console.log('plans now ' + JSON.stringify(now) + ', on record done and given up ' + JSON.stringify(P2) + ', shops opened through one ' + op.filter((e) => (e.c || []).some((i) => T.ei[i] && T.ei[i].k === 'planstep')).length + ' of ' + op.length + ' | lent out now ' + L.length + ' (' + L.filter((r) => T.day - r[3] > r[4]).length + ' late), asked for ' + T.E.filter((e) => e.k === 'stillgot').length + ', kept for good ' + (T.thg || []).filter((t) => t.hist.some((r) => r[2] === 8)).length + ' things with a past, turned up at an estate sale ' + sale);
+}
 // Who has edited the Ledger, and what it said (S11-B).
 if (T.ed) {
   const n = (k) => T.E.filter((e) => e.k === k).length, p = ST.editor(T);

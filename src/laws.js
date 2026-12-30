@@ -620,6 +620,19 @@
       a.forEach((r) => { if (r[0] && !V[r[0]]) bad('has a truck in a bay that was never in town'); if (r[0] && s[r[0]]) bad('has the same truck in two bays'); s[r[0]] = 1; if (r[1] > T.day || r[3] < T.day) bad('has had one in a bay since its part came'); });
     }); return out;
   });
+  // S23-A (D13, D23): plans go a step at a time, and what is lent is lent to somebody.
+  law('t-plan', 't', 'Nobody’s plan skips a step, or goes on after being blocked twice', 29, 'state', (T) => {
+    const out = []; T.P.forEach((p) => {
+      const pl = p.plan; if (!pl) return; const bad = (w) => out.push({ who: [p.id], what: nm(p) + ' ' + w }), K = ST.D.PLAN[pl.k]; if (!K || !pl.steps.length) return bad('has a plan nobody knows');
+      if (p.d || p.aw) bad('still has a plan here'); let to = 0, k = -1; pl.steps.forEach((s) => { const j = K.indexOf(s[0]); if (j <= k) bad('has the steps of a plan out of order'); k = j; if (s[1] === 1 && to) bad('did a step before the one in front of it'); if (s[1] !== 1) to = 1; if (s[1] <= -2) bad('goes on with a plan that was blocked twice'); if (s[4] > T.day) bad('did a step before its day came'); });
+      if (!to) bad('has a plan with nothing left to do'); if (pl.since > T.day) bad('has a plan from after today');
+    }); return out;
+  });
+  law('m-lent', 'm', 'What is lent has a lender, a borrower and a day, once', 29, 'state', (T) => {
+    const out = [], s = {}, th = {}; const L = T.lent || []; if (L.length > 80) out.push({ who: [], what: 'more than eighty things are lent' });
+    L.forEach((r) => { const o = T.P[r[0]], p = T.P[r[1]], bad = (w) => out.push({ who: o ? [o.id] : [], what: (o ? nm(o) : 'somebody') + ' ' + w }); if (!o || !p || o === p) return bad('lent something to nobody'); if (r[3] > T.day || T.day - r[3] > 1200) bad('lent something on ' + (r[3] > T.day ? 'a day that has not come' : 'a day long gone, and it is still on record')); if (typeof r[2] !== 'number') { if (!ST.D.LEND[r[2]]) bad('lent something nobody knows'); } else { th[r[2]] = r; } const k = r[0] + ':' + r[2] + (r[2] === 'dish' || r[2] === 'cash' ? ':' + r[1] : ''); if (s[k]) bad('lent the same thing twice'); s[k] = 1; });
+    (T.thg || []).forEach((t) => { const b = t.at && t.at[0] === 'b', r = th[t.i]; if (b ? !r || r[0] !== t.own || r[1] !== t.at[3] : !!r) out.push({ who: [t.own], what: nm(T.P[t.own]) + '’s things don’t match what is lent' }); }); return out;
+  });
   // S22-A (D71): who the mill sells to, its three lines and the board at the gate.
   law('p-mill', 'p', 'The mill has at most four customers and three lines, and its safety board is right', 28, 'state', (T) => {
     const l = T.L[T.millId], b = l && l.biz, out = [], bad = (w) => out.push({ who: [], what: 'the mill ' + w }), s = {}; if (!b || b.closed) return out;

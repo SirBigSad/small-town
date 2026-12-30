@@ -390,6 +390,17 @@
     const L = (ST.T.thg || []).filter((t) => t.own === p.id && t.at && t.at[0] === 'p');
     return UI.thingRows(W.things(p).map((x) => x.t)) + L.map((t) => '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(W.pawnW(t)) + '</p>' + (ST.T.ei[t.at[2]] ? btn('event', t.at[2], 'strainwhy', 'Why') : '') + '</div>').join('');
   };
+  // S23-A (D13, D23): a plan and how far along it is, and what is borrowed and lent.
+  UI.planCard = (A, p) => {
+    const pl = W.plan(p); if (!pl) return ''; const LOOK = ST.LOOK, T = ST.T;
+    return '<div class="card' + (pl.sec ? ' secret-card' : '') + ' plancard">' + (pl.sec ? '<span class="tag sec">Only you know</span>' : '') + '<div class="lbl">Plan</div><div class="ctitle">' + esc(pl.title) + '</div><div class="ctext">' + esc(cap(pl.line)) + '</div>'
+      + pl.rows.map((r, i) => '<div class="kv pstep ' + r.st + '"><span>' + (i + 1) + '. ' + esc(r.t) + (r.sub ? ' <span class="faint">' + esc(r.sub) + '</span>' : '') + '</span>' + (r.ev > 0 && r.st !== 'later' ? btn('event', r.ev, 'nm', r.st === 'done' ? 'Done' : 'See it') : r.st === 'done' ? '<b>Done</b>' : '') + '</div>').join('')
+      + (pl.ev > 0 ? btn('event', pl.ev, 'strainwhy', 'What started it, ' + ST.year(T.ei[pl.ev].d)) : '') + '</div>';
+  };
+  UI.lentCard = (A, p) => {
+    const L = W.lent(p), LOOK = ST.LOOK, row = (r) => LOOK.row({ act: 'person', arg: r.id, face: LOOK.face(P(r.id), 32), title: esc(r.t), sub: esc(r.sub) }) + (r.hid ? '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(r.hid) + '</p></div>' : '');
+    return (L.got.length ? LOOK.label('Borrowed', L.got.length) + '<div class="list">' + L.got.map(row).join('') + '</div>' : '') + (L.out.length ? LOOK.label('Lent', L.out.length) + '<div class="list">' + L.out.map(row).join('') + '</div>' : '');
+  };
   UI.thing = (A) => {
     W.use(A); const T = ST.T, LOOK = ST.LOOK, t = ST.thingOf(+A.V.arg); if (!t) return LOOK.topbar({ back: true, eye: 'Things', title: 'Gone' }) + '<div class="note">Nobody has it any more, and nobody remembers where it went.</div>';
     const pw = t.at && t.at[0] === 'p', now = pw ? 'With ' + ST.full(P(t.own)) : W.thingNow(t), per = (p, sub) => LOOK.row({ act: 'person', arg: p.id, face: LOOK.face(p, 40, { ring: false }), title: esc(ST.full(p)), sub: esc(sub) });
@@ -425,7 +436,8 @@
   UI.xmasRow = (A, h, now) => { const c = ST.ymd(now.day), y = c.m === 0 && c.d < 7 ? c.y - 1 : c.m === 11 && c.d > 9 ? c.y : 0, o = y && ST.Z ? ST.Z.xmas(ST.T, h, y) : null; return !o || o.none ? '' : btn('papers', 'x:' + h.i + ':' + y, 'wide', ST.LOOK.icon('note', 'sm') + 'Papers: the Christmas letter'); };
   // What sold at an estate sale, and to whom (S20-B, D93).
   const soldW = (e) => { const R = e.x.it.filter((r) => r[0] === 'th' && ST.thingOf(r[3])), N = W.thingNames(R.map((r) => ST.thingOf(r[3])), (t) => ST.estW(['th', 0, 0, 0, t.k])); return (r) => (R.indexOf(r) >= 0 ? N[R.indexOf(r)] : ST.estW(r)); };
-  UI.estateCard = (A, e, nm = soldW(e)) => ST.LOOK.label('What sold', e.x.it.length) + '<div class="card">' + e.x.it.map((r) => '<div class="kv"><span>' + (r[0] === 'truck' && r[5] && ST.vehAt(r[5]) ? btn('vehicle', r[5], 'nm', esc(ST.estW(r))) : r[0] === 'th' && ST.thingOf(r[3]) ? btn('thing', r[3], 'nm', esc(nm(r))) : esc(ST.estW(r))) + ' <span class="mut">to</span> ' + btn('person', r[1], 'nm', esc(ST.full(P(r[1])))) + '</span><b>' + esc(ST.cash(r[2], e.d)) + '</b></div>').join('') + kv('In all', esc(ST.cash(e.x.n, e.d))) + '</div>';
+  const whoseIs = (e) => (e.x.lb ? ST.LOOK.label('Whose is this?') + '<div class="card">' + e.x.lb.map((r) => '<p class="ctext ink">' + esc('A ' + (ST.D.LEND[r[0]] ? ST.D.LEND[r[0]][1] : ST.D.THING[r[0]][1]) + ' that was never ' + ST.pro(P(e.w[0]), 'his') + '. ') + btn('person', r[1], 'nm', esc(ST.full(P(r[1])))) + esc(' lent it in ' + ST.year(r[2]) + ' and took it home.') + '</p>').join('') + '</div>' : '');
+  UI.estateCard = (A, e, nm = soldW(e)) => whoseIs(e) + ST.LOOK.label('What sold', e.x.it.length) + '<div class="card">' + e.x.it.map((r) => '<div class="kv"><span>' + (r[0] === 'truck' && r[5] && ST.vehAt(r[5]) ? btn('vehicle', r[5], 'nm', esc(ST.estW(r))) : r[0] === 'th' && ST.thingOf(r[3]) ? btn('thing', r[3], 'nm', esc(nm(r))) : esc(ST.estW(r))) + ' <span class="mut">to</span> ' + btn('person', r[1], 'nm', esc(ST.full(P(r[1])))) + '</span><b>' + esc(ST.cash(r[2], e.d)) + '</b></div>').join('') + kv('In all', esc(ST.cash(e.x.n, e.d))) + '</div>';
   // The kitchen-table month (S20-B, D90): on the page of a household somebody you follow lives in.
   UI.monthCard = (A, h) => {
     const T = ST.T, o = ST.Z && ST.Z.month && (T.follow || []).some((i) => P(i) && P(i).hh === h.i) ? ST.Z.month(T, h, T.day) : null; if (!o || o.none) return '';

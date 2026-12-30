@@ -269,6 +269,8 @@
     if (nsp) h += '<div class="card nscard"><p class="ctext ink">' + esc(nsp.t) + '.</p>' + (once(nsp.ev) ? btn('event', nsp.ev, 'strainwhy', 'The argument') : '') + '</div>';
     // What they keep not saying (S17-C, D30).
     (gone || !W.unsaid ? [] : W.unsaid(p)).forEach((u) => { h += '<div class="card secret-card untold"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(u.t) + '</p><p class="ctext">' + esc(u.sub) + '</p>' + (once(u.ev) ? btn('event', u.ev, 'strainwhy', u.ref) : '') + '</div>'; });
+    // A plan with its steps, and what is borrowed and lent (S23-A, D13, D23).
+    if (!gone && UI.planCard) h += UI.planCard(A, p) + UI.lentCard(A, p);
     // Habits, and the list on the fridge (S16-C, D7 and D8).
     const hb = gone || !W.habits ? [] : W.habits(p);
     if (hb.length) h += LOOK.label('Habits') + '<div class="card bodycard">' + hb.map((x) => '<p class="ctext ink">' + esc(x.t) + '.' + (x.sub ? ' <span class="faint">' + esc(x.sub) + '</span>' : '') + '</p>' + (x.ev > 0 && once(x.ev) ? btn('event', x.ev, 'strainwhy', 'The day ' + ST.pro(p, 'he') + ' quit') : '')).join('') + '</div>';
