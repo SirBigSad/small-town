@@ -377,7 +377,7 @@
     h += UI.lifeNums(A, p) + UI.littleThings(A, p) + UI.gifts(A, p) + UI.whereWere(A, p);
     h += UI.schoolCard(A, p);
     h += UI.footprintCard(A, p);
-    h += '<div class="note">' + esc(p.fn) + ' was born ' + ST.dateStr(p.b) + (p.pa[0] >= 0 && P(p.pa[0]) ? ' to ' + UI.linked(UI.LINK.p(p.pa[0])) + (p.pa[1] >= 0 && P(p.pa[1]) ? ' and ' + UI.linked(UI.LINK.p(p.pa[1])) : '') : ', somewhere else') + (p.after != null && P(p.after) ? ', and named for ' + UI.linked(UI.LINK.p(p.after)) : '') + '.' + (ST.nameLine(p) ? ' ' + esc(ST.nameLine(p)) + '.' : '') + '</div>';
+    h += ('<div class="note">' + esc(p.fn) + ' was born ' + ST.dateStr(p.b) + (p.pa[0] >= 0 && P(p.pa[0]) ? ' to ' + UI.linked(UI.LINK.p(p.pa[0])) + (p.pa[1] >= 0 && P(p.pa[1]) ? ' and ' + UI.linked(UI.LINK.p(p.pa[1])) : '') : ', somewhere else') + (p.after != null && P(p.after) ? ', and named for ' + UI.linked(UI.LINK.p(p.after)) : '') + '.').replace(/\b(Jr|Sr)\.((?:<\/[^>]+>)*)\.$/, '$1.$2') + (ST.nameLine(p) ? ' ' + esc(ST.nameLine(p)) + '.' : '') + '</div>';
     return h;
   };
 

@@ -19,7 +19,7 @@
   D.COND = { back: 'A bad back', sugar: 'Diabetes', bp: 'High blood pressure', arth: 'Arthritis', knees: 'Bad knees', ears: 'Going deaf', mem: 'Memory fading', heart: 'A weak heart', lungs: 'Bad lungs', hand: 'A hand that never healed right', arm: 'A broken arm', low: 'A low stretch' };
   const CONDSAY = { sugar: '{0} was told to watch the sugar.', bp: '{0} was told to cut out salt and worry. One of those is possible.', ears: '{0} has started saying “what?” to everything.',
     back: '{0}’s back went out again.', heart: '{0} came home from the doctor with pills for the heart and was told to take it easy.', lungs: '{0} has a cough that won’t quit. The doctor listened a long time.' };
-  const CONDS = [{ k: 'back', from: 35, rate: 0.0005, ok: (p) => p.job && (p.job.pl === ST.T.millId || ST.T.L[p.job.pl].k === 'farm') }, { k: 'sugar', from: 45, rate: 0.00022, mul: (p) => ST.bodyRisk(p) }, { k: 'bp', from: 45, rate: 0.0003 }, { k: 'arth', from: 55, rate: 0.00045 }, { k: 'knees', from: 50, rate: 0.00028 }, { k: 'ears', from: 68, rate: 0.0007 }, { k: 'mem', from: 74, rate: 0.00075 }, { k: 'heart', from: 55, rate: 0.00022, mul: (p) => (1 + p.drink * 0.5) * ST.bodyRisk(p) * ST.smokeRisk(p) }, { k: 'lungs', from: 45, rate: 0.0003, mul: (p) => ST.smokeRisk(p), ok: (p) => p.job && p.job.pl === ST.T.millId && ST.C.day - p.job.since > 5400 }, { k: 'hand', from: 19, rate: 0.00021, mul: (p) => (ST.tired(p) ? 3 : 1), ok: (p) => p.job && !p.stk && p.job.pl === ST.T.millId && (p.job.role === 'line worker' || p.job.role === 'machinist') }];
+  const CONDS = [{ k: 'back', from: 35, rate: 0.0005, ok: (p) => p.job && (p.job.pl === ST.T.millId || ST.T.L[p.job.pl].k === 'farm') }, { k: 'sugar', from: 45, rate: 0.00022, mul: (p) => ST.bodyRisk(p) }, { k: 'bp', from: 45, rate: 0.0003 }, { k: 'arth', from: 55, rate: 0.00045 }, { k: 'knees', from: 50, rate: 0.00028 }, { k: 'ears', from: 68, rate: 0.0007 }, { k: 'mem', from: 74, rate: 0.00075 }, { k: 'heart', from: 55, rate: 0.00022, mul: (p) => (1 + p.drink * 0.5) * ST.bodyRisk(p) * ST.smokeRisk(p) }, { k: 'lungs', from: 45, rate: 0.0003, mul: (p) => ST.smokeRisk(p), ok: (p) => p.job && p.job.pl === ST.T.millId && ST.C.day - p.job.since > 5400 }, { k: 'hand', from: 19, rate: 0.00028, mul: (p) => (ST.tired(p) ? 3 : 1) * ST.lineX(ST.T, p), ok: (p) => p.job && !p.stk && !p.ill && p.job.pl === ST.T.millId && (p.job.role === 'line worker' || p.job.role === 'machinist') }];
   // A make's name from its code (D.TRUCKS, data.js), for one built in year y. Pure; the screens read it too. (A name written
   // out by an older town reads as it is.)
   ST.truckCode = (mk, y) => { const e = D.TRUCKEND[mk]; return e && y > e[0] ? e[1] : mk; };
@@ -424,9 +424,10 @@
       if (r < acc) {
         // Each new condition is written down when it starts, and the event is kept in hc[3] (I28), so a death or an
         // illness it leads to can name it. Old saves' conditions have none.
+        if (d.k === 'hand' && ST.millHurt(p)) return; // (more than half get well: a back, an arm, a knee; S22-A, sim16.js)
         const c0 = [d.k, C.day]; hc.push(c0);
         if (d.k === 'hand') {
-          const hz = [], hx = {}; ST.tiredMark(p, hz, hx); const e = ev('hurt', [p.id], { m: 2, p: T.millId, c: hz, x: hx, f: -2 }); c0[2] = 0; c0[3] = e; ST.injure(p, 'hand', e); if (!p.nk && ch(0.35)) p.nk = 'Lefty';
+          const hz = [], hx = {}; ST.tiredMark(p, hz, hx); hx.ln = ST.lineAt(T, p); const e = ev('hurt', [p.id], { m: 2, p: T.millId, c: hz, x: hx, f: -2 }); c0[2] = 0; c0[3] = e; ST.injure(p, 'hand', e); ST.boardZero(p, e, hx.ln, 'hand'); if (!p.nk && ch(0.35)) p.nk = 'Lefty';
           if (ch(0.35)) { const u = ev('unfit', [p.id], { m: 2, c: [e], p: T.millId, f: -2 }); ST.unhire(p); p.st = 'jobless'; p.jl = C.day; p.why.jobless = u; p.mv = clamp((p.mv || 0) - 30, -100, 100); }
           X.pillStart(p, e); // pain pills for the hand (S2-C, R43)
         } else if (d.k === 'mem') { const e = ev('fading', [p.id], { m: 2, f: -2 }); c0[2] = 1; c0[3] = e; p.kids.map(P).forEach((k) => { if (!k.d) ST.mem(k, e, -2); }); }

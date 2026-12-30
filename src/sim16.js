@@ -670,7 +670,8 @@
     const T = ST.T, use = {}, L = []; for (let i = 0; i < T.E.length; i++) { const e = T.E[i], c = e.c; if (e.k === 'onbook' && e.keep) L.push(e); if (c) for (let j = 0; j < c.length; j++) use[c[j]] = 1; }
     if (!L.length) return; for (let i = 0; i < T.L.length; i++) { const t = T.L[i].biz && T.L[i].biz.tab; if (t) for (const k in t) use[t[k][3]] = 1; }
     for (let i = 0; i < T.H.length; i++) { const h = T.H[i]; if (!h.gone && h.shop) for (const k in h.shop) use[h.shop[k][2]] = 1; }
-    for (let i = 0; i < T.live.length; i++) { const w = T.P[T.live[i]].why; for (const k in w) if (k.charCodeAt(0) === 103) use[w[k]] = 1; } // (a grudge over it)
+    for (let i = 0; i < T.live.length; i++) { const w = T.P[T.live[i]].why; for (const k in w) if (k.charCodeAt(0) === 103) use[w[k]] = 1; const r = T.P[T.live[i]].rk; if (r) for (const k in r) use[r[k][1]] = 1; } // (a grudge over it, or something never forgiven)
+    if (T.ff) for (let i = 0; i < T.ff.length; i++) use[T.ff[i].ev] = 1; // (what two families' feud began with: S22-A)
     for (let i = 0; i < L.length; i++) if (!use[L[i].i]) L[i].keep = 0;
   });
   // ---------- The building and its machines (S19-B, D69) ----------
@@ -983,8 +984,135 @@
   // month. Every open shop gets its machines, their ages by hash (S19-B). No bar has a house rule yet, and no shop was sold on a handshake (S19-C). The books of the shops that will carry families get their two new columns, empty. Safe to run twice.
   X.VSTEP[25] = (T) => { T.L.forEach((l) => { const db = l.db; if (!db || !D.TABK[db.c]) return; const n = D.DB[db.c].length + 1; db.m.concat(db.w).forEach((r) => { while (r.length < n) r.push(0); }); }); T.L.forEach((l) => { if (l.biz && !l.biz.closed && !l.biz.pub) eqOf(T, l); }); };
 
+  // ======================= The mill in full (S22-A, D71) =======================
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  // On the mill (b): cu up to four customers [which of D.MILLCUST, share of a full mill's orders, the day the contract runs
+  // out, the event it signed with]; lc the event of the last one it lost; ln its three lines [which of D.MILLLINE, the year
+  // of its machine, how many work it]; sb the day somebody was last hurt badly enough to miss work (the board at the gate
+  // counts the days since), sbe that accident, sbr the most days the board ever showed.
+  const okE = (T, i) => i > 0 && !!T.ei[i], r3 = (x) => Math.round(x * 1000) / 1000, YR = 365.25;
+  const SPLIT = [[0.36, 0.28, 0.21, 0.17], [0.42, 0.24, 0.2, 0.14], [0.32, 0.3, 0.22, 0.16]], MOST = 1.16, FELT = 1826;
+  const cuSum = (b) => { let s = 0; const cu = b.cu || []; for (let i = 0; i < cu.length; i++) s += cu[i][1]; return s; };
+  // How busy they keep it (b.mkt, 1 a full mill): small jobs make up a third of what is missing.
+  const busy = (b) => { const s = cuSum(b); return r3(clamp(s < 1 ? s + (1 - s) * 0.33 : s, 0.55, MOST)); };
+  // The companies the mill could sell to in a year and doesn't.
+  const custFree = (b, y) => { const out = []; for (let i = 0; i < D.MILLCUST.length; i++) if (D.MILLCUST[i][2] <= y && D.MILLCUST[i][3] > y + 3 && !(b.cu || []).some((r) => r[0] === i)) out.push(i); return out; };
+  // The customers, the machines and the board of a mill as it opens or as an old save has it, all by hash (never the
+  // dice). sum: what the shares come to; since: the event they signed with.
+  const custSet = (T, b, day, sum, since, n) => {
+    const y = ST.year(day), cu = ST.kset(b, 'cu').cu = [], sp = SPLIT[Math.floor(ST.hashK(T.seed, y, 'split') * 3)]; let tot = 0; for (let i = 0; i < n; i++) tot += sp[i];
+    for (let i = 0; i < n; i++) { const f = custFree(b, y); cu.push([f[Math.floor(ST.hashK(T.seed, i, 'cust', y) * f.length)], r3(sp[i] / tot * sum), Math.round(day + YR * (1 + i * 1.3 + 2 * ST.hashK(T.seed, i, 'until', y))), since]); }
+    ST.kset(b, 'mkt').mkt = busy(b);
+  };
+  const oldSum = (b) => { const m = b.mkt || 1; return clamp(m < 1 ? 1 - (1 - m) / 0.67 : m, 0.4, MOST); }; // (what the shares must come to for the mill to be as busy as it was)
+  // The press on line two was old when it came here; the others go new in the good years.
+  const lineSet = (T, b, now) => { const f = T.founded, h = (k) => ST.hashK(T.seed, k, 'machine'), late = (a, k) => { let m = a; const w = 21 + Math.floor(h(k) * 8); while (m + w <= now) m += w; return m; }; ST.kset(b, 'ln').ln = [[0, late(f - 3 - Math.floor(h(0) * 5), 0), 0], [1, f - 22 - Math.floor(h(1) * 8), 0], [2, late(f - 1 - Math.floor(h(2) * 3), 2), 0]]; };
+  // The mill opens, at the founding (first) or again after years shut: everybody it sells to is new, and the board at the
+  // gate starts to count.
+  ST.millOpens = (T, pl, e, first) => {
+    const b = pl.biz, day = first ? T.day : ST.C.day;
+    custSet(T, b, day, first ? 1 : 0.86, okE(T, e) ? X.hold(e) : -1, first ? 4 : 3); if (!b.ln) lineSet(T, b, ST.year(day)); crews(T, b);
+    ST.kset(b, 'sb').sb = day; ST.kset(b, 'sbe').sbe = -1; if (!first) ST.kset(b, 'lc').lc = -1; boardTodo(day);
+  };
+  // Which line a hand works on: their own, by hash (0, 1 or 2; -1 for the office and the owner). Pure.
+  const HAND = { 'line worker': 1, machinist: 1 };
+  ST.lineOf = (T, p) => (p.job && HAND[p.job.role] && p.job.pl === T.millId ? Math.floor(ST.hashK(T.seed, p.id, 'line') * 3) : -1);
+  const crews = (T, b) => { const ln = b.ln; for (let i = 0; i < 3; i++) ln[i][2] = 0; for (let i = 0; i < b.staff.length; i++) { const k = ST.lineOf(T, T.P[b.staff[i]]); if (k >= 0) ln[k][2]++; } };
+  // How likely an accident is on a hand's line beside the other two: the older the machine, the likelier. 1 on average.
+  const wear = (r, y) => 8 + Math.max(0, y - r[1]);
+  const lineRisk = (b, k, y) => { const ln = b.ln, s = wear(ln[0], y) + wear(ln[1], y) + wear(ln[2], y); return 3 * wear(ln[k], y) / s; };
+  ST.lineX = (T, p) => { const b = T.L[T.millId].biz, k = b && b.ln ? ST.lineOf(T, p) : -1; return k < 0 ? 1 : lineRisk(b, k, ST.C.y); };
+  // The line an accident happened on: the hand's own; the foreman or the owner was on the floor, at the oldest machine.
+  const oldLine = (b) => { let k = 0; for (let i = 1; i < 3; i++) if (b.ln[i][1] < b.ln[k][1]) k = i; return k; };
+  ST.oldLine = oldLine;
+  ST.lineAt = (T, p) => { const k = ST.lineOf(T, p); return k >= 0 ? k : oldLine(T.L[T.millId].biz); };
+  // Old machines foul the creek faster (R56): 1 to 3 points a month.
+  ST.lineDirt = (b) => { if (!b.ln) return 2; const y = ST.C.y; return clamp(Math.round((y * 3 - b.ln[0][1] - b.ln[1][1] - b.ln[2][1]) / 3 / 9), 1, 3); };
+  // A new machine on the line that needs it most: line two's old press only once it is past sixty. min: how old it must be.
+  ST.newMachine = (T, b, min) => {
+    const ln = b.ln, y = ST.C.y; if (!ln) return -1; let k = -1;
+    for (let i = 0; i < 3; i++) { const a = y - ln[i][1]; if (a < Math.max(10, i === 1 ? 60 : min)) continue; if (k < 0 || ln[i][1] < ln[k][1]) k = i; }
+    if (k >= 0) ln[k][1] = y; return k;
+  };
+  // How good the mill is to buy from, 0.2 to 0.9: the hands' skill (R8), against old machines and a third shift run thin (R6).
+  ST.millQ = (T, b) => {
+    let s = 0, n = 0; for (let i = 0; i < b.staff.length; i++) { const p = T.P[b.staff[i]]; if (p && p.job && HAND[p.job.role]) { s += p.js || 30; n++; } }
+    const a = (ST.C.y * 3 - b.ln[0][1] - b.ln[1][1] - b.ln[2][1]) / 3;
+    return clamp(0.55 + (n ? s / n - 50 : 0) / 160 - Math.max(0, a - 20) / 130 - (b.shifts === 3 ? 0.05 : 0), 0.2, 0.9);
+  };
+  // The event of a customer lost in the last five years and not made up for, or -1: why the mill is short of work.
+  ST.custGone = (T, b) => (okE(T, b.lc) && ST.C.day - T.ei[b.lc].d < FELT && cuSum(b) < 0.97 ? b.lc : -1);
+  const FAR = (y) => (y < 1978 ? 'Ohio' : y < 1995 ? 'Tennessee' : y < 2002 ? 'Mexico' : 'China');
+  // One customer goes. why: 'gone' (out of business), 'strike', 'hard' (hard times), 'old' (old machines, late boxes) or 'price'.
+  const custLost = (T, C, pl, b, i, why) => {
+    const r = b.cu[i], sum = cuSum(b), pc = Math.round(100 * r[1] / sum), own = pl.own >= 0 ? [pl.own] : [], rec = why === 'hard' ? T.econ.rec : why === 'strike' ? b.se : -1;
+    b.cu.splice(i, 1);
+    ST.kset(b, 'lc').lc = X.hold(ev('lostcustomer', own, { m: pc >= 24 ? 4 : pc >= 15 ? 3 : 2, p: pl.i, c: [okE(T, r[3]) ? r[3] : T.foundEv, okE(T, rec) ? rec : -1], x: { ci: r[0], pc: pc, why: why, to: why === 'gone' ? '' : FAR(C.y) }, f: -2 }));
+  };
+  const custNew = (T, C, pl, b) => {
+    const f = custFree(b, C.y), room = MOST - cuSum(b); if (!f.length || room < 0.1) return;
+    const c = f[ri(f.length)], sh = r3(Math.min(room, 0.12 + 0.3 * Math.pow(rnd(), 1.4))), n = 3 + ri(5), pc = Math.round(100 * sh / (cuSum(b) + sh));
+    const e = X.hold(ev('newcustomer', pl.own >= 0 ? [pl.own] : [], { m: pc >= 24 ? 3 : 2, p: pl.i, c: [okE(T, b.lc) ? b.lc : T.foundEv], x: { ci: c, pc: pc, yrs: n }, f: 2 }));
+    b.cu.push([c, sh, C.day + Math.round(n * YR), e]);
+  };
+  // The mill's month (mill(), sim3.js): contracts that run out are signed again or not, by how good the mill is, a strike in
+  // the last four years, hard times, and, from the 1990s, cheaper mills far away; new customers come as there is room.
+  ST.millTrade = (pl, b) => {
+    const T = ST.T, C = ST.C; if (!b.ln) lineSet(T, b, C.y); crews(T, b); if (!b.cu) custSet(T, b, C.day, oldSum(b), T.foundEv, 4);
+    if (b.ord > 106 && ch(0.012)) ST.newMachine(T, b, 26);
+    const q = ST.millQ(T, b), hard = T.econ.rec > 0 ? 0.12 : 0, struck = okE(T, b.se) && C.day - T.ei[b.se].d < 1461 ? 0.2 : 0, far = C.y >= 2001 ? 0.07 : C.y >= 1995 ? 0.05 : 0;
+    for (let i = b.cu.length - 1; i >= 0; i--) {
+      const r = b.cu[i], end = D.MILLCUST[r[0]][3], shut = C.y > end || (C.y === end && C.m >= 1 + ST.hashK(T.seed, r[0], 'shut') * 11);
+      if (!shut && C.day < r[2]) continue;
+      const age = clamp((0.62 - q) * 0.5, 0, 0.3), all = (0.07 + age + hard + struck + far) * (ST.TEST.custlost || 1);
+      if (shut || ch(all)) { const u = rnd() * (0.07 + age + hard + struck + far); custLost(T, C, pl, b, i, shut ? 'gone' : u < struck ? 'strike' : u < struck + hard ? 'hard' : u < struck + hard + age ? 'old' : 'price'); }
+      else { r[1] = r3(clamp(r[1] * (0.9 + rnd() * 0.22), 0.08, 0.5)); r[2] = C.day + Math.round((3 + ri(5)) * YR); }
+    }
+    const sum = cuSum(b); if (b.cu.length < 4 && sum < 1.02 && ch(0.085 * (0.4 + q) * (hard ? 0.6 : 1) * (sum < 0.75 ? 2.5 : 1))) custNew(T, C, pl, b);
+    ST.kset(b, 'mkt').mkt = busy(b);
+  };
+
+  // ---------- The safety board at the gate ----------
+  // An injury that heals: a back, an arm, a leg, a wrist or a knee, and weeks at home (body(), sim4.js, asks each time a hand
+  // is hurt on the line; the rest lose fingers there, as before). True when this was one of them.
+  const HURTS = [['back', 'a hurt back', 14, 30], ['arm', 'a broken arm', 35, 30], ['wrist', 'a broken wrist', 30, 30], ['leg', 'a broken leg', 50, 40], ['knee', 'a hurt knee', 21, 40]];
+  ST.millHurt = (p) => {
+    if (!ch(0.55)) return false;
+    const T = ST.T, C = ST.C, s = HURTS[ri(HURTS.length)], c = [], x = {}; ST.tiredMark(p, c, x); x.ln = ST.lineAt(T, p); x.pt = s[0];
+    const e = ev('hurt', [p.id], { m: 2, p: T.millId, c: c, x: x, f: -2 }); p.ill = { k: s[1], until: C.day + s[2] + ri(s[3]), ev: e, inj: 1 };
+    ST.injure(p, s[0], e); ST.mem(p, e, -1); ST.boardZero(p, e, x.ln, s[0]); return true;
+  };
+  // Somebody was hurt or killed: the board goes back to zero. A year or more on it is news, and near the record the whole
+  // town feels it (R64, sim11.js). pt: what was hurt ('' for a death).
+  ST.boardZero = (p, e, k, pt) => {
+    const T = ST.T, C = ST.C, b = T.L[T.millId].biz; if (!b || b.closed) return; const n = b.sb > 0 ? C.day - b.sb : 0, was = b.sbr || 0;
+    ST.kset(b, 'sb').sb = C.day; ST.kset(b, 'sbe').sbe = X.hold(e); if (n > was) ST.kset(b, 'sbr').sbr = n; boardTodo(C.day);
+    if (n < 90 || (n < 365 && ST.coarse)) return;
+    const x = { n: n, ln: k, pt: pt }; if (was > 0 && n > was) x.rec = 1; if (n >= 365 && n >= was * 0.75) x.near = 1;
+    ev('board', [p.id], { m: n >= 365 ? 3 : 1, p: T.millId, c: [e], x: x, f: -1 });
+  };
+  const UP = [365, 1000, 2000], boardTodo = (day) => ST.todo(day + UP[0], 'board', { sb: day, n: 0 });
+  // A year without anybody hurt, then a thousand days, then two: the town hears of it (in play; the past keeps only the days the board went back to zero).
+  ST.TODO.board = (t) => {
+    const T = ST.T, b = T.L[T.millId].biz; if (!b || b.closed || b.sb !== t.sb) return;
+    if (!ST.coarse) ev('board', [], { m: 2, p: T.millId, c: [okE(T, b.sbe) ? b.sbe : T.foundEv], x: { up: UP[t.n], n: UP[t.n] }, f: 1 });
+    if (UP[t.n + 1]) ST.todo(t.sb + UP[t.n + 1], 'board', { sb: t.sb, n: t.n + 1 });
+  };
+
+  // ---------- Old saves (T.v 28) ----------
+  // The mill's customers and lines by hash, buying what it sold before (b.mkt), and the board counted from the last
+  // accident on record. Never rolls; safe to run twice.
+  X.VSTEP[28] = (T) => {
+    const pl = T.L[T.millId], b = pl && pl.biz; if (!b || b.cu) return; if (!b.ln) lineSet(T, b, ST.year(T.day)); if (b.closed || T.flags.millClosed) { ST.kset(b, 'cu').cu = []; return; }
+    custSet(T, b, T.day, oldSum(b), okE(T, T.foundEv) ? T.foundEv : -1, 4); crews(T, b);
+    let last = b.open2 || b.open || T.day, le = -1, most = 0;
+    T.E.forEach((e) => { if ((e.k !== 'hurt' && e.k !== 'millaccident') || e.p !== T.millId || e.d > T.day) return; if (e.d > last) { most = Math.max(most, e.d - last); last = e.d; } le = e.i; });
+    ST.kset(b, 'sb').sb = last; ST.kset(b, 'sbe').sbe = le; ST.kset(b, 'sbr').sbr = most;
+    const n = UP.findIndex((u) => last + u > T.day); if (n >= 0 && !T.todo.some((t) => t.k === 'board')) T.todo.push({ d: last + UP[n], k: 'board', sb: last, n: n });
+  };
+
   // T.fp: the shops the player follows (S14-C, D61), at most ten. Display only, never read here (ST.PLAYERKEYS).
-  const init20 = X.init; X.init = (T) => { init20(T); T.fp = []; };
+  const init20 = X.init; X.init = (T) => { init20(T); T.fp = []; ST.millOpens(T, T.L[T.millId], T.foundEv, 1); };
 
   // ---------- Old saves (T.v 20) ----------
   // Books kept before S14 held the takings with the goods left out: the old year and life lines get the goods put back in

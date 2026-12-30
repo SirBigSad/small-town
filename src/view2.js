@@ -44,7 +44,7 @@
     announce: (e, F, T) => oldAnnounce(e, F, T) + (e.x.prom ? ' ' + ST.pro(P(e.x.mayor), 'He') + ' promises to ' + promText(e.x.prom) + '.' : ''),
     expecting: (e, F) => (e.w.length > 1 ? F.p(e.w[0]) + ' and ' + F.p(e.w[1]) + ' are' : F.p(e.w[0]) + ' is') + ' expecting a baby in ' + MONTHS[e.x.mo] + '.',
     low: (e, F) => F.p(e.w[0]) + ' hasn’t been ' + ST.pro(P(e.w[0]), 'himself') + ' lately, and is keeping away from people.',
-    hurt: (e, F) => F.p(e.w[0]) + ' lost two fingers to the line at the mill.',
+    hurt: (e, F) => { const x = e.x || {}, l = x.ln >= 0 ? ' on line ' + D.MILLLINE[x.ln][0] + ' at the mill' : ' on the line at the mill', p = P(e.w[0]), t = HURTT[x.pt]; return F.p(e.w[0]) + (t ? t.replace('{his}', ST.pro(p, 'his')) + l + ': ' + (x.pt === 'back' ? 'a few weeks' : 'weeks') + ' off work.' : ' lost two fingers' + l + '.'); },
     unfit: (e, F) => F.p(e.w[0]) + ' couldn’t work the line anymore and was let go.',
     fading: (e, F) => F.p(e.w[0]) + '’s memory has started to go.',
     wander: (e, F) => (e.x && e.x.k === 'child' ? F.p(e.w[0]) + ' didn’t come home for supper.' : e.x && e.x.k === 'hunt' ? F.p(e.w[0]) + ' didn’t come back from deer camp.' : e.x && e.x.k && e.w[1] == null ? F.p(e.w[0]) + ' wasn’t in bed at three in the morning, and the front door stood open.' : F.p(e.w[0]) + ' was found walking Creek Rd at three in the morning.' + (e.w[1] != null ? ' ' + F.p(e.w[1]) + ' drove ' + him(P(e.w[0])) + ' home.' : '')),
@@ -145,6 +145,8 @@
     pining: (e, F) => { const x = e.x, q = P(e.w[0]), at = x.a === 'horse' ? 'waits at the gate' : x.a === 'cat' ? 'sits in the window' : 'goes to the window'; return (x.dead ? F.p(e.w[0]) + ' has been dead ' + agoW(x.d) : x.d ? F.p(e.w[0]) + ' has been gone ' + agoW(x.d) : F.p(e.w[0]) + ' is gone') + '. ' + x.n + (x.a === 'horse' ? ', the horse,' : ', the ' + x.a + ',') + ' still ' + at + (x.hr >= 0 ? ' at ' + ST.clock(x.hr) : ' every evening') + ', waiting for ' + ST.pro(q, 'him') + '.'; }
   });
   // Litters, and who gets the dog (S18-A, D52, D54). A pup of a dog's, a kitten of a cat's.
+  const HURTT = { back: ' hurt {his} back', arm: ' broke an arm', wrist: ' broke a wrist', leg: ' broke a leg', knee: ' hurt a knee' }; // (an injury at the mill that heals, S22-A)
+  const commaN = ST.commaN = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
   const PUPS = (k, n) => (k === 'cat' ? 'kitten' : 'pup') + (n === 1 ? '' : 's'), numS = (n) => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] || String(n); ST.PUPS = PUPS; ST.numS = numS;
   // Why it had to find another home, said about whoever it lived with: F.f of them, and what happened.
   const WHYH = { death: 'died', jail: 'went to jail', home: 'moved into the nursing home', college: 'went off to college', service: 'joined the service', left: 'left town' };
@@ -301,11 +303,11 @@
     bypasscancel: (e, F, T) => (e.x && e.x.won ? 'The state dropped the bypass. The town fought it and won.' + (e.w.length ? ' ' + F.p(e.w[0]) + ' led the petition.' : '') : oldCancel(e, F, T)),
     newstreet: (e, F, T) => (e.x.rib ? (e.w.length ? F.p(e.w[0]) + ' cut the ribbon on ' : 'The town opened ') + e.x.n + '. ' + e.x.lots + ' new lots are for sale.' : oldStreet(e, F, T)),
     dollaropen: (e) => 'A Dollar Barn opened on Main St' + (e.x && e.x.was && !ST.sameName(e.x.was, 'Dollar Barn') ? ', in the old ' + e.x.was + ' building' : '') + '.',
-    shortweeks: (e) => 'The mill went to short weeks. ' + e.x.n + ' workers are down to four days.',
+    shortweeks: (e) => 'The mill went to short weeks' + ST.custWhy(e) + '. ' + (e.x.n === 1 ? 'One worker is' : e.x.n + ' workers are') + ' down to four days.',
     fullweeks: () => 'The mill went back to full weeks.',
     millrumor: (e, F) => F.p(e.w[0]) + RUMOR[e.x.v || 0],
     millfight: (e, F) => 'Mill families packed the town hall over the tax break. ' + F.p(e.w[0]) + ' spoke for it. ' + F.p(e.w[1]) + ' said the town can’t afford it.' + (e.x.notice ? ' The notice was already on the mill gate.' : ''),
-    millnotice: (e) => 'The mill posted a notice on the gate: it closes in sixty days. ' + e.x.n + (e.x.n === 1 ? ' person works' : ' people work') + ' there.',
+    millnotice: (e) => 'The mill posted a notice on the gate' + ST.custWhy(e) + ': it closes in sixty days. ' + e.x.n + (e.x.n === 1 ? ' person works' : ' people work') + ' there.',
     millreprieve: (e) => (e.x.tax ? 'The tax break came through, and the mill took down its notice.' : 'A late order came in, and the mill took down its notice.'),
     leanyear: (e) => e.x.yrs + (e.x.yrs === 1 ? ' year' : ' years') + ' without the mill. ' + (e.x.fams ? e.x.fams + (e.x.fams === 1 ? ' family has' : ' families have') + ' moved away' : 'No family has moved away yet') + (e.x.idle ? ', and ' + e.x.idle + (e.x.idle === 1 ? ' person who worked there is' : ' people who worked there are') + ' still looking for work.' : '.'),
     shoplocal: (e, F) => F.p(e.w[0]) + ' started a Shop Local drive against the Dollar Barn. ' + e.x.n + (e.x.n === 1 ? ' family' : ' families') + ' signed the pledge.',
@@ -847,6 +849,24 @@
   Object.assign(CAT, { handmedown: 'family', onblocks: 'town' });
   // What's for supper and who does what (S21-A, D86, D87). ST.dishName: "Grandma Voss’s chili" in a home where she is somebody's
   // grandmother, "Ruth’s chili" where she lives herself, "Ruth Voss’s chili" anywhere else. h: whose table, or null.
+  // The mill in full (S22-A, D71, sim16.js). x.ci is a customer (D.MILLCUST), x.pc its share of the mill's work.
+  const CU = ST.custName = (i) => (D.MILLCUST[i] || ['a customer', 'boxes'])[0], CW = ST.custMakes = (i) => (D.MILLCUST[i] || ['', 'boxes'])[1];
+  // Why the mill is short of work, on the end of a sentence: " after losing Tillbrook Shoes".
+  ST.custWhy = (e) => (e.x && D.MILLCUST[e.x.ci] ? ' after losing ' + CU(e.x.ci) : '');
+  const LOSTC = {
+    gone: (n, w) => n + ' went out of business, and the mill lost its ' + w + '.',
+    strike: (n, w, to) => n + ' was tired of waiting on strikes, and took its ' + w + ' to a mill in ' + to + '.',
+    hard: (n, w, to) => 'Times are hard, and ' + n + ' found a cheaper mill in ' + to + ' for its ' + w + '.',
+    old: (n, w, to) => n + ' got one late order too many off the old machines, and took its ' + w + ' to ' + to + '.',
+    price: (n, w, to) => n + ' found somebody in ' + to + ' to make its ' + w + ' for less.'
+  };
+  Object.assign(TXT, {
+    lostcustomer: (e) => (LOSTC[e.x.why] || LOSTC.price)(CU(e.x.ci), CW(e.x.ci), e.x.to || 'Ohio') + ' It was ' + e.x.pc + '% of the mill’s work.',
+    newcustomer: (e) => 'The mill signed ' + CU(e.x.ci) + ' for ' + nWord(e.x.yrs).toLowerCase() + ' years of ' + CW(e.x.ci) + '.',
+    board: (e) => (e.x.up ? nBig(e.x.n) + ' without anybody hurt at the mill. The board at the gate says so.' : 'The safety board at the mill gate went from ' + commaN(e.x.n) + ' days to zero.' + (e.x.rec ? ' It had never gone that long before.' : ''))
+  });
+  const nBig = (n) => (n === 365 ? 'A year' : n === 1000 ? 'A thousand days' : n === 2000 ? 'Two thousand days' : n + ' days');
+  Object.assign(CAT, { lostcustomer: 'work', newcustomer: 'work', board: 'work' });
   // Gardens and the woods (S21-B, D94, D58, sim17.js and sim15.js). x.n on 'bigbuck' is a place in D.BUCKN.
   const bkN = ST.buckName = (n, up) => { const t = D.BUCKN[n] || 'the big one'; return up ? t.replace(/^./, (c) => c.toUpperCase()) : t; }, manyT = (n) => (n > 20 ? 'More times than anybody can count' : nWord(n) + ' times');
   Object.assign(TXT, {
@@ -1436,6 +1456,9 @@
     calledpete: (e, p) => (mine(e, p) ? 'Called ' + nm1(e.w[1]) + ' at the store and told ' + ST.pro(P(e.w[1]), 'him') + ' about the milk. Better from me.' : nm1(e.w[0]) + ' called about the milk. ' + ST.pro(P(e.w[0]), 'He') + ' didn’t have to do that. I didn’t know what to say, so I asked about the weather.'),
     farmauction: (e, p) => (mine(e, p) ? 'They sold the farm in my own yard. Strangers looked in the barn.' : 'Had to foreclose on the ' + e.x.fam + ' place. The papers were all in order. That’s all I can say for it.'),
     pennyauction: (e, p) => (mine(e, p) ? 'One penny. Nobody bid over it. They just stood there with their hands in their pockets, looking at the ground, and gave me my farm back.' : 'Stood in the ' + e.x.fam + ' yard today and kept my mouth shut. Everybody did. One penny.'),
+    lostcustomer: (e) => ST.custName(e.x.ci) + ' is gone. I read the letter twice and then I did the sums. I don’t like the sums.',
+    newcustomer: (e) => 'Signed ' + ST.custName(e.x.ci) + ' today. I shook hands and walked out to the floor to hear it running.',
+    board: (e, p) => (mine(e, p) && ST.here(p) ? 'They took the numbers down off the board because of me. ' + ST.commaN(e.x.n) + ' days. Nobody said a word about it.' : ''),
     unionvote: (e, p) => (e.x.won ? 'We won it, ' + e.x.n + ' to ' + e.x.no + '. I know who the ' + e.x.no + ' are.' : 'We lost the vote. I still think I was right.'),
     strike: (e, p) => (mine(e, p) ? 'We walked out at seven. I looked back once and they were all behind me.' : 'They walked out this morning. I could hear the quiet from my office.'),
     crossed: (e, p) => 'Went in through the gate today. Nobody yelled. They just looked at me.',
@@ -1523,7 +1546,7 @@
     enlisted: () => 'Shipped out. I don’t know when I’ll write this again.',
     arrived: () => 'First night in the new house. Everybody waves here. I can’t tell if it’s friendly or nosy.',
     broke: () => 'We’re behind on everything. I sat with the bills until midnight.',
-    hurt: () => 'The line took two of my fingers. I keep reaching for things with them.',
+    hurt: (e) => (e.x && e.x.pt ? 'Got hurt on the line. They changed the board at the gate before the truck had even left with me.' : 'The line took two of my fingers. I keep reaching for things with them.'),
     unfit: () => 'They said I can’t work the line anymore. What do I do with my hands now?',
     recovered: () => 'Clean bill of health. I sat in the truck and laughed.',
     dui: () => 'Spent the night at the station. I keep thinking about who might have been on that road.',

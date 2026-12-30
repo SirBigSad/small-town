@@ -1538,11 +1538,12 @@
       // doctor at the clinic ("caught early"); the bills come each month (p.ill.cost, X.hhMoney), not all at once.
       const cz = (follows ? condEv(p, [fit[1]]) : []).concat(riskWhy(p, a, k));
       if (!ST.putOff(p, a, k, cz)) named(p, a, k, doc, cz, 0, -1); // (the stubborn say it is nothing, for weeks: S16-B, D5)
-    } else if (a < 55 && p.job && p.job.pl === T.millId && !p.stk && ch(ST.tired(p) ? 0.85 : 0.4)) { // (short of sleep: S16-A, D3)
-      const mc = [], mx = {}; ST.tiredMark(p, mc, mx);
+    } else if (a < 55 && p.job && p.job.pl === T.millId && !p.stk && ch((ST.tired(p) ? 0.85 : 0.4) * ST.lineX(T, p))) { // (short of sleep: S16-A, D3; an old machine: S22-A, D71)
+      const mc = [], mx = {}; ST.tiredMark(p, mc, mx); mx.ln = ST.lineAt(T, p);
       const e = ev('millaccident', [p.id], { m: 4, p: T.millId, c: mc, x: mx, f: -3 });
       const own0 = T.L[T.millId].own, owner = own0 >= 0 && own0 !== p.id ? P(own0) : null;
       ST.die(p, 'an accident at the mill', [e], 10 + ri(6));
+      ST.boardZero(p, e, mx.ln, ''); // the safety board at the gate (S22-A)
       ST.spared(p, e); // the one who was supposed to be on that shift (S3-A, R57)
       for (let i = 0, L = T.live; i < L.length; i++) { const o = P(L[i]); if (o.job && o.job.pl === T.millId) o.mv = clamp((o.mv || 0) - 20, -100, 100); } // reserve 8: no copied list
       if (owner && here(owner)) { owner.rep = clamp(owner.rep - 12, -100, 100); p.kids.concat(p.wid0 != null ? [p.wid0] : []).map(P).forEach((f) => { if (f && here(f) && f !== owner) { ST.bump1(f, owner, -45, -50); f.why['grudge' + owner.id] = e; } }); }

@@ -200,7 +200,7 @@
     hired: (e, F, T) => (e.x.mv ? F.p(e.w[0]) + ' went on ' + (e.x.sh === 2 ? 'nights' : 'second shift') + ' at ' + pn(e, T) + '.' : F.p(e.w[0]) + (e.x.back ? ' was hired back ' : ' was hired ') + (e.x.role === 'road crew' ? 'on the road crew' : 'as ' + e.x.role) + ' at ' + pn(e, T) + (e.x.sh ? (e.x.sh === 2 ? ', on nights' : ', on second shift') : '') + (e.x.mo >= 4 ? ' after ' + e.x.mo + ' months out of work' : '') + '.' + (e.x.gen >= 2 && P(e.w[0]) ? ' The ' + (['', '', 'second', 'third', 'fourth'][e.x.gen] || 'fourth') + ' ' + P(e.w[0]).ln + ' in that job.' : '')),
     commute: (e, F) => F.p(e.w[0]) + ' took a job at ' + e.x.what + ' in ' + e.x.town + (e.x.mo >= 4 ? ' after ' + e.x.mo + ' months out of work' : '') + '.',
     laidoff: (e, F, T) => (e.x.k === 'commute' ? F.p(e.w[0]) + ' lost the job at ' + e.x.what + ' in ' + e.x.town + '.' : e.x.k === 'closed' ? F.p(e.w[0]) + ' lost ' + his(P(e.w[0])) + ' job when ' + pn(e, T) + ' closed.' : F.p(e.w[0]) + ' was laid off from ' + pn(e, T) + (e.x.yrs >= 2 ? ' after ' + e.x.yrs + ' years' : '') + '.'),
-    layoffs: (e, F) => 'The mill laid off ' + e.x.n + ' workers.',
+    layoffs: (e, F) => 'The mill laid off ' + e.x.n + (e.x.n === 1 ? ' worker' : ' workers') + ST.custWhy(e) + '.',
     fired: (e, F, T) => F.p(e.w[0]) + ' was fired from ' + pn(e, T) + '.',
     promoted: (e, F, T) => F.p(e.w[0]) + ' was made ' + e.x.role + ' at ' + pn(e, T) + '.',
     retired: (e, F, T) => F.p(e.w[0]) + ' retired' + (e.x.yrs >= 2 ? ' after ' + e.x.yrs + ' years' : '') + (e.x.role === 'owner' ? ' from running ' : ' as ' + e.x.role + ' at ') + pn(e, T) + '.',
@@ -212,7 +212,7 @@
     lastpayment: (e, F, T) => F.p(e.w[0]) + ' made the last payment on ' + (e.x.on || pn(e, T)) + '.' + (e.x.on ? ' The sign still says ' + ((e.x && e.x.pn) || ST.plName(T.L[e.p], e.d)) + '.' : ' It’s all paid for.') + (P(e.w[1]) && P(e.w[1]).d && P(e.w[1]).d <= e.d ? ' ' + F.p(e.w[1]) + ' didn’t live to see it.' : ''),
     barrule: (e, F, T) => 'New rule at ' + pn(e, T) + ': ' + ST.ruleW(e.x.r, e.x, F) + '.',
     millsold: () => 'The mill was sold to an outside company.',
-    expand: () => 'The mill added a second line and started hiring.',
+    expand: (e) => (e.x && e.x.ln >= 0 ? 'The mill put a new machine on line ' + ST.D.MILLLINE[e.x.ln][0] + ' and started hiring.' : 'The mill had more work than hands and started hiring.'),
     millclosed: (e) => 'The mill shut its doors after ' + e.x.yrs + ' years. ' + e.x.n + ' people lost their jobs in one day.',
     millreopen: (e, F) => 'The mill reopened' + (e.w.length ? ' under ' + F.p(e.w[0]) : ' under new owners') + '.' + (e.x && e.x.back ? ' ' + e.x.back + (e.x.back === 1 ? ' person it laid off is' : ' people it laid off are') + ' back on the line.' : ''),
     broke: (e, F) => 'The ' + LN(e.w[0]) + ' household fell behind on its bills.',
@@ -342,7 +342,7 @@
   // family bought the house once: what brought them is a cause only of what they found the week they moved in.
   const HOUSEK = ST.HOUSEK = { partfail: 1, leftbroken: 1, gotfixed: 1, fixedagain: 1 };
   // (And that the town was founded once is no reason for a fight about the dishes, a herd sold or a truck that quit: S20-S21 review.)
-  const NOTF = { chorefight: 1, herdsale: 1, herdsick: 1, calving: 1, calledpete: 1, handmedown: 1 };
+  const NOTF = { lostcustomer: 1, newcustomer: 1, board: 1, chorefight: 1, herdsale: 1, herdsick: 1, calving: 1, calledpete: 1, handmedown: 1 };
   ST.drawerKnown = (e) => ST.T.E.some((x) => x.k === 'caughtdrawer' && x.c && x.c.indexOf(e.i) >= 0);
   const quietC = (e, c) => (c.k === 'founded' && (NOTF[e.k] || (e.k === 'moment' && e.x && e.x.vh)) ? true : e.k === 'drawershort' ? !ST.drawerKnown(e) : ((HOUSEK[e.k] && !(e.x && e.x.mt)) || (e.k === 'loan' && e.x && e.x.pt != null)) && (c.k === 'founded' || !!(ST.BROUGHT && ST.BROUGHT[c.k])));
   ST.causes = (e) => { const c = (e.c || []).map((i) => ST.T.ei[i]).filter((x) => x), w = e.x && e.x.cw ? ST.T.ei[e.x.cw] : null; if (w && c.indexOf(w) < 0) c.unshift(w); return c.filter((x) => !quietC(e, x)); };
@@ -575,7 +575,7 @@
     for (let i = T.E.length - 1; i >= 0; i--) {
       const e = T.E[i]; if (e.d < now.day - 45) break; if (!ST.visible(e, now) || e.m < 3) continue;
       const fresh = 1 - (now.day - e.d) / 50, c = ST.cat(e);
-      const v = (({ loss: -3, trouble: -2, weather: -3 }[c]) || 0) + (({ layoffs: -4, millclosed: -9, closed: -2, title: 6, wedding: 2, millreopen: 7, expand: 3, opened: 2, peace: 2, rescue: 3, recession: -4, recovery: 3, schoolclosed: -6, election: 1, divorce: -1, left: -1, returned: 1, fundraiser: 2, shortweeks: -2, millnotice: -6, millreprieve: 6, leanyear: -2, bypasscancel: 4, shophit: -1, newstreet: 2, gtitle: 5, farmback: 2, warover: -1 }[e.k]) || 0);
+      const v = (({ loss: -3, trouble: -2, weather: -3 }[c]) || 0) + (({ lostcustomer: -2, newcustomer: 1, layoffs: -4, millclosed: -9, closed: -2, title: 6, wedding: 2, millreopen: 7, expand: 3, opened: 2, peace: 2, rescue: 3, recession: -4, recovery: 3, schoolclosed: -6, election: 1, divorce: -1, left: -1, returned: 1, fundraiser: 2, shortweeks: -2, millnotice: -6, millreprieve: 6, leanyear: -2, bypasscancel: 4, shophit: -1, newstreet: 2, gtitle: 5, farmback: 2, warover: -1 }[e.k]) || 0);
       s += v * fresh * (e.m - 1);
       if (Math.abs(v) * fresh * e.m > tv && !ST.hushed(e)) { tv = Math.abs(v) * fresh * e.m; top = e; }
     }
@@ -814,10 +814,10 @@
       const e = recent, ct = ST.cat(e), inv = (p) => e.w.indexOf(p.id) >= 0 || e.w.some((id) => ST.kin(p, P(id)));
       out.topic = 'The news'; out.ev = e.i; flat = ct === 'loss' || ct === 'trouble' || ct === 'weather';
       A(opt(ct === 'loss' ? ['', '', 'I suppose you heard. '] : ['You heard? ', 'Did you hear? ', '', 'Guess what. ', pk === 'diner' ? '' : 'It was all over the diner. '], a.id, b.id, seed) + ST.text(e));
-      const good = ['wedding', 'title', 'gtitle', 'farmback', 'opened', 'millreopen', 'millreprieve', 'fullweeks', 'bypasscancel', 'newstreet', 'promoted', 'election', 'peace', 'rescue', 'expand', 'tookover', 'handover', 'lastpayment', 'returned'].indexOf(e.k) >= 0;
+      const good = ['wedding', 'title', 'gtitle', 'farmback', 'opened', 'millreopen', 'millreprieve', 'fullweeks', 'bypasscancel', 'newstreet', 'promoted', 'election', 'peace', 'rescue', 'expand', 'newcustomer', 'tookover', 'handover', 'lastpayment', 'returned'].indexOf(e.k) >= 0;
       if (inv(b)) B(ct === 'loss' ? 'Don’t. Not today.' : good ? 'I know it. Best news this family’s had in a while.' : 'I was there. I don’t need it told back to me.');
       else if (e.k === 'death' || e.k === 'millaccident') B(opt(['I can’t get my head around it.' + (P(e.w[0]) && ST.aff(b, P(e.w[0])) > 10 ? ' I saw ' + him(P(e.w[0])) + ' last week.' : ''), 'That family has had enough.', 'Somebody should take a plate over.', 'I’ll be at the funeral. We all will.'], b.id, a.id, seed));
-      else if (e.k === 'layoffs' || e.k === 'millclosed' || e.k === 'recession' || e.k === 'shortweeks' || e.k === 'millnotice' || e.k === 'leanyear') B(b.job && b.job.pl === T.millId ? 'I know. I’m waiting to see if my name’s next.' : opt(['When the mill sneezes, this whole town catches cold.', 'Those are families. Every one of them.'], b.id, a.id, seed));
+      else if (e.k === 'layoffs' || e.k === 'lostcustomer' || e.k === 'millclosed' || e.k === 'recession' || e.k === 'shortweeks' || e.k === 'millnotice' || e.k === 'leanyear') B(b.job && b.job.pl === T.millId ? 'I know. I’m waiting to see if my name’s next.' : opt(['When the mill sneezes, this whole town catches cold.', 'Those are families. Every one of them.'], b.id, a.id, seed));
       else if (e.k === 'vote') B(e.x.pass ? opt(['About time.', 'We’ll see who pays for it.', 'I’ll believe it when I see it.'], b.id, a.id, seed) : opt(['What do we even have a council for?', 'Good. We don’t need it.', 'They’ll bring it up again. They always do.'], b.id, a.id, seed));
       else if (e.k === 'election') B(ST.aff(b, P(e.w[0])) > 10 ? 'I voted for ' + him(P(e.w[0])) + '. I’ll say it.' : 'Didn’t get my vote.');
       else if (ct === 'weather' && e.m < 3) B(opt(['I know. I’ve seen worse.', 'It’ll pass.'], b.id, a.id, seed));

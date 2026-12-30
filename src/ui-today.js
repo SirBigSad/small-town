@@ -176,6 +176,8 @@
     const sr = W.searching(now);
     if (sr) h += label('Someone is missing') + '<div class="list boxed">' + LOOK.row({ act: 'showmap', arg: sr.pl, icon: 'pin', title: esc(sr.who.length + ' people are out looking for ' + ST.full(P(sr.p))), sub: 'See the flashlights on the Map' }) + '</div>';
     const sk = W.strike(now); if (sk) h += label('The strike at the mill') + '<div class="list boxed">' + LOOK.row(Object.assign({ act: 'event', arg: sk.ev, title: esc(sk.t), sub: esc(sk.sub) }, sk.cr.length ? { face: LOOK.face(sk.cr[sk.cr.length - 1], 32, { ring: false }) } : { icon: 'mill' })) + '</div>';
+    // The board at the mill gate went back to zero after a year or more (S22-A, D71).
+    const bz = W.boardZero(now); if (bz) h += label('The mill gate') + '<div class="list boxed">' + LOOK.row({ act: 'event', arg: bz.i, icon: 'mill', title: esc('Zero days without an accident'), sub: esc('It said ' + ST.commaN(bz.x.n) + ' ' + (now.day === bz.d ? 'this morning' : now.day === bz.d + 1 ? 'yesterday' : 'the day before yesterday') + '.') }) + '</div>';
     const se = sk ? null : W.strikeEnded(now); if (se) h += label('The strike at the mill') + '<div class="list boxed">' + LOOK.row({ act: 'event', arg: se.i, icon: 'mill', title: esc('It’s over, after ' + se.x.n + ' days'), sub: esc(se.x.sh ? 'The mill is closing.' : se.x.won ? 'The hands got their raise.' : 'The hands went back with nothing.') }) + '</div>';
     return h;
   };

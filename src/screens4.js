@@ -12,6 +12,13 @@
   // line: that instead ("Waiting at the window for Ann", on Today).
   const arow = (a, sub, line) => ST.LOOK.row({ act: 'animal', arg: a.i, face: aface(a, 40), title: esc(a.n || 'A stray'), sub: esc(line ? line : (ST.animalAge(a) < 1 ? cap(ST.animalKind(a)) : ST.animalAge(a)) + ', ' + ST.breedW(a) + (sub ? ' · ' + sub : '')) });
   UI.animalRow = arow;
+  // The mill in full (S22-A, D71): the board at the gate, who it sells to, and its three lines.
+  UI.millCard = (A) => {
+    const m = W.mill(A.now()); if (!m) return ''; let h = '';
+    if (m.days != null) h += ST.LOOK.label('The safety board') + '<div class="card board"><div class="boardn"><b>' + ST.commaN(m.days) + '</b><span>' + (m.days === 1 ? 'day' : 'days') + ' without a lost-time accident</span></div>' + kv('The longest ever', ST.commaN(m.rec) + (m.rec === 1 ? ' day' : ' days')) + (m.ev ? btn('event', m.ev.i, 'strainwhy', esc('The last one: ' + ST.text(m.ev))) : '') + '</div>';
+    h += ST.LOOK.label('Who it sells to') + '<div class="card board">' + m.cu.map((c) => kv((c.ev > 0 ? btn('event', c.ev, 'nm', esc(c.n)) : esc(c.n)) + '<br><span class="muted">' + esc(c.t + '. ' + c.u + '.') + '</span>', c.r)).join('') + (m.cu.length ? '' : '<div class="ctext">Nobody big. Small jobs keep it going.</div>') + (m.lost ? btn('event', m.lost.i, 'strainwhy', esc('Lost in ' + ST.year(m.lost.d) + ': ' + ST.custName(m.lost.x.ci))) : '') + '</div>';
+    return h + ST.LOOK.label('The three lines') + '<div class="card board">' + m.lines.map((l) => kv(esc(l.t) + '<br><span class="muted">' + esc(l.sub) + '</span>', l.r)).join('') + '</div>';
+  };
   // A lost dog on Today, counting the days, and where it is: for you alone (S18-B, D53).
   UI.lostDogs = (A) => { const now = A.now(), L = W.lostDogs(now); return L.length ? ST.LOOK.label('Lost', L.length > 1 ? L.length : null) + '<div class="card lostdog"><div class="list">' + L.map((x) => { const r = W.lostLine(x, now); return ST.LOOK.row({ act: 'animal', arg: x.a.i, cls: 'whole', face: aface(x.a, 40), title: esc(r.t), sub: esc(r.sub) }) + '<p class="ctext lostat"><span class="tag sec">Only you know</span><br>' + esc(ST.apro(x.a, 'He') + '’s ' + r.at) + '.</p>'; }).join('') + '</div></div>' : ''; };
   // What a household still owes somebody in town, and what for (S18-B, D50): rows for its Money card.

@@ -4271,6 +4271,30 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
   } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 4).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
   if (ST.pack() !== before0) bad('the checks changed the town');
 }
+// S22-A (D71): the mill's page, its customers coming and going, and the board at the gate.
+{
+  const bad = (w, t) => { fails++; console.log('FAIL S22-A: ' + w + (t ? ': ' + String(t).slice(0, 700) : '')); }, W = ST.W, Z = ST.Z, X = ST.X, D = ST.D, T0 = ST.T, C0 = ST.C, before0 = ST.pack();
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, txt = (h) => String(h).replace(/<svg.*?<\/svg>/g, ' ').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '), JG = /undefined|NaN|null|\{| \.|,,|\.\.|’s’s/;
+  try {
+    const T1 = ST.unpack(KIDS[7]), HB = DA.harness(ST, T1, { quiet: true }), V = HB.V; T1.min = 14 * 60; W.use(HB.A); const day = T1.day, l = T1.L[T1.millId], b = l.biz, o = l.own >= 0 ? [l.own] : [], p = b.staff.map(ST.P).find((q) => ST.lineOf(T1, q) >= 0), evs = [];
+    if (b.closed || !p) throw new Error('seed 7 has no mill to look at');
+    const mk = (k, w, x, c, m) => { const i = X.hold(ST.ev(k, w, { m: m || 2, h: 7, p: l.i, c: c, x: x })); evs.push(i); return i; };
+    ['gone', 'strike', 'hard', 'old', 'price'].forEach((w, i) => mk('lostcustomer', o, { ci: i, pc: 31 - i * 5, why: w, to: w === 'gone' ? '' : 'Ohio' }, [T1.foundEv], 4)); mk('newcustomer', o, { ci: 0, pc: 30, yrs: 5 }, [evs[0]], 3);
+    const hu = ['back', 'arm', 'wrist', 'leg', 'knee', undefined].map((k) => mk('hurt', [p.id], k ? { pt: k, ln: 1 } : { ln: 0 }, [T1.foundEv]))[1];
+    const bz = mk('board', [p.id], { n: 1470, ln: 1, pt: 'arm', rec: 1, near: 1 }, [hu], 3), cake = mk('board', [p.id], { n: 460, ln: 1, pt: 'arm' }, [hu], 3), died = mk('board', [p.id], { n: 460, ln: 1, pt: '' }, [hu], 3); [365, 1000, 2000].forEach((n) => mk('board', [], { up: n, n: n }, [hu])); mk('layoffs', o, { n: 6, ci: 0 }, [evs[0]], 3); mk('shortweeks', o, { n: 20, ci: 0 }, [evs[0]], 3); mk('expand', o, { ln: 1 }, [T1.foundEv], 3); mk('expand', o, undefined, [T1.foundEv], 3);
+    b.cu = [[0, 0.4, day + 900, evs[5]], [1, 0.3, day + 400, T1.foundEv]]; b.ln = [[0, 2010, 0], [1, 1950, 0], [2, 2001, 0]]; ST.kset(b, 'sb').sb = day - 412; ST.kset(b, 'sbr').sbr = 1470; ST.kset(b, 'sbe').sbe = hu; ST.kset(b, 'lc').lc = evs[0];
+    ST.rnd = ST.ri = ST.pick = ST.ch = () => { throw new Error('the dice were rolled'); }; W.cache.clear(); Z.clear(); const pk = ST.pack(), say = (e) => W.catchSay({ kind: 'one', e: e, evs: [e], key: 'x' + e.i, head: '' }, HB.A).text;
+    evs.forEach((i) => { const e = T1.ei[i], s = [ST.text(e), W.headline(e), say(e), ST.diaryLine && e.w.length ? ST.diaryLine(e, ST.P(e.w[0])) || 'x' : 'x']; if (process.env.SHOW) console.log(s.join(' | ')); s.forEach((t) => { if (!t || JG.test(t)) bad('the words of ' + e.k, t); }); if (!ST.CATMAP[e.k]) bad('no category', e.k); HB.draw('s22a', () => HB.UI.event(HB.A), () => { V.arg = i; }); });
+    if (say(T1.ei[cake]) !== 'Back to zero. They’d ordered a cake for 500.') bad('Roger and the cake', say(T1.ei[cake])); if (/cake/.test(say(T1.ei[died]))) bad('a cake for a death');
+    if (ST.text(T1.ei[bz]) !== 'The safety board at the mill gate went from 1,470 days to zero. It had never gone that long before.') bad('the board', ST.text(T1.ei[bz]));
+    if (ST.text(T1.ei[evs[0]]).indexOf('Tillbrook Shoes went out of business, and the mill lost its shoe boxes. It was 31% of the mill’s work.') !== 0) bad('a customer gone', ST.text(T1.ei[evs[0]]));
+    { const t = txt(HB.draw('the mill', () => HB.UI.place(HB.A), () => { V.arg = l.i; V.tab = null; })); if (!/The safety board 412 days without a lost-time accident The longest ever 1,470 days The last one: .* Who it sells to Tillbrook Shoes Shoe boxes, the big one\. Until \d{4}\. 57% .* 43% Lost in \d{4}: Tillbrook Shoes The three lines Line one: the cutter .*Line two: the press .*The one that hurts people\. \d+ hands? Line three: the folder /.test(t)) bad('the mill’s page', t.slice(Math.max(0, t.indexOf('The safety')), t.indexOf('The safety') + 700)); if (process.env.SHOW) console.log(t.slice(t.indexOf('The safety'), t.indexOf('The safety') + 700)); }
+    { const t = txt(HB.UI.urgentCard(HB.A, HB.A.now())); if (!/The mill gate Zero days without an accident It said 460 this morning\./.test(t)) bad('the board on Today', t); }
+    if (ST.pack() !== pk) bad('looking changed the town');
+    fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x));
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 4).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
+  if (ST.pack() !== before0) bad('the checks changed the town');
+}
 fails += H.fails; drawn += H.drawn;
 console.log(drawn + ' screens drawn.');
 if (fails) { console.log(fails + ' problems'); process.exit(1); }

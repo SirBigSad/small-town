@@ -595,6 +595,16 @@
     T.V.forEach((v) => { if (!v.at && !n[v.i]) out.push({ who: [], what: 'the ' + ST.yrMk(v) + ' is in nobody’s driveway' }); });
     return out;
   });
+  // S22-A (D71): who the mill sells to, its three lines and the board at the gate.
+  law('p-mill', 'p', 'The mill has at most four customers and three lines, and its safety board is right', 28, 'state', (T) => {
+    const l = T.L[T.millId], b = l && l.biz, out = [], bad = (w) => out.push({ who: [], what: 'the mill ' + w }), s = {}; if (!b || b.closed) return out;
+    if (!b.cu || b.cu.length > 4) return [{ who: [], what: 'the mill has ' + (b.cu ? b.cu.length : 'no') + ' customers on record' }];
+    b.cu.forEach((r) => { const c = ST.D.MILLCUST[r[0]]; if (!c) return bad('sells to somebody who never was'); if (s[r[0]]) bad('sells to ' + c[0] + ' twice'); s[r[0]] = 1; if (!(r[1] > 0 && r[1] < 1) || r[2] < T.day - 62) bad('has a contract with ' + c[0] + ' that ran out in ' + yr(r[2])); if (yr(T.day) > c[3] + 1) bad('sells to ' + c[0] + ', which closed in ' + c[3]); });
+    if (!b.ln || b.ln.length !== 3 || b.ln.some((r, i) => r[0] !== i || r[1] > yr(T.day))) bad('doesn’t have its three lines');
+    if (!(b.sb > 0) || b.sb > T.day) bad('has no day on its safety board');
+    else { const e = T.E.filter((x) => (x.k === 'hurt' || x.k === 'millaccident') && x.p === T.millId && x.d > b.sb && x.d <= T.day)[0]; if (e) out.push({ who: [e.w[0]], what: 'was hurt at the mill after the last day on its safety board' }); }
+    return out;
+  });
   law('n-households', 'n', 'No household is empty', 1, 'state', (T) => T.H.filter((h) => !h.gone && !h.m.length).map((h) => ({ who: [], what: 'a household with nobody in it is still open' })));
   law('n-groups', 'n', 'Circles and their members list each other', 1, 'state', (T) => {
     const out = []; T.G.forEach((g) => { if (g.gone) return; g.m.forEach((id) => { const p = T.P[id]; if (!p.g || p.g.indexOf(g.i) < 0) out.push({ who: [id], what: nm(p) + ' is in ' + ST.groupName(g) + ' but doesn’t have it on record' }); }); });

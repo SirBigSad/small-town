@@ -775,15 +775,15 @@
   };
 
   // ---- The creek below the mill (R56): b.dirt on the mill, T.creekIll (up to 12 cancer diagnoses on the creek side).
-  // A company-owned mill running over its usual orders dumps into the creek: 2 a month. Over 60, now and then the fish
+  // A company-owned mill running over its usual orders dumps into the creek: 1 to 3 points a month by the age of its machines (106 and not 110 since S22-A, whose orders swing less). Over 60, now and then the fish
   // die ('fishkill', citing the company's purchase or the mill's expansion).
   // (S3 review: the plan's fallback, orders over 110, now holds for a mill run from here too: a company bought the mill
   // in almost no town, so the creek never fouled. The cause is the company's purchase, else the mill's last expansion,
   // else the last time it went back to full weeks. With the orders back under 100 the creek clears a point a month.)
   ST.millDirt = (pl, b) => {
     const T = ST.T;
-    if (b.ord > (T.flags.millCorp ? 100 : 110)) {
-      ST.kset(b, 'dirt').dirt = Math.min(100, (b.dirt || 0) + 2);
+    if (b.ord > (T.flags.millCorp ? 100 : 106)) {
+      ST.kset(b, 'dirt').dirt = Math.min(100, (b.dirt || 0) + ST.lineDirt(b)); // (old machines foul it faster, S22-A)
       if (!(b.dev > 0) || !T.ei[b.dev]) { ST.kset(b, 'dev').dev = T.flags.millCorp && T.ei[T.flags.millCorp] ? T.flags.millCorp : [lastAt(pl, 'expand'), lastAt(pl, 'fullweeks')].find((x) => x > 0) || -1; if (b.dev > 0) X.hold(b.dev); }
     } else if (b.dirt && b.ord < 100) ST.kset(b, 'dirt').dirt = Math.max(0, b.dirt - 1);
     if ((b.dirt || 0) > 60 && b.dev > 0 && T.ei[b.dev] && ch(ST.TEST.fish || 1 / 24)) ev('fishkill', [], { m: 3, p: pl.i, c: [b.dev], x: { d: b.dirt } });

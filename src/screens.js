@@ -216,7 +216,7 @@
       if (p.d && !(p.dEv && T.ei[p.dEv]) && ST.aliveAt && !ST.aliveAt(p, now)) h += '<div class="note">' + esc(p.fn) + ' died' + (p.cz === 'away from here' ? ' away from here' : '') + ' in ' + ST.year(p.d) + ', at ' + ST.age(p) + '.</div>';
       h += '<div class="list">' + (p.bEv == null ? '' : '') + evs.map((e) => { const yy = ST.year(e.d), s = (yy !== y ? '<div class="yr">' + yy + (p.b && (!p.d || e.d <= p.d || ST.year(p.d) === yy) && (p.d ? Math.min(e.d, p.d) : e.d) - p.b >= 365.25 ? ' · age ' + ST.ageW(p, Math.max(0, Math.floor(((p.d ? Math.min(e.d, p.d) : e.d) - p.b) / 365.25)), p.d ? Math.min(e.d, p.d) : e.d) : '') + '</div>' : '') + erow(e, now, true); y = yy; return s; }).join('') + '</div>';
       if (!evs.length) h += empty('Nothing on record yet.');
-      h += '<div class="note">' + esc(p.fn) + ' was born ' + ST.dateStr(p.b) + (p.pa[0] >= 0 ? ' to ' + linked(LINK.p(p.pa[0])) + (p.pa[1] >= 0 ? ' and ' + linked(LINK.p(p.pa[1])) : '') : ', somewhere else') + (p.after != null ? ', and named for ' + linked(LINK.p(p.after)) : '') + '.' + (ST.nameLine(p) ? ' ' + esc(ST.nameLine(p)) + '.' : '') + '</div>';
+      h += ('<div class="note">' + esc(p.fn) + ' was born ' + ST.dateStr(p.b) + (p.pa[0] >= 0 ? ' to ' + linked(LINK.p(p.pa[0])) + (p.pa[1] >= 0 ? ' and ' + linked(LINK.p(p.pa[1])) : '') : ', somewhere else') + (p.after != null ? ', and named for ' + linked(LINK.p(p.after)) : '') + '.').replace(/\b(Jr|Sr)\.((?:<\/[^>]+>)*)\.$/, '$1.$2') + (ST.nameLine(p) ? ' ' + esc(ST.nameLine(p)) + '.' : '') + '</div>';
       h += UI.schoolCard(A, p);
     } else if (tab === 'ties') {
       const ts = ties(p);
@@ -440,7 +440,7 @@
     if (UI.fromCard) h += UI.fromCard(A, l); // where it comes from, and who buys here (S14-B: a farm that sells in town)
     if (b && !b.pub) {
       h += PL.business(A, l) + books + PL.wall(l);
-      if (UI.lateCard && (l.k === 'mill' || l.k === 'farm')) h += UI.lateCard(A, l); if (l.k === 'mill') h += UI.unionCard(A, l); // (paychecks a week late, S20-A)
+      if (UI.lateCard && (l.k === 'mill' || l.k === 'farm')) h += UI.lateCard(A, l); if (l.k === 'mill') h += (UI.millCard ? UI.millCard(A) : '') + UI.unionCard(A, l); // (paychecks a week late, S20-A)
       h += PL.staff(A, l);
     } else if (b && b.pub) {
       const staff = b.staff.map(P);

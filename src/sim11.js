@@ -197,9 +197,9 @@
   // ======================= The town feels it together (R64) =======================
   // T.tone { g grief, f fear, p pride, a anger }, 0 to 100, raised by what happens and a tenth less every week.
   const RAISE = { millaccident: { g: 10, f: 10 }, layoffs: { f: 12, a: 12 }, millclosed: { f: 30, a: 10 }, recession: { f: 10 }, title: { p: 25 }, gtitle: { p: 25 }, millreopen: { p: 15 }, tornado: { f: 15, g: 5 }, flood: { f: 15, g: 5 }, confess: { a: 15 }, churchsplit: { a: 10 }, strike: { a: 25 }, pennyauction: { a: 5, p: 10 },
-    recall: { a: 20 }, cleared: { a: 20 }, embezzle: { a: 20 }, coachfired: { a: 10 }, schoolclosed: { a: 25, g: 5 }, fishkill: { a: 12 }, farmauction: { a: 8 } }, TAXUP = { a: 18 };
+    recall: { a: 20 }, cleared: { a: 20 }, embezzle: { a: 20 }, coachfired: { a: 10 }, schoolclosed: { a: 25, g: 5 }, fishkill: { a: 12 }, farmauction: { a: 8 } }, TAXUP = { a: 18 }, BOARD = { g: 5 }; // (a safety board near its record going back to zero, S22-A)
   const YOUNG = { g: 15 }, SCHOOL = { g: 60 }; // (one of the school's own, 5 to 19, stops the whole town for a month: at 15 a town this size never got past 40)
-  const raiseOf = (e) => (e.k === 'death' ? (e.x && e.x.a != null && e.x.a < 30 && here0(e) ? (e.x.a >= 5 && e.x.a < 20 ? SCHOOL : YOUNG) : null) : e.k === 'vote' ? (e.x && e.x.k === 'taxup' && e.x.pass ? TAXUP : null) : RAISE[e.k] || null);
+  const raiseOf = (e) => (e.k === 'death' ? (e.x && e.x.a != null && e.x.a < 30 && here0(e) ? (e.x.a >= 5 && e.x.a < 20 ? SCHOOL : YOUNG) : null) : e.k === 'vote' ? (e.x && e.x.k === 'taxup' && e.x.pass ? TAXUP : null) : e.k === 'board' ? (e.x && e.x.near ? BOARD : null) : RAISE[e.k] || null);
   // (a death here in town: someone gone away for years does not stop the town)
   const here0 = (e) => { const p = ST.T.P[e.w[0]]; return !!p && !p.aw; };
   ST.toneRaise = raiseOf;

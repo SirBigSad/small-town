@@ -225,6 +225,11 @@ if (T.ph) {
   const n = {}, on = { h: 0, l: 0 }; T.ph.forEach((o) => { const k = T.ei[o.ev] ? T.ei[o.ev].k : '?'; n[k] = (n[k] || 0) + 1; if (o.at) on[o.at[0]]++; });
   console.log('photographs: ' + T.ph.length + ' kept (' + Object.keys(n).map((k) => k + ' ' + n[k]).join(', ') + '); on walls at home ' + on.h + ', in places ' + on.l + ', lost to fire ' + T.ph.filter((o) => o.lost).length + '; taken down ' + T.E.filter((e) => e.k === 'photodown').length + ' times, fought over ' + T.E.filter((e) => e.k === 'heirloom' && e.x.ph).length);
 }
+// The mill in full (S22-A, D71): who it sells to and until when, its machines, the board, and why it let people go.
+{
+  const b = T.L[T.millId].biz, n = (k) => T.E.filter((e) => e.k === k).length, lay = T.E.filter((e) => e.k === 'layoffs'), hu = [0, 0, 0]; T.E.forEach((e) => { if ((e.k === 'hurt' || e.k === 'millaccident') && e.x && e.x.ln >= 0) hu[e.x.ln]++; });
+  console.log('the mill sells to: ' + ((b.cu || []).map((r) => ST.D.MILLCUST[r[0]][0] + ' ' + Math.round(r[1] * 100) + '% to ' + ST.year(r[2])).join(', ') || 'nobody') + ' | lost ' + n('lostcustomer') + ', new ' + n('newcustomer') + ' | machines from ' + (b.ln || []).map((r) => r[1]).join(', ') + ', hurt on each ' + hu.join(', ') + ' | the board says ' + (b.closed ? 'nothing' : T.day - b.sb) + ', record ' + (b.sbr || 0) + ', back to zero ' + T.E.filter((e) => e.k === 'board' && !e.x.up).length + ' times | layoffs ' + lay.length + ', after a customer lost ' + lay.filter((e) => (e.c || []).some((c) => T.ei[c] && T.ei[c].k === 'lostcustomer')).length);
+}
 // Who has edited the Ledger, and what it said (S11-B).
 if (T.ed) {
   const n = (k) => T.E.filter((e) => e.k === k).length, p = ST.editor(T);

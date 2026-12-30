@@ -338,30 +338,31 @@
         ST.mv('in', null, 'b', pl, 60000, 'millopen'); // whoever reopens it starts it with what it had on its first day
         b.closed = 0; ST.placesChanged(); b.ord = 85; b.cap = 10; ST.kset(b, 'low').low = 0; ST.kset(b, 'mkt').mkt = 1; ST.kset(b, 'open2').open2 = C.day; ST.kset(b, 'sw').sw = 0; ST.kset(b, 'notice').notice = 0; millHush(b); ST.kset(b, 'rum').rum = -1; T.flags.millClosed = 0; T.flags.millShaky = 0;
         if (rich) { ST.mv('h', HH(rich), 'out', null, 25000, 'millbought'); ST.unhire(rich); rich.job = { pl: pl.i, role: 'owner', since: C.day }; rich.st = 'work'; pl.own = rich.id; T.flags.millCorp = 0; } else { pl.own = -1; T.flags.millCorp = e; }
-        const back = callBack(pl, e); if (back) (T.ei[e].x = T.ei[e].x || {}).back = back;
+        ST.millOpens(T, pl, e); const back = callBack(pl, e); if (back) (T.ei[e].x = T.ei[e].x || {}).back = back;
       }
       return;
     }
     if (b.laid && b.open2 && C.day - b.open2 > 730) ST.kdel(b, 'laid'); // two years on, the old hands are just people looking for work
     // On strike (S9-C, R54, sim11.js): nothing goes out of the gate, nobody is hired, moved or let go until it is over.
     if (b.stk) { ST.X.dbAdd(pl, 's', b.staff.length); b.hist.push(Math.round(b.ord)); if (b.hist.length > 36) b.hist.shift(); return; }
-    // What the mill makes goes in and out of demand over the years (b.mkt), on top of good and bad times.
-    ST.kset(b, 'mkt').mkt = clamp((b.mkt || 1) + (1 - (b.mkt || 1)) * 0.012 + (rnd() - 0.5) * 0.06, 0.62, 1.2);
-    b.ord = clamp(b.ord + (100 * T.econ.x * b.mkt - b.ord) * 0.12 + (rnd() - 0.5) * 9 + (T.flags.taxOn && C.day - T.flags.taxOn < 900 ? 1.2 : 0), 40, 135);
+    // How much its customers buy (b.mkt, S22-A, D71, sim16.js), on top of good and bad times. gone: the event of a
+    // customer it lost and has not made up for, or -1: the named reason for what follows.
+    ST.millTrade(pl, b); const gone = ST.custGone(T, b), gx = (x) => { if (gone > 0) x.ci = T.ei[gone].x.ci; return x; };
+    b.ord = clamp(b.ord + (100 * T.econ.x * b.mkt - b.ord) * 0.12 + (rnd() - 0.5) * 7 + (T.flags.taxOn && C.day - T.flags.taxOn < 900 ? 1.2 : 0), 40, 135);
     ST.kset(b, 'size').size = b.size || 1;
     const want = Math.round(26 * b.size * b.ord / 100 * (T.flags.millCorp ? 0.92 : 1));
     if (b.staff.length > want + 2 && ch(0.5)) {
       const cut = b.staff.map(P).filter((p) => p.job.role !== 'foreman').sort((x, y) => y.job.since - x.job.since).slice(0, b.staff.length - want);
-      const e = ev('layoffs', owner ? [owner.id] : [], { m: cut.length >= 6 ? 4 : 3, p: pl.i, c: [T.econ.rec || lateRec(T, C), T.flags.millCorp || -1], x: { n: cut.length }, f: -1 });
+      const e = ev('layoffs', owner ? [owner.id] : [], { m: cut.length >= 6 ? 4 : 3, p: pl.i, c: [gone, T.econ.rec || lateRec(T, C), T.flags.millCorp || -1], x: gx({ n: cut.length }), f: -1 });
       cut.forEach((p) => { ST.lose(p, 'laidoff', [e]); p.mv = clamp((p.mv || 0) - 25, -100, 100); if (owner) ST.bump1(p, owner, -10, -12); });
       b.cap = want; T.flags.millShaky = e;
       ST.strainLayoff(b, e); // a kind foreman made to hand out the slips carries it (S2-A, R15)
     } else b.cap = b.staff.length < want ? Math.min(want, b.staff.length + 3) : want;
-    if (b.ord > 116 && b.size < 1.5 && ch(0.04)) { b.size += 0.12; ev('expand', owner ? [owner.id] : [], { m: 3, p: pl.i, c: [T.flags.taxOn && C.day - T.flags.taxOn < 900 && T.flags.taxbreak && T.ei[T.flags.taxbreak] ? T.flags.taxbreak : -1, recentE(T, 'recovery', 1461)], f: 2 }); T.flags.millShaky = 0; }
+    if (b.ord > 116 && b.size < 1.5 && ch(0.04)) { b.size += 0.12; const nl = ST.newMachine(T, b, 0); ev('expand', owner ? [owner.id] : [], { m: 3, p: pl.i, x: nl >= 0 ? { ln: nl } : undefined, c: [T.flags.taxOn && C.day - T.flags.taxOn < 900 && T.flags.taxbreak && T.ei[T.flags.taxbreak] ? T.flags.taxbreak : -1, recentE(T, 'recovery', 1461)], f: 2 }); T.flags.millShaky = 0; }
     // Short weeks: when orders fall off, the mill cuts everyone's hours before it cuts anyone. Mill families feel it
     // in their pay (sim4 hhMoney) until the orders come back.
     const hands = b.staff.map(P);
-    if (!b.sw && b.ord < 74 && hands.length) ST.kset(b, 'sw').sw = ev('shortweeks', owner ? [owner.id] : [], { m: 3, p: pl.i, c: [T.econ.rec || -1, T.flags.millShaky || -1], x: { n: hands.length }, f: -2 });
+    if (!b.sw && b.ord < 74 && hands.length) ST.kset(b, 'sw').sw = ev('shortweeks', owner ? [owner.id] : [], { m: 3, p: pl.i, c: [gone, T.econ.rec || -1, T.flags.millShaky || -1], x: gx({ n: hands.length }), f: -2 });
     else if (b.sw && b.ord > 86) { ev('fullweeks', owner ? [owner.id] : [], { m: 2, p: pl.i, c: [b.sw], f: 2 }); ST.kset(b, 'sw').sw = 0; millHush(b); ST.kset(b, 'rum').rum = -1; }
     // And then the talk starts: somebody on the line heard the mill is closing. It goes round town like any other rumor.
     if (b.sw && !(b.rum >= 0) && hands.length && ch(0.25)) {
@@ -374,7 +375,7 @@
     if (b.ord < 72 && !T.flags.taxOn && !T.council.issues.some((i) => i.k === 'taxbreak') && ch(0.3)) ST.raise('taxbreak', T.flags.millShaky || T.econ.rec || -1);
     // The notice goes up on the gate: sixty days. The council can still pass the tax break, or an order can still come in.
     if (b.low >= 9 && !b.notice && ch(0.12)) {
-      const e = ST.kset(b, 'notice').notice = ev('millnotice', owner ? [owner.id] : [], { m: 4, p: pl.i, c: [T.econ.rec || -1, T.flags.millShaky || -1, T.council.last.taxbreak || -1, b.sw || -1], x: { n: hands.length }, f: -3 });
+      const e = ST.kset(b, 'notice').notice = ev('millnotice', owner ? [owner.id] : [], { m: 4, p: pl.i, c: [gone, T.econ.rec || -1, T.flags.millShaky || -1, T.council.last.taxbreak || -1, b.sw || -1], x: gx({ n: hands.length }), f: -3 });
       ST.todo(C.day + 60, 'millshut', { ev: e });
       if (b.rum >= 0 && T.R[b.rum]) T.R[b.rum].x.unproven = 0;
       hands.forEach((p) => { p.mv = clamp((p.mv || 0) - 15, -100, 100); });
@@ -426,7 +427,7 @@
     if (owner) { ST.unhire(owner); owner.st = 'jobless'; owner.jl = C.day; owner.why.jobless = e; owner.rep = clamp(owner.rep - 20, -100, 100); }
     // The mill's money goes with whoever owned it: home to a local owner, else back to the company (S1.2-C, m-closed-cash).
     { const c = b.cash, oh = owner ? HH(owner) : null; if (c > 0 && oh) ST.mv('b', pl, 'h', oh, c, 'closed'); else if (c) ST.mv('b', pl, 'out', null, c, 'closed'); }
-    b.closed = C.day; ST.placesChanged(); ST.X.dbClose(pl); ST.kset(b, 'sw').sw = 0; ST.kset(b, 'cev').cev = e; ST.kset(b, 'union').union = 0; ST.kset(b, 'pay').pay = 1; pl.own = -1; T.flags.millClosed = e; T.live.map(P).forEach((p) => ST.mem(p, e, -3));
+    b.closed = C.day; ST.placesChanged(); ST.X.dbClose(pl); ST.kset(b, 'sw').sw = 0; ST.kset(b, 'cu').cu = []; ST.kset(b, 'cev').cev = e; ST.kset(b, 'union').union = 0; ST.kset(b, 'pay').pay = 1; pl.own = -1; T.flags.millClosed = e; T.live.map(P).forEach((p) => ST.mem(p, e, -3));
   }
   // Each year the mill stays shut, the paper counts what it has cost.
   function leanYear() {

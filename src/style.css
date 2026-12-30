@@ -1961,7 +1961,7 @@ body.lefty .cdeck .dctrl { flex-direction: row; }
 .mdcard .mdline i { flex: 1; min-width: 3px; border-radius: 2px; background: var(--ink-3); opacity: .7; }
 .mdcard .mdline i.hi { background: var(--ink-2); opacity: .9; }
 .mdcard .mdline i.lo { background: var(--loss); opacity: 1; min-height: 6px; }
-.sbody .strainwhy, .secret-card .strainwhy, .mdcard .strainwhy, .bodycard .strainwhy, .listcard .strainwhy, .nscard .strainwhy, .sickcard .strainwhy, .ladder .strainwhy { display: block; width: 100%; text-align: left; margin-top: var(--s-2); padding: 0; background: none; border: 0; color: var(--frog); font: 600 14px/20px var(--f-ui); }
+.board .strainwhy, .sbody .strainwhy, .secret-card .strainwhy, .mdcard .strainwhy, .bodycard .strainwhy, .listcard .strainwhy, .nscard .strainwhy, .sickcard .strainwhy, .ladder .strainwhy { display: block; width: 100%; text-align: left; margin-top: var(--s-2); padding: 0; background: none; border: 0; color: var(--frog); font: 600 14px/20px var(--f-ui); }
 /* S6-A: old talk on a person's Details (faded), and who a secret was told to (a chip under the Only you know card) */
 .erow.faded { opacity: .62; }
 .secret-card .chip.told { display: inline-block; margin: 6px 6px 0 0; font-size: 12px; color: var(--moon); border-color: rgba(255,255,255,.14); }
@@ -1998,6 +1998,10 @@ body.lefty .cdeck .dctrl { flex-direction: row; }
 /* The Body card on a person’s Now tab (S16-A): four short lines. */
 .bodycard { display: block; }
 .bodycard .ctext { margin: 0; }
+.boardn { display: flex; align-items: baseline; gap: var(--s-3); margin-bottom: var(--s-2); }
+.boardn b { font: 600 44px/48px var(--f-display); color: var(--gold); }
+.board .kv b { white-space: nowrap; }
+.boardn span { color: var(--ink-2); }
 .bodycard .ctext + .ctext, .bodycard .strainwhy + .ctext { margin-top: var(--s-2); }
 .noteboard { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
 .pin-card { position: relative; display: flex; flex-direction: column; gap: 6px; padding: var(--s-4) var(--s-3) var(--s-3); border-radius: 4px; background: rgba(242, 235, 214, .09); border: 1px solid rgba(242, 235, 214, .16); min-height: 92px; cursor: pointer; }

@@ -279,6 +279,16 @@
     bank: { roles: ['bank manager', 'teller', 'teller'] },
     paper: { roles: ['editor', 'reporter'] } // (S11-B, R80: the Ledger pays its own two, never the town: ST.townPaid)
   };
+  // Who the mill sells to (S22-A, D71). The mill makes paper and boxes. The simulation reads this: add only at the end.
+  // [the company (every one invented), what the mill makes for it, the first year it could sign, its last year in business].
+  D.MILLCUST = [['Tillbrook Shoes', 'shoe boxes', 1940, 1988], ['Corliss Cereal', 'cereal boxes', 1948, 2006], ['Ardley Soap', 'soap boxes', 1940, 1994], ['Penrow Toys', 'toy boxes', 1950, 2001], ['Marwick Mail Order', 'catalogs and mailing boxes', 1940, 1986],
+    ['Hollings Eggs', 'egg cartons', 1945, 2200], ['Sundell Seed', 'seed packets', 1940, 2200], ['Brantley School Supply', 'writing tablets', 1945, 2008], ['Kessing Appliance', 'boxes for stoves and washers', 1950, 1998], ['Olwen Tea', 'tea boxes', 1945, 2200],
+    ['Dellwood Frozen Dinners', 'frozen dinner boxes', 1958, 2015], ['Norvane Office Supply', 'file folders', 1955, 2017], ['Truelock Tools', 'boxes for nails and screws', 1940, 2200], ['Fennimore Records', 'record sleeves', 1955, 1989], ['Wexley Candy', 'candy boxes', 1945, 2200],
+    ['Quarrick Paint', 'paint cartons', 1945, 2004], ['Lindqvist Dairy', 'milk cartons', 1950, 1999], ['Pellam Pizza', 'pizza boxes', 1974, 2200], ['Starrow Video', 'tape boxes', 1982, 2007], ['Zentry Computers', 'computer boxes', 1985, 2013],
+    ['Homeward Pet Food', 'pet food boxes', 1988, 2200], ['Brisbee Coffee', 'coffee cups', 1992, 2200], ['Bexley Medical', 'boxes for bandages', 1970, 2200], ['Parcelhop', 'mailing boxes', 2000, 2200], ['Greenfold', 'boxes made from old boxes', 2007, 2200],
+    ['Otterly Meals', 'boxes for mailed dinners', 2013, 2200], ['Moss Hollow Seltzer', 'boxes for cans', 2015, 2200], ['Tansy Home Goods', 'boxes for lamps and dishes', 2008, 2200], ['Aldenbright Batteries', 'battery boxes', 2019, 2200], ['Fernhill Grocers', 'paper bags', 1950, 2200]];
+  // The mill's three lines, and the machine each one runs on.
+  D.MILLLINE = [['one', 'the cutter'], ['two', 'the press'], ['three', 'the folder']];
   // How each kind of place pays (S20-A, D11): 'w' every Friday (whatever is not here), 'b' every other Friday, 'm' on the last weekday of the month.
   D.PAY = { mill: 'b', bank: 'b', hall: 'b', police: 'b', clinic: 'b', library: 'b', paper: 'b', school: 'm', church: 'm' };
   // Things people care about (S20-B, D89): [how it is named at first, how it is named once it was somebody's ("his father's pocket
@@ -612,10 +622,10 @@
     const sub = {
       sport: 'title gtitle titlerun season gteam gseason rivalry injured champion offer coachfired buck bigbuck firstdeer countyrace llseason',
       council: 'vote election announce countyrace budget cuts cutback serviceloss petition recall bypassprop bypassbuilt named honored newstreet staked repaved boughtout pancake jubilee capsule',
-      work: 'layoffs millnotice millclosed millreopen millreprieve shortweeks fullweeks strike unionvote nplant nplantopen millshift recession recovery promoted retired lastshift passedover walkedoff opened closed tookover handover lastpayment expand dollaropen sideshop farmback fired',
+      work: 'lostcustomer newcustomer layoffs millnotice millclosed millreopen millreprieve shortweeks fullweeks strike unionvote nplant nplantopen millshift recession recovery promoted retired lastshift passedover walkedoff opened closed tookover handover lastpayment expand dollaropen sideshop farmback fired',
       money: 'tornout boughthome builthome sold foreclosed evicted boughtrent farmauction auction farmsold landsold herdsick herdsale gasprices bankbought pricewar chainbuy bigbox soldtruck benefit fundraiser estatesale',
       death: 'death funeral lastwitness',
-      health: 'crash hurt fell wander search found millaccident',
+      health: 'board crash hurt fell wander search found millaccident',
       split: 'divorce separated breakup calledoff reunited',
       date: 'dating engaged',
       wed: 'wedding engaged wedanniv',
