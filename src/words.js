@@ -2863,7 +2863,7 @@
       const e = m[1] > 0 ? T.ei[m[1]] : null, y = ST.year(m[2]), who = typeof m[3] === 'number' && m[3] >= 0 ? P(m[3]) : null;
       const one = (p) => ST.full(p); // (S3 review: the person, by name; once "The Potts woman")
       let t = '';
-      if (m[0] === 'heights') { const hy = ST.heightYears(l, m, true); if (hy) hts.push(hy); return; }
+      if (m[0] === 'heights') { const hy = ST.heightYears(l, m); if (hy) hts.push(hy); return; }
       else if (m[0] === 'death' && who) t = one(who) + ' died here, ' + y;
       else if (m[0] === 'killing' && who) t = one(who) + ' was killed here, ' + y;
       else if (m[0] === 'fire') t = 'A fire, ' + y + (e && e.x && e.x.saved ? '. The volunteers saved the house' : '');
@@ -2872,7 +2872,9 @@
       if (t) out.push({ t: t, ev: e ? e.i : -1, s: !!(e && e.x && e.x.s) });
     });
     const yr = (hy) => (hy.y0 === hy.y1 ? hy.y0 : hy.y0 + ' to ' + hy.y1);
-    if (hts.length) out.push({ t: 'Pencil marks on the kitchen doorframe: ' + (hts.length === 1 ? 'the ' + hts[0].ln + ' kids, ' + yr(hts[0]) : ST.list(hts.map((hy) => 'the ' + hy.ln + ' kids (' + yr(hy) + ')'))), ev: -1, s: false });
+    // (One family once, though a daughter who married started a second row for the same children's name.)
+    for (let i = hts.length - 1; i > 0; i--) { const j = hts.findIndex((o) => o.ln === hts[i].ln); if (j < i) { const a = hts[j], b = hts[i]; if (b.y0 > a.y1 + 1 || a.y0 > b.y1 + 1) { const f = a.y0 < b.y0; a.t = (f ? yr(a) + ' and ' + (b.t || yr(b)) : (b.t || yr(b)) + ' and ' + (a.t || yr(a))); } a.y0 = Math.min(a.y0, b.y0); a.y1 = Math.max(a.y1, b.y1); hts.splice(i, 1); } }
+    if (hts.length) out.push({ t: 'Pencil marks on the kitchen doorframe: ' + (hts.length === 1 ? 'the ' + hts[0].ln + ' kids, ' + (hts[0].t || yr(hts[0])) : ST.list(hts.map((hy) => 'the ' + hy.ln + ' kids (' + (hy.t || yr(hy)) + ')'))), ev: -1, s: false });
     return out;
   };
   W.houseFamilies = (l) => {
@@ -3647,7 +3649,7 @@
     bake: ['I’ll teach you to make a pie crust. Two afternoons.', 'Bread from scratch. Come hungry.', 'Learn my grandmother’s rolls.'], fish: ['Teach your kid to fish. I supply the worms.', 'Fly tying at my kitchen table.', 'Fishing lessons. Mostly you learn to wait.']
   };
   const RENTW = ['No loud dogs.', 'First and last month down.', 'Roof is new.', 'No smokers.', 'Pets fine, within reason.', 'Come look any evening.'];
-  W.truckAsk = (t, y) => Math.max(500, Math.round(13000 * Math.max(0.2, Math.min(1, t.c / 100)) * Math.max(0.1, 1 - (y - t.y) * 0.06) / 50) * 50);
+  W.truckAsk = (t, y) => Math.round(ST.vehWorth(t, y) / 50) * 50; // (what they sell for in town: sim17.js)
   W.notices = (now, days) => {
     const T = ST.T, y = ST.ymd(now.day).y, out = [], from = now.day - days, seen = {}, alive = (p) => p && !p.d && here(p) && !p.aw && ST.age(p, now.day) >= 18;
     for (let i = T.E.length - 1; i >= 0 && T.E[i].d >= from; i--) {

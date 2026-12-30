@@ -652,7 +652,8 @@
   const canHere = (ad) => { for (let i = 0; i < ad.length; i++) if (ad[i].can >= 100) return ad[i]; return null; };
   const millHand = (T, ad) => { const b = T.L[T.millId].biz; if (!b || b.closed || b.sw || b.stk || !b.shifts) return null; for (let i = 0; i < ad.length; i++) { const q = ad[i]; if (q.job && q.job.pl === T.millId && q.job.role !== 'owner' && age(q) < 62) return q; } return null; };
   ST.shortMonth = (h, ad, mo, mem) => {
-    const T = ST.T, C = ST.C, bills = mo.out + mo.heat + mo.fuel + mo.med + mo.bank; if (h.sav > bills * 3 || h.sav < -9000 || (h.sm !== undefined && C.day - h.sm < 720)) return;
+    // (Over 9,000 put by and nobody sits down to choose what to go without, however big the hospital's bill: one family had 60,000.)
+    const T = ST.T, C = ST.C, bills = mo.out + mo.heat + mo.fuel + mo.med + mo.bank; if (h.sav > 9000 || h.sav > bills * 3 || h.sav < -9000 || (h.sm !== undefined && C.day - h.sm < 720)) return;
     // Less in the bank than the month's bills. A home with somebody on the line at the mill, or with a coffee can in it, comes to the table
     // sooner, and while there is still something in the bank: there the extra shifts and the can are at hand. (S20-S21 review: in seven towns neither was ever chosen.)
     const k = canHere(ad) ? 2 : millHand(T, ad) ? 1 : 0; if (h.sav > bills * (k > 1 ? 3 : k ? 1.8 : 1) || (!k && mo.inc - mo.out > mo.out * 0.35 && h.sav > 0) || !ch((k > 1 ? 0.35 : k ? 0.12 : 0.035) * ST.shelfX(h) * (ST.TEST.short || 1))) return; // (a full shelf keeps most of them away: S21-B, D94)
@@ -797,14 +798,14 @@
   // goes by how they stood with the dead, what they need, and a hash. The money goes to the children away, or the county.
   ST.TODO.estatesale = (t) => {
     const T = ST.T, C = ST.C, p = P(t.p), h = T.H[t.h], A = ST.thingsBy(p.id), H = (a, b) => ST.hashK(T.seed, p.id, a, b, 'sale'), away = p.kids.map(P).filter((k) => k && !k.d && k.aw && !k.jail);
-    const lots = A.map((x) => ['th', D.THING[x.k][2], x.k === 'rifle' || x.k === 'deer' ? ['hunt'] : x.k === 'piano' ? ['piano'] : x.k === 'quilt' ? ['quilt'] : x.k === 'recipe' || x.k === 'skillet' ? ['bake'] : [], x]); const veh = ST.veh(h); if (veh) lots.push(['truck', 150 + Math.round(Math.max(0, veh.c) * 16), []]);
+    const lots = A.map((x) => ['th', D.THING[x.k][2], x.k === 'rifle' || x.k === 'deer' ? ['hunt'] : x.k === 'piano' ? ['piano'] : x.k === 'quilt' ? ['quilt'] : x.k === 'recipe' || x.k === 'skillet' ? ['bake'] : [], x]); const veh = ST.veh(h); if (veh) lots.push(['truck', ST.vehWorth(veh, C.y), []]);
     const o = Math.floor(H('goods', 0) * D.ESTATE.length); for (let i = 0; i < 3 && lots.length < 6; i++) lots.push(D.ESTATE[(o + i * 3) % D.ESTATE.length]);
     // Who comes: fourteen at most, the ones who knew them first.
     const L = []; for (let i = 0; i < T.live.length; i++) { const q = T.P[T.live[i]]; if (q.hh < 0 || q.jail || q.ill || q.out || C.day - q.b < 7670) continue; const s = T.H[q.hh].sav; if (s < 1500) continue; const r = q.r[p.id]; const v = (r ? r[0] * 0.6 + 12 : 0) + H('who', q.id) * 60; L.push([v, q]); }
     L.sort((a, b) => b[0] - a[0] || a[1].id - b[1].id); if (L.length > 14) L.length = 14;
     const it = [], got = {}; let sold = null;
     lots.forEach((x, n) => {
-      const amt = Math.max(2, Math.round(x[1] * (0.5 + H('amt', n) * 0.6))); let b = null, bv = -1e9;
+      const amt = Math.max(2, Math.round(x[1] * (x[0] === 'truck' ? 0.7 + H('amt', n) * 0.25 : 0.5 + H('amt', n) * 0.6))); let b = null, bv = -1e9;
       for (let i = 0; i < L.length; i++) { const q = L[i][1], qh = HH(q); if (!qh || qh.sav < amt * 3 + 500 || got[q.id] > 1) continue; let v = L[i][0] * 0.5 + H('want' + n, q.id) * 40 - (got[q.id] ? 25 : 0); for (let j = 0; j < x[2].length; j++) if (q.hb && q.hb[x[2][j]] > 15) v += 35;
         if (x[0] === 'truck') { const qt = ST.veh(qh); if (qt && (qt.c > 35 || qt.c > veh.c)) continue; v += qt ? 10 : 60; } if (x[0] === 'th' && mineN(T, q.id) >= MINE) continue; if (v > bv) { bv = v; b = q; } }
       if (!b) { if (x[0] === 'th' && !(x[3].k === 'piano' && pianoIn(x[3], T.L[t.pl]))) gone(x[3], -1, 'sale'); return; }
@@ -919,11 +920,14 @@
       const s = (t ? 0 : 1) + ST.hashK(T.seed, v.i, o.i, ST.C.day); if (s > bv && drivesIn(o)) { bv = s; b = o; }
     } return b;
   };
+  // What one is worth, in 1990 dollars like every sum: 9,000 new, a seventh less each year, and less the worse it runs. The town
+  // sells by it, and so does the card on the notice board (W.truckAsk).
+  ST.vehWorth = (v, y) => Math.max(200, Math.round(9000 * Math.pow(0.857, Math.max(0, y - v.y)) * (0.35 + 0.65 * Math.max(0, Math.min(100, v.c)) / 100) / 10) * 10);
   const sellTo = (h, o, v, price, why) => { const t = ST.veh(o); ST.mv('h', o, 'h', h, price, why); theirs(o, v, 3, null, seller(h, v)); if (t) vgone(t, t.c < 15 ? 's' : 't'); };
   // Sold to pay the bills: to somebody in town when there is somebody, else out of town. Gives the event what it needs.
   ST.sellTruck = (h, v) => {
-    const T = ST.T, x = ST.vehX(v), o = buyerOf(T, h, v, 1200); ST.kset(h, 'truck').truck = null;
-    if (o) { sellTo(h, o, v, 1200, 'soldtruck'); x.to = nameOn(o); } else { ST.mv('in', null, 'h', h, 1200, 'soldtruck'); vgone(v, 't'); } return x;
+    const T = ST.T, x = ST.vehX(v), price = Math.round(ST.vehWorth(v, ST.C.y) * 0.09) * 10, o = buyerOf(T, h, v, price); ST.kset(h, 'truck').truck = null; // (a tenth off: they need it sold)
+    if (o) { sellTo(h, o, v, price, 'soldtruck'); x.to = nameOn(o); } else { ST.mv('in', null, 'h', h, price, 'soldtruck'); vgone(v, 't'); } return x;
   };
   // Handed down: to p, from g. c: the event behind it, or 0; cw: a small one, remembered only for a while.
   const handDown = (v, p, g, c, cw) => {
@@ -942,7 +946,8 @@
   const passOn = (h, v, cw) => {
     const T = ST.T, p = v.c > 3 ? heirTo(T, h) : null, g = p ? giver(h, p, v) : null;
     if (g) { handDown(v, p, g, 0, cw()); return; }
-    if (v.c >= 20) { const price = 200 + Math.round(v.c) * 18, o = buyerOf(T, h, v, price); if (o) { sellTo(h, o, v, price, 'truck'); return; } }
+    if (v.c >= 20) { const price = ST.vehWorth(v, ST.C.y), o = buyerOf(T, h, v, price); if (o) { sellTo(h, o, v, price, 'truck'); return; } }
+    if (v.c >= 20 && ST.C.y - v.y < 8 && !h.gone && h.m.length) { ST.mv('in', null, 'h', h, Math.round(ST.vehWorth(v, ST.C.y) * 0.07) * 10, 'truck'); vgone(v, 't'); return; } // (nobody here for a good one: the dealer in Milford takes it, for less)
     if (v.c < 25 && ch(0.25) && blocks(h, v, -1)) return;
     vgone(v, v.c < 15 ? 's' : 't');
   };

@@ -675,7 +675,8 @@
   X.weekly = (p, a, wk) => {
     WK = wk || 1;
     if (!p.hb) X.seedPerson(p);
-    hobbies(p, a);
+    // (In play every other week, two weeks at once: S22 PREP.)
+    if (WK > 1) hobbies(p, a); else if ((((ST.C.day / 7) | 0) + p.id) & 1) { WK = 2; hobbies(p, a); WK = 1; }
     if (p.st === 'student') childhood(p, a);
     body(p, a);
     if (a >= 30 && p.kids.length) family(p, a);
@@ -990,7 +991,10 @@
   // How much of its normal trade a shop is doing this month (1 = normal), from local custom and from outside.
   X.trade = (pl) => {
     const T = ST.T, o = OUT[pl.k] != null ? OUT[pl.k] : 0.3, loc = T.spent && T.spent[pl.i] != null ? T.spent[pl.i] : 1;
-    const traffic = (T.flags.bypassOpen && ['diner', 'garage', 'motel', 'cafe', 'bar'].indexOf(pl.k) >= 0 ? 0.55 : 1) * (T.N && T.N.plant ? 1 : 0.93) * (pl.k === 'diner' || pl.k === 'bar' ? 1 - 0.055 * ST.WY(ST.C.y).smart : 1); // (the smartphone years: more evenings at home, S10-B, R69)
+    // (A place opened since the bypass was built counts on the town and not on the highway: before, whoever took on the bar or the
+    // diner after it was gone within the year, and the next one too, up to eleven closings in ten years. S22 PREP.)
+    const by = T.flags.bypassOpen, late = by && pl.biz.open && T.ei[by] && pl.biz.open > T.ei[by].d;
+    const traffic = (by && ['diner', 'garage', 'motel', 'cafe', 'bar'].indexOf(pl.k) >= 0 ? (late ? 0.8 : 0.55) : 1) * (T.N && T.N.plant ? 1 : 0.93) * (pl.k === 'diner' || pl.k === 'bar' ? 1 - 0.055 * ST.WY(ST.C.y).smart : 1); // (the smartphone years: more evenings at home, S10-B, R69)
     return (o * T.econ.x * traffic + (1 - o) * loc) * (pl.biz.pr || 100) / 100 * (T.flags.lock ? ST.lockTrade(T, pl) : 1);
   };
   // (S14-B, D64: an ordinary month's prices settle a little above or below 100 by how ambitious the owner is.)

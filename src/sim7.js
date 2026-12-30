@@ -669,6 +669,7 @@
     return (s && s.cd < 30 ? 0.9 : 1) * (l.br ? 1 - 0.03 * Math.min(4, l.br.length) : 1) /* (parts broken and left, S15-A) */ * (l.fl ? ST.floodF(l) : 1) * (d ? 1 - Math.min(0.3, d.off) : 1);
   };
   // Children growing up in a house leave pencil marks on a doorframe: one mark a family, with every child counted on it.
+  const bornLn = (p) => p.bn || p.ln;
   function heights(T) {
     for (let i = 0; i < T.H.length; i++) {
       const h = T.H[i]; if (h.gone || h.pl < 0 || h.tmp || !h.m.length) continue;
@@ -676,7 +677,7 @@
       for (let j = 0; j < h.m.length; j++) {
         const c = P(h.m[j]), a = age(c); if (a < 3 || a >= 16) continue;
         const mk = l.mk || (ST.kset(l, 'mk').mk = []);
-        let m = null; for (let n = 0; n < mk.length; n++) if (mk[n][0] === 'heights' && P(mk[n][3][0]) && P(mk[n][3][0]).ln === c.ln) { m = mk[n]; break; }
+        let m = null; for (let n = 0; n < mk.length; n++) if (mk[n][0] === 'heights' && P(mk[n][3][0]) && bornLn(P(mk[n][3][0])) === bornLn(c)) { m = mk[n]; break; } // (by the name they were born with: a daughter who married is still one of these children)
         if (!m) addMark(l, 'heights', -1, [c.id]);
         else if (m[3].indexOf(c.id) < 0 && m[3].length < 8) m[3].push(c.id);
       }
@@ -684,11 +685,10 @@
     }
   }
   // The years a family's marks cover: from the first child at 3 to the last at 15 or the day the family left.
-  // bn (the screens only): name the family by the first child's birth surname, not a married daughter's new one. The
-  // simulation's 'heightmarks' calls it without, so towns are unchanged (S3 final check).
-  ST.heightYears = (l, m, bn) => {
+  // The family is named by the first child's birth surname, not a married daughter's new one.
+  ST.heightYears = (l, m) => {
     const kids = m[3].map(P).filter((x) => x); if (!kids.length) return null;
-    const ln = bn ? kids[0].bn || kids[0].ln : kids[0].ln, ws = (l.wy || []).filter((w) => w[0] === ln), stay = ws.filter((w) => w[2] > 0).pop(), end = stay ? stay[2] : ST.T.day;
+    const ln = bornLn(kids[0]), ws = (l.wy || []).filter((w) => w[0] === ln), stay = ws.filter((w) => w[2] > 0).pop(), end = stay ? stay[2] : ST.T.day;
     // (S3 review: never before the family moved in, or before the house was built.)
     const st = ws.length ? ws[ws.length - 1][1] : -1, from = Math.max(st > 0 ? ST.year(st) : 0, l.b ? ST.year(l.b) : 0);
     let y0 = 1e9, y1 = 0; kids.forEach((c) => { y0 = Math.min(y0, ST.year(c.b) + 3); y1 = Math.max(y1, Math.min(ST.year(c.b) + 15, ST.year(end))); });

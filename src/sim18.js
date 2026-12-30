@@ -91,18 +91,17 @@
   };
   const seed = (T, p, day) => { aim(T, p, day, true); p.bd = [Math.round(A[0]), r1(A[1] < 85 ? 85 : A[1]), r1(A[2]), Math.round(A[3])]; };
   ST.hook('week', (p) => {
-    const T = ST.T, day = ST.C.day; let k = 1;
-    if (ST.coarse) { k = ST.C.far ? 8 : 4; if ((((day / 7) | 0) + p.id) % k !== 0) return; } // (weeks at once)
+    const T = ST.T, day = ST.C.day, k = !ST.coarse ? 2 : ST.C.far ? 8 : 4; if ((((day / 7) | 0) + p.id) % k !== 0) return; // (weeks at once: two in play, S22 PREP)
     if (p.d || p.aw || p.jail) return;
     const b = p.bd; if (b === null) { seed(T, p, day); return; }
     aim(T, p, day, false);
     // A turn just come: what they weighed that day is kept, for "up 14 lb since the layoff". Gone after three years.
     if (turn > 0 && b[6] !== turn) { const e = T.ei[turn]; if (e && day - e.d < 60) { b[4] = e.d; b[5] = b[1]; b[6] = turn; } }
     if (b.length > 4 && day - b[4] > TURNDAYS) b.length = 4;
-    b[0] = Math.round(b[0] + (A[0] - b[0]) * (k === 1 ? 0.35 : 1));
+    b[0] = Math.round(b[0] + (A[0] - b[0]) * (k === 2 ? 0.58 : 1));
     b[1] = r1(b[1] + (A[1] - b[1]) * 0.022 * k); if (b[1] < 85) b[1] = 85; else if (b[1] > 480) b[1] = 480;
     b[2] = r1(b[2] + (A[2] - b[2]) * 0.03 * k);
-    b[3] = Math.round(b[3] + (A[3] - b[3]) * (k === 1 ? 0.35 : 1));
+    b[3] = Math.round(b[3] + (A[3] - b[3]) * (k === 2 ? 0.58 : 1));
   });
   // The dead and the ones who left carry no body (it starts again from their age if they come home).
   ST.hook('die', (p) => { p.bd = null; });
