@@ -530,7 +530,7 @@
       const lic = T.ei[p.drv] && T.ei[p.drv].k === 'license' ? p.drv : p.bEv != null ? p.bEv : -1;
       if (!(lic > 0 && T.ei[lic]) || ST.remembers(p, 'fender') >= 0) return; // a wreck needs a story to hang on
       const e = ev('fender', [p.id].concat(whose ? [whose.id] : []), { m: 2, c: [lic], h: 16 + ri(6), x: { w: pick(['the ditch on the county road', 'the Hendersons’ mailbox', 'the light pole by the school', 'a fence post out by the farms', 'the side of the grocery']) }, f: -1 });
-      if (h) { ST.mv('h', h, 'out', null, 300 + ri(6) * 100, 'wreck'); ST.vehHit(h, p, e, 1, ST.T.ei[e].x.w, 12, 5); h.m.forEach((id) => { if (id !== p.id) ST.mem(P(id), e, 1); }); }
+      if (h) { const amt = 300 + ri(6) * 100; ST.toBay(ST.vehHit(h, p, e, 1, ST.T.ei[e].x.w, 12, 5), h, e, 1, amt, 6); h.m.forEach((id) => { if (id !== p.id) ST.mem(P(id), e, 1); }); }
       if (whose) ST.bump1(whose, p, -3, -6);
     }
   }
@@ -1008,7 +1008,10 @@
     const ours = out.kids.map(P).filter((c) => here(c) && c.hh === h.i && age(c) < 18 && c.pa.indexOf(keep.id) >= 0);
     const home = ST.vacantHome(out, h.sav * 0.35), par = out.pa.map((id) => (id >= 0 ? P(id) : null)).filter((x) => x && here(x) && x.hh !== h.i && HH(x))[0];
     const take = ours.length && (home || par) && whyText === 'after the divorce' && fitness(out, keep) > fitness(keep, keep) ? ours : [];
-    if (home) { const nh = ST.mkHH([out].concat(mine, take), home); ST.mv('h', h, 'h', nh, Math.round(h.sav * 0.35), 'split'); ST.mvSet('h', h, Math.round(h.sav), 'round'); }
+    // With no children along, some start out at the motel (S22-C, D78, sim16.js): a room by the week until there is a house.
+    const inn = mine.length || take.length ? null : ST.roomFor(ST.T, out, !!(home || par));
+    if (inn) { const nh = ST.mkHH([out], inn); ST.mv('h', h, 'h', nh, Math.round(h.sav * 0.35), 'split'); ST.mvSet('h', h, Math.round(h.sav), 'round'); ST.roomIn(nh, inn, whyText === 'separated' ? 'apart' : 'divorce', e); }
+    else if (home) { const nh = ST.mkHH([out].concat(mine, take), home); ST.mv('h', h, 'h', nh, Math.round(h.sav * 0.35), 'split'); ST.mvSet('h', h, Math.round(h.sav), 'round'); }
     else if (par) { const ph = HH(par); ST.joinHH(out, ph); mine.concat(take).forEach((c) => ST.joinHH(c, ph)); ph.ten += 8; }
     else { const le = ST.leave1(out, whyText, [e], 2); mine.forEach((c) => { c.aw = ST.C.day; c.awWhy = whyText; c.awEv = le; h.m = h.m.filter((x) => x !== c.id); c.hh = -1; if (c.dt >= 0) { P(c.dt).dt = -1; c.dt = -1; } }); ST.movedMore(le, mine.length); ST.relive(); }
     h.ten = Math.max(5, h.ten - 20);
@@ -1163,9 +1166,11 @@
     // A town needs its grocery, its diner and its bar before it needs a florist.
     const need = ['grocery', 'diner', 'bar', 'hardware', 'garage'].filter((k) => !have[k] && !beat(T, k));
     let type = need.length ? need[0] : opts[ri(Math.min(opts.length, 5))];
+    // (Until S22-C no town ever had a motel: it stood tenth in a list only the first five of were ever picked from. A town on a highway has one.)
+    const inn = !need.length && !have.motel && ch(ST.motelFor(T));
     const lastK = p.last && T.L[p.last.pl] ? T.L[p.last.pl].k : '';
     if (D.NEWBIZ.indexOf(lastK) >= 0 && !have[lastK] && !beat(T, lastK) && !(ST.C.y < D.BIZFROM[lastK])) type = lastK; // their old line of work, if it is a Main St one
-    else if (!need.length && !have.trades && ch(ST.tradesFor(p))) type = 'trades'; else if (!need.length && !have.groomer && ST.C.y >= D.BIZFROM.groomer && ch(ST.groomFor(p))) type = 'groomer'; else if (!need.length && !have.vet && ST.C.y >= D.BIZFROM.vet && ch(ST.vetFor(p))) type = 'vet'; // (S18-A, D59; the vet: S18-B, D50) (trades: somebody good with their hands: S15-B, D82, sim17.js)
+    else if (inn) type = 'motel'; else if (!need.length && !have.trades && ch(ST.tradesFor(p))) type = 'trades'; else if (!need.length && !have.groomer && ST.C.y >= D.BIZFROM.groomer && ch(ST.groomFor(p))) type = 'groomer'; else if (!need.length && !have.vet && ST.C.y >= D.BIZFROM.vet && ch(ST.vetFor(p))) type = 'vet'; // (S18-A, D59; the vet: S18-B, D50) (trades: somebody good with their hands: S15-B, D82, sim17.js)
     const put = Math.round(Math.min(START, h.sav * 0.7 * share)), sk = kid ? null : ST.stake(p, h, put); ST.mv('h', h, 'out', null, put - (sk ? sk.amt : 0), 'newshop');
     // (What it came of: losing a job; the town's last one of its kind closing; the trade learned in the job before; or the
     // closing that left this storefront empty.)
@@ -1304,7 +1309,7 @@
     if (main && !T.flags.stoplight && !T.council.issues.some((i) => i.k === 'stoplight')) ST.raise('stoplight', e);
     ST.wreckHurt(p, e); if (other) ST.wreckHurt(other, e); // what it did to whoever lived (S16-B, D4)
     ST.spotMark(e); // the spot keeps count, and may get a name (S11-A, R79)
-    if (veh) ST.vehTotal(h, veh, e, !!(T.ei[e].x.died || T.ei[e].x.dead != null));
+    if (veh) { ST.vehTotal(h, veh, e, !!(T.ei[e].x.died || T.ei[e].x.dead != null)); if (!veh.at) ST.toBay(veh, h, e, 0, 400 + ri(10) * 100, 10 + ri(16)); } // (what is left of it goes to the garage: S22-C, D80)
     return e;
   };
   function trouble(p, a) {

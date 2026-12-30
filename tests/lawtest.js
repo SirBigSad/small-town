@@ -189,6 +189,8 @@ const LAWTEST = {
   'm-move-why': (ST, T) => { const e = first(T.E, (x) => (x.k === 'left' || x.k === 'arrived') && x.w.length && x.d > T.day - 3650, 'a move'); e.x.rs = 'nope'; },
   'census-n': (ST, T) => { const r = T.cen[T.cen.length - 1]; r.n += 400; r.age[5] += 400; },
   'k-job': (ST, T) => { const p = first(live(T), (x) => ST.age(x, T.day) > 30, 'grown-up'), k = first(live(T), (x) => x !== p && ST.age(x, T.day) < 14, 'child'); p.kw = [[k.id, 'drink', -1, T.day, 0]]; },
+  'p-register': (ST, T) => { const l = first(T.L, (x) => x.k === 'garage' && x.biz && !x.biz.closed, 'garage'); ST.kset(l.biz, 'reg').reg = [[T.day - 5, 1, 'fair', 3, -1]]; },
+  'p-bays': (ST, T) => { const l = first(T.L, (x) => x.k === 'garage' && x.biz && !x.biz.closed, 'garage'); ST.kset(l.biz, 'bay').bay = [[T.V[0].i, T.day - 5, 0, T.day + 3, -1, 200, 5, 0], [T.V[0].i, T.day - 5, 0, T.day + 3, -1, 200, 5, 0]]; },
   'p-checks': (ST, T) => { const l = first(T.L, (x) => x.k === 'grocery' && x.biz && !x.biz.closed, 'grocery'); ST.kset(l.biz, 'bc').bc = [[T.live[0], 40, T.day - 5, 0, T.foundEv]]; },
   'p-mill': (ST, T) => { const b = T.L[T.millId].biz; if (!b.cu.length) b.cu.push([0, 0.3, T.day + 900, -1]); b.cu.push(b.cu[0].slice()); },
   'p-cars': (ST, T) => { const h = T.H.filter((x) => !x.gone && x.truck); h[1].truck = { v: h[0].truck.v }; },

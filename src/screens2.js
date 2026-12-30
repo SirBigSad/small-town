@@ -220,9 +220,9 @@
     // A small claim (S18-C): two neighbors and a judge, no police, no jury, no jail.
     if (c.k === 'claim') {
       const x = e ? e.x : {}, v = c.vev ? T.ei[c.vev] : null, why = e && T.ei[(e.c || [])[0]];
-      return head('Small claims · ' + ST.year(c.d), 'Over a dog', null, true) + (why ? '<div class="card tight">' + erow(why, now, true) + '</div>' : '')
+      return head('Small claims · ' + ST.year(c.d), x.why === 'wreck' ? 'Over a wreck' : 'Over a dog', null, true) + (why ? '<div class="card tight">' + erow(why, now, true) + '</div>' : '')
         + '<div class="card">' + kv('Asked for', ST.cash(c.amt, c.d) + (x.why === 'hens' ? ', for the hens' : ', for the doctor')) + kv('Who asked', nm(c.v)) + kv('Of whom', nm(c.def)) + kv('Heard', c.st === 'filed' ? 'Not yet. A month or two' : v ? ST.dateStr(v.d) + ', in Cedar Ridge' : 'Never. It was dropped') + (v ? kv('The judge said', c.verdict ? 'Pay it' : 'Nothing is owed') : '') + '</div>'
-        + '<div class="list">' + (e ? erow(e, now, true) : '') + (v && ST.visible(v, now) ? erow(v, now, true) : '') + '</div><p class="hint">Small claims is only ever about money. Nobody goes to jail over it.</p>';
+        + '<div class="list">' + (e ? erow(e, now, true) : '') + (v && ST.visible(v, now) ? erow(v, now, true) : '') + '</div>' + (c.wit || []).map((w) => { const q = P(w[0]), we = T.E.find((y) => y.k === 'witness' && y.x.cs === c.i); return q && we && ST.visible(we, now) ? shead('Witness') + '<div class="list">' + prow(q, null, 'Fixed it, and knows what the cab smelled of') + '</div>' : ''; }).join('') + '<p class="hint">Small claims is only ever about money. Nobody goes to jail over it.</p>';
     }
     let h = head('Case · ' + ST.year(c.d), ST.CASEWORD[c.k].replace(/^./, (x) => x.toUpperCase()) + (c.pl != null && T.L[c.pl] ? ' at ' + ST.plName(T.L[c.pl]) : ''), null, true);
     if (e) h += '<div class="card tight">' + erow(e, now, true) + '</div>';
@@ -1069,7 +1069,7 @@
     let h = LOOK.topbar({ back: true, eye: 'A picture', title: esc(o ? W().photoTitle(o) : 'A picture') });
     if (!o) return h + '<div class="note">This one is gone. Nobody kept it.</div>';
     const at = W().photoAt(o), by = o.by >= 0 ? P(o.by) : null;
-    h += '<div class="card phbig"><p class="ctext">' + ST.dateStr(o.d) + '. ' + (by ? 'Taken by ' + UI.linked(UI.LINK.p(by.id)) + '.' : 'Nobody wrote down who took it.') + '</p><div class="phgrid">'
+    h += '<div class="card phbig"><p class="ctext">' + ST.dateStr(o.d) + '. ' + (by ? 'Taken by ' + UI.linked(UI.LINK.p(by.id)) + ST.fullS(by).slice(ST.full(by).length) : 'Nobody wrote down who took it.') + '</p><div class="phgrid">'
       + o.who.map((id) => { const p = P(id), a = Math.floor((o.d + 1 - p.b) / 365.25); /* (a birthday can fall a few hours short of the year) */ return '<button type="button" class="phone1' + (p.d ? ' late' : '') + '" data-act="person" data-arg="' + id + '" aria-label="' + esc(ST.full(p)) + '">' + (ST.Faces ? ST.Faces.svg(p, 72, { day: o.d, wear: W().photoWear(o, id) }) : '') + '<b>' + esc(ST.full(p)) + '</b><small class="num">' + (a >= 1 ? ST.ageW(p, a, o.d + 1) + ' then' : 'A baby then') + '</small><small>' + esc(W().whereNow(p)) + '</small></button>'; }).join('') + '</div></div>';
     h += '<div class="list boxed">' + (at.act ? LOOK.row({ act: at.act, arg: at.arg, icon: 'home', title: esc(at.t) }) : LOOK.row({ act: 'event', arg: o.lost && T.ei[o.lost] ? o.lost : o.ev, icon: 'home', title: esc(at.t) })) + (e ? LOOK.row({ act: 'event', arg: e.i, icon: 'news', title: 'What happened that day', sub: esc(ST.dateStr(o.d)) }) : '') + '</div>';
     return h;

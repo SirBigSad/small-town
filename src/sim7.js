@@ -551,7 +551,7 @@
   // through. Returns true if they left for college.
   ST.collegeGo = (p, h, e, pr) => {
     const cost = 16000, pay = h && h.sav > 0 ? Math.round(Math.min(h.sav * 0.3, cost)) : 0, loan = cost - pay;
-    const ok = loan > 0 ? X.bankAsk(p, loan, 'college', e) : true, no = X.denied;
+    const ok = loan > 0 ? X.bankAsk(p, loan, 'college', e) : true, no = loan > 0 ? X.denied : -1; // (with no loan asked for, it was still whoever the bank turned down last: a reopened town cited nothing, S22-C)
     if (!ok && ch(0.5)) return false;
     if (pay) ST.mv('h', h, 'out', null, pay, 'college');
     const le = ST.leave1(p, 'college', [e].concat(no > 0 ? [no] : [], pr > 0 ? [pr] : []), 1, 1380 + ri(60)); // (pr: a parent's regret, S7-A)

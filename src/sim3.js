@@ -133,7 +133,7 @@
         const feel = (p, f) => { if (!p) return; const m = (p.mem || []).find((x) => x[0] === d); if (m) m[1] = f; else ST.mem(p, d, f); };
         fam.forEach((id) => feel(P(id), -2)); if (kin && (where === 'kin' || where === 'joined')) feel(kin, 1);
         if (stay) { back.push(h.i); ST.todo(C.day + 120 + ri(121), 'rebuild', Object.assign({ h: h.i, l: l.i, ev: d }, stay)); }
-        else if (where === 'house' || where === 'motel') { ST.kset(h, 'tmp').tmp = 1; h.own = 0; back.push(h.i); ST.todo(C.day + 120 + ri(121), 'rebuild', { h: h.i, l: l.i, ev: d }); }
+        else if (where === 'house' || where === 'motel') { ST.kset(h, 'tmp').tmp = 1; h.own = 0; back.push(h.i); ST.todo(C.day + 120 + ri(121), 'rebuild', { h: h.i, l: l.i, ev: d }); if (where === 'motel') ST.roomIn(h, motel, 'fire', d); }
       });
       if (!h1 && !l.hh.length) { ST.lotIs(l, 'lot'); l.own = -1; l.b = 0; l.v = 0; ST.kdel(l, 'sale'); ST.kdel(l, 'sold'); ST.kset(l, 'ruin').ruin = { d: C.day, ev: e }; if (back.length) l.ruin.h = back; ST.nickLot(l, T.ei[e].k === 'tornado' ? 'storm' : 'burned'); ST.placesChanged(); }
     } else if (l.biz) {

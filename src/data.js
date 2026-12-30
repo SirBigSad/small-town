@@ -185,7 +185,7 @@
     cafe: { label: 'coffee shop', cap: 2, up: 500, roles: ['barista', 'barista'], fixed: ['The Daily Grind', 'Creek Coffee'] },
     feed: { label: 'feed store', cap: 2, up: 700, roles: ['clerk', 'loader'], own: (n) => n + ' Feed & Seed' },
     pharmacy: { label: 'pharmacy', cap: 2, up: 900, roles: ['pharmacy tech', 'clerk'], own: (n) => n + ' Drug' },
-    motel: { label: 'motel', cap: 2, up: 800, roles: ['desk clerk', 'housekeeper'], fixed: ['The Creekside Inn', 'Starlite Motel'] },
+    motel: { label: 'motel', cap: 2, up: 800, roles: ['desk clerk', 'housekeeper'], fixed: ['The Creekside Inn', 'The Starlite Motel'] },
     dollar: { label: 'dollar store', cap: 3, up: 1200, roles: ['cashier', 'stocker', 'cashier'], fixed: ['Dollar Barn'] },
     trades: { label: 'plumbing and heating shop', cap: 2, up: 500, roles: ['plumber', 'roofer'], own: (n) => n + ' Plumbing & Heating' }, // (S15-B, D82: who fixes the town's houses, sim17.js)
     groomer: { label: 'dog groomer', cap: 1, up: 350, roles: ['groomer'], fixed: ['The Wash Tub', 'Wag & Wash', 'Clean Paws'] }, // (S18-A, D59: only from 2008, D.BIZFROM)
@@ -224,6 +224,11 @@
   D.INSPECT = { diner: 1, cafe: 1, bakery: 1, pizza: 1, grocery: 1, bar: 1, alley: 1 };
   // The parts of a house (S15-A, D81): [name, shortest and longest life in years, what a new one costs (sim dollars), how much
   // of the house's condition hangs on it, the skill that fixes it]. The order is the order of l.pt (sim17.js).
+  // The motel's register (D78) and the garage's bays (D80), S22-C, sim16.js. What brought a guest; the parts that come from Milford; and
+  // which of them each kind of trouble needs (places in D.BAYPART), by a wreck, into something, hail, an axle, and one that just quit.
+  D.GUESTS = { fair: 'in for the fair', hunt: 'deer hunters', insp: 'the county inspector', hail: 'the hail adjuster', crew: 'a roofing crew', kin: 'family from out of town', reun: 'back for the reunion', road: 'off the highway' };
+  D.BAYPART = ['a radiator', 'a front fender', 'a windshield', 'a water pump', 'an axle', 'a transmission', 'a starter', 'an alternator', 'a tie rod', 'a headlight', 'a hood', 'a fuel pump'];
+  D.BAYKIND = [[0, 1, 2, 10, 8], [1, 9, 0], [2, 10], [4, 8], [3, 5, 6, 7, 11, 0]];
   D.PARTS = [['roof', 20, 25, 2400, 20, 'wood'], ['furnace', 18, 25, 1400, 14, 'engine'], ['wiring', 40, 60, 1800, 14, 'engine'], ['plumbing', 40, 60, 1600, 14, 'engine'],
     ['paint', 7, 10, 600, 16, 'wood'], ['porch', 25, 35, 900, 10, 'wood'], ['windows', 30, 40, 1100, 12, 'wood']];
   // Where the crews come from after a storm (S15-B, D96).

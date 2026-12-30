@@ -367,12 +367,12 @@
   };
   // A secret seen: the witness hears it as the first to know it outside, and 'seen' (Only you know). at: 'lover' (the
   // truck behind the lover's place), 'bar', 'bank', 'clinic'.
-  const AT = { lover: 21, bar: 15, bank: 11, clinic: 10 };
+  const AT = { lover: 21, motel: 21, bar: 15, bank: 11, clinic: 10 };
   const sawIt = (T, p, r, tl, at, cz, x0) => {
     if (!r || r.pub || tl == null || tl < 0) return -1;
     const w = watcher(T, tl, AT[at], skipOf(T, r.ab.concat([p.id])));
     if (!w || r.kn[w[0].id] != null) return -1;
-    const q = w[0], h = HH(p), drv = h && h.truck && ST.drives(p);
+    const q = w[0], h = HH(p), drv = h && h.truck && ST.drives(p) && !ST.inBay(ST.veh(h));
     const x = Object.assign({ s: 1, r: r.i, k: r.k, at: at, pl: tl, sl: w[1] }, x0 || {});
     if (drv) Object.assign(x, ST.vehX(ST.veh(h))); else x.walk = 1;
     const e = ev('seen', [q.id, p.id], { m: r.k === 'affair' || !ST.coarse ? 2 : 1, p: tl, h: AT[at], c: cz, x: x, f: 0 });
@@ -388,7 +388,8 @@
         const o = T.P[p.afr]; if (!o || !here(o) || o.aw || o.jail || !ch(0.15)) continue;
         const oh = HH(o); if (!oh || oh.pl < 0) continue;
         const r = affairTalk(T, p, o), ae = T.ei[r.ev] ? r.ev : ST.affairEv(p, o);
-        const e = sawIt(T, p, r, oh.pl, 'lover', [ae], { ln: o.ln, o: o.id });
+        const mo = ST.motelLot(T), at = mo && ch(0.3); // (three times in ten the truck is behind the motel: S22-C, D78)
+        const e = sawIt(T, p, r, at ? mo.i : oh.pl, at ? 'motel' : 'lover', [ae], { ln: o.ln, o: o.id });
         // A husband or wife who was lied to: the one who saw it tells them, half the time (R21's later proof).
         if (e >= 0 && p.sp >= 0) { const s = T.P[p.sp]; if (s && here(s) && r.no && r.no[s.id] && ch(0.5)) ST.faceIt(s, r, r.kn[s.id] != null ? r.kn[s.id] : 0, T.ei[e].w[0]); }
         continue;

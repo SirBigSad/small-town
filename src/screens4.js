@@ -318,7 +318,7 @@
   const booksTab = (A, l) => { const b = UI.booksCard(A, l); return (b || '<div class="note">Nothing in the books yet. The month is written up once a month.</div>') + UI.tabCard(A, l) + UI.PL.business(A, l); };
   const storyTab = (A, l) => { const s = UI.yearCard(A, l, ST.ymd(A.now().day).y - 1) + UI.lifeCard(A, l) + UI.buildingCard(A, l) + UI.PL.wall(l) + UI.placeMore(A, l) + UI.PL.happened(A, l); return (s || '<div class="note">Nothing much has happened here yet.</div>') + btn('history', l.i, 'wide', ST.LOOK.icon('clock', 'sm') + 'The whole story of this place'); };
   // The board by the door (S11-B) hangs at the grocery and the feed store.
-  const dayTab = (A, l) => UI.PL.now(A, l) + UI.payCard(A, l) + UI.waitCard(A, l) + UI.hoursCard(A, l) + UI.checksCard(A, l) + UI.rulesCard(A, l) + UI.windowCard(A, l) + UI.tillCard(A, l) + (l.k === 'grocery' || l.k === 'feed' ? UI.board(A, l) : '') + (UI.wantedCard ? UI.wantedCard(A, l.i) : '');
+  const dayTab = (A, l) => UI.PL.now(A, l) + UI.payCard(A, l) + UI.waitCard(A, l) + UI.hoursCard(A, l) + UI.checksCard(A, l) + UI.regCard(A, l) + UI.bayCard(A, l) + UI.rulesCard(A, l) + UI.windowCard(A, l) + UI.tillCard(A, l) + (l.k === 'grocery' || l.k === 'feed' ? UI.board(A, l) : '') + (UI.wantedCard ? UI.wantedCard(A, l.i) : '');
   // The building, the score in the window, what is on the owner's mind, and the year in the owner's words (S19-B, D69, D70, D75).
   UI.buildingCard = (A, l) => {
     const L = W.building(l), s = W.signOf(l); if (!L.length) return ''; return ST.LOOK.label('The building') + '<div class="card">' + (s ? '<div class="ctitle neon">' + esc(s.a) + '<i>' + esc(s.x) + '</i>' + esc(s.b) + '</div><p class="ctext">' + esc('The sign has read “' + s.t + '” since ' + s.since + '.') + '</p>' : '') + L.map((x) => (x.ev >= 0 ? btn('event', x.ev, 'kv', '<span>' + esc(x.n) + '</span><b>' + esc(x.t) + '</b>', x.n + ': what happened') : kv(esc(x.n), esc(x.t)))).join('') + '</div>';
@@ -333,6 +333,18 @@
   UI.checksCard = (A, l) => {
     const L = W.checkList(l, A.now()); if (!L.length) return '';
     return ST.LOOK.label('By the register') + '<div class="card"><div class="ctitle">We do not accept checks from:</div>' + L.map((x) => btn('event', x.ev, 'kv', '<span>' + esc(x.t) + (x.paid ? '<br><span class="muted">' + esc(x.paid) + '</span>' : '') + '</span><b>' + esc(x.n) + '</b>', x.t + ': the check that came back')).join('') + '<p class="hint" style="padding:0">A name comes down a year after the check is made good.</p></div>';
+  };
+  // The register of the motel (S22-C, D78): who lives there by the week, who has been through, and what the night clerk never wrote down.
+  UI.regCard = (A, l) => {
+    const o = W.register(l, A.now()); if (!o) return ''; const n = UI.lim(A, 8);
+    return (o.room.length ? ST.LOOK.label('Staying by the week') + '<div class="list boxed">' + o.room.map((r) => ST.LOOK.row({ act: 'person', arg: r.id, face: ST.LOOK.face(P(r.id), 40, { ring: false }), title: 'Room ' + r.rm + ': ' + esc(ST.full(P(r.id))), sub: esc(r.t) })).join('') + '</div>' : '')
+      + o.back.map((r) => '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(r.t) + '</p>' + btn('person', r.id, 'strainwhy', 'Whose it is') + '<p class="hint" style="padding:0">' + esc(P(r.q).fn) + ' works the desk and saw it. It isn’t in the register.</p></div>').join('')
+      + ST.LOOK.label('The register') + (o.book.length ? '<div class="card">' + o.book.slice(0, n).map((r) => { const t = '<span>' + esc(r.t) + '<br><span class="muted">' + esc(r.sub) + '</span></span><b>' + esc(r.rm) + '</b>'; return r.ev > 0 ? btn('event', r.ev, 'kv', t, r.t + ': what brought them') : '<div class="kv">' + t + '</div>'; }).join('') + '</div>' + UI.moreBtn(A, o.book.length, 8) : '<div class="note">Nobody has signed in yet.</div>');
+  };
+  // The bays of the garage (S22-C, D80): what is up on the lift, and what it is waiting on.
+  UI.bayCard = (A, l) => {
+    if (l.k !== 'garage' || !l.biz || l.biz.closed) return ''; const L = W.bays(l, A.now());
+    return ST.LOOK.label('In the bays', L.length || null) + (L.length ? '<div class="card">' + L.map((r) => { const t = '<span>' + esc(r.t) + '<br><span class="muted">' + esc(r.sub) + '</span></span><b>' + esc(r.due) + '</b>'; return r.v ? btn('vehicle', r.v.i, 'kv', t, r.t) : '<div class="kv">' + t + '</div>'; }).join('') + '</div>' : '<div class="note">The bays are empty. Somebody is sweeping.</div>');
   };
   // The rules of a bar, each with the night it came of, and the jar for one of its own (S19-C, D66).
   UI.rulesCard = (A, l) => {
@@ -399,6 +411,7 @@
     W.use(A); const T = ST.T, LOOK = ST.LOOK, v = ST.vehAt(+A.V.arg); if (!v) return LOOK.topbar({ back: true, eye: 'Cars and trucks', title: 'Gone' }) + '<div class="note">Long gone. Nobody remembers where it went.</div>';
     const hits = W.vehHits(v), run = W.vehRun(v), h0 = T.H[v.own[v.own.length - 1][0]], l = v.at && v.at[0] === 'b' ? T.L[v.at[2]] : null;
     let h = LOOK.topbar({ back: true, eye: cap(ST.D.COLORS[v.col]) + ' · ' + v.y, title: 'The ' + ST.yrMk(v) }) + '<div class="card">' + UI.vehPic(v) + '<p class="ctext ink">' + esc(W.vehSum(v)) + '</p>' + kv(v.at ? 'On the clock' : 'On the clock now', 'About ' + ST.num(Math.max(1, Math.round(v.mi / 1000)) * 1000) + ' miles') + (run ? kv('How it runs', run) : '') + '</div>';
+    { const r = W.inBay(v, A.now()), g = r && T.L.find((x) => x.k === 'garage' && x.biz && !x.biz.closed); if (g) h += btn('place', g.i, 'wide', LOOK.icon('home', 'sm') + 'In a bay at ' + esc(ST.plName(g)) + ' since ' + esc(ST.dateStr(r[1]).split(',')[0])); }
     h += l ? btn('place', l.i, 'wide', LOOK.icon('home', 'sm') + 'The house it sits behind') : !v.at && !h0.gone ? btn('hh', h0.i, 'wide', LOOK.icon('home', 'sm') + 'The ' + esc(ST.hhName(h0)) + ' household') : '';
     if (hits.length) h += LOOK.label('What it has been through', hits.length) + '<div class="card">' + hits.map((x) => '<div class="kv"><span>' + (x.ev > 0 ? btn('event', x.ev, 'nm', esc(x.t)) : esc(x.t)) + '</span><b>' + x.y + '</b></div>').join('') + '</div>';
     return h + LOOK.label('Who has had it') + (v.own.length > 5 && v.own[1][4] !== v.own[0][3] ? '<p class="hint">Others had it between the first name and the second.</p>' : '') + '<div class="list boxed">' + v.own.map((r, n) => (P(r[3]) ? LOOK.row({ act: 'person', arg: r[3], face: LOOK.face(P(r[3]), 40, { ring: false }), title: esc(ST.full(P(r[3]))), sub: esc(W.vehOwner(v, n)) }) : '')).join('') + '</div>';

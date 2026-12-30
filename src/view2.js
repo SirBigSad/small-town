@@ -188,7 +188,7 @@
   Object.assign(CAT, { vetbill: 'money', lostdog: 'family', founddog: 'family', tstorm: 'weather', fourth: 'town' });
   // Bad blood over a dog, the shelter in Milford, the officer and the town dog (S18-C, D55, D56).
   ST.acoW = (d) => (ST.year(d) < 1980 ? 'dog warden' : 'animal control officer');
-  const overW = (x) => (x.why === 'hens' ? 'the hens' : 'the dog bite'), nnW = (x) => list(x.nn.map((r) => r[0]));
+  const overW = (x) => (x.why === 'hens' ? 'the hens' : x.why === 'wreck' ? 'the wreck' : 'the dog bite'), nnW = (x) => list(x.nn.map((r) => r[0]));
   Object.assign(TXT, {
     dogbite: (e, F) => {
       const x = e.x || {}, o = F.p(e.w[0]) + '’s dog' + (x.n ? ', ' + x.n + ',' : ''), k = P(e.w[1]), him = k ? ST.pro(k, 'him') : 'them';
@@ -573,7 +573,7 @@
   // Stage S6-B (R24, R25, R22, R29, D85): a truck seen, witnesses and alibis, leaning on someone, an officer's favour, a hedge.
   // "a red ’09 Ford" (x.col, x.y, x.mk on a 'seen' event).
   ST.truckW = (x) => (x && x.mk != null ? (ST.D.COLORS[x.col] || '') + (x.y ? ' ’' + String(x.y).slice(2) : '') + ' ' + (ST.truckMk ? ST.truckMk(x.mk, x.y) : x.mk) : 'truck').replace(/^ /, '');
-  const SEENAT = { bar: ['outside the bar again in the middle of the afternoon', 'going into the bar again in the middle of the afternoon'], clinic: ['at the clinic again', 'going into the clinic again'] };
+  const SEENAT = { bar: ['outside the bar again in the middle of the afternoon', 'going into the bar again in the middle of the afternoon'], clinic: ['at the clinic again', 'going into the clinic again'], motel: ['behind the motel again', 'walking around behind the motel again'] };
   const NIGHTW = (h) => (h >= 21 || h < 6 ? 'that night' : 'that day');
   const ALIBIAT = { bar: 'at the bar', mill: 'on shift at the mill', church: 'at church', diner: 'at the diner', school: 'at the school', home: 'at home with the family' };
   Object.assign(TXT, {
@@ -584,7 +584,7 @@
       const at = SEENAT[x.at] || SEENAT.clinic;
       return x.walk ? F.p(e.w[0]) + ' saw ' + F.p(e.w[1]) + ' ' + at[1] + '.' : F.p(e.w[0]) + ' noticed ' + F.p(e.w[1]) + '’s ' + ST.truckW(x) + ' ' + at[0] + '.';
     },
-    witness: (e, F, T) => { const x = e.x || {}, ce = T && e.c ? T.ei[e.c[0]] : null, nt = NIGHTW(ce ? ce.h : 23); if (x.how === 'shop') return F.p(e.w[0]) + ' told the police ' + he(P(e.w[0])) + ' saw ' + F.p(e.w[1]) + ' by the till at ' + (T && T.L[e.p] ? ST.plName(T.L[e.p], e.d) : 'the shop') + ' when nobody else was near it.'; return F.p(e.w[0]) + ' told the police ' + he(P(e.w[0])) + ' saw ' + F.p(e.w[1]) + (x.how === 'bar' ? ' on the way home from the bar ' + nt : x.st ? ' on ' + x.st + ' ' + nt : ' nearby ' + nt) + '.'; },
+    witness: (e, F, T) => { const x = e.x || {}, ce = T && e.c ? T.ei[e.c[0]] : null, nt = NIGHTW(ce ? ce.h : 23); if (x.how === 'bay') return F.p(e.w[0]) + ' is ready to tell the judge that the cab smelled of beer when ' + F.p(e.w[1]) + '’s ' + ST.vehKind(e) + ' came in to be fixed.'; if (x.how === 'shop') return F.p(e.w[0]) + ' told the police ' + he(P(e.w[0])) + ' saw ' + F.p(e.w[1]) + ' by the till at ' + (T && T.L[e.p] ? ST.plName(T.L[e.p], e.d) : 'the shop') + ' when nobody else was near it.'; return F.p(e.w[0]) + ' told the police ' + he(P(e.w[0])) + ' saw ' + F.p(e.w[1]) + (x.how === 'bar' ? ' on the way home from the bar ' + nt : x.st ? ' on ' + x.st + ' ' + nt : ' nearby ' + nt) + '.'; },
     alibi: (e, F, T) => { const x = e.x || {}, ce = T && e.c ? T.ei[e.c[0]] : null, nt = NIGHTW(ce ? ce.h : 23), n = x.n || 2; return x.at === 'home' ? F.p(e.w[0]) + ' was at home with the family ' + nt + ', and ' + (n >= 2 ? 'they all said so.' : 'the family said so.') : F.p(e.w[0]) + ' was ' + (ALIBIAT[x.at] || 'out') + ' with ' + (n >= 8 ? 'a crowd of people' : (NUMW[n] || n) + ' people') + ' ' + nt + ', so it couldn’t have been ' + him(P(e.w[0])) + '.'; },
     pressed: (e, F) => {
       const x = e.x || {}, a = P(e.w[0]), b = P(e.w[1]), what = ST.secretWord(x.k, b), why = ' ' + F.p(e.w[0]) + ' knows about ' + what + '.';
@@ -827,6 +827,15 @@
     robbery: (e, F, T) => ST.pnEv(e, T).replace(/^the /, 'The ') + ' was robbed at closing. ' + F.p(e.w[0]) + ' was alone at the register. ' + ST.cash(e.x.amt, e.d) + (e.x.pills ? ' and a shelf of pain pills' : '') + ' gone.'
   });
   Object.assign(CAT, { leak: 'gossip', badcheque: 'money', robbery: 'trouble' });
+  // Room 6 at the motel, and what waits in the bays (S22-C, D78, D80, sim16.js). x.rm the room, x.d since when, x.pt the part.
+  ST.partW = (n) => D.BAYPART[n] || 'a part';
+  // What was wrecked, for whoever mended it: "car" or "truck".
+  ST.vehKind = (e) => { const T = ST.T, c = (e.c || []).map((i) => T.ei[i]).find((x) => x && x.k === 'crash'), v = c && T.V ? T.V.find((y) => y.wr && y.wr.some((r) => r[0] === c.i)) : null; return v && ST.isCar(v) ? 'car' : 'truck'; };
+  Object.assign(TXT, {
+    stayedat: (e, F, T) => (e.x.y === 'fire' ? F.p(e.w[0]) + '’s family has' : F.p(e.w[0]) + ' has') + ' been in room ' + e.x.rm + ' at ' + ST.pnEv(e, T) + ' since ' + ST.dateStr(e.x.d).split(',')[0] + '.',
+    inthebay: (e, F, T) => F.p(e.w[0]) + '’s ' + ST.truckW(e.x) + ' has been at ' + ST.pnEv(e, T) + ' two weeks, waiting on ' + ST.partW(e.x.pt) + ' from Milford.'
+  });
+  Object.assign(CAT, { stayedat: 'family', inthebay: 'work' });
   Object.assign(CAT, { latepay: 'money', foundstash: 'love', shortmonth: 'money' });
   // Things with a past, moving day and the estate sale (S20-B, D89, D93). x.tk the kind of thing, x.fr whose it was before: "his
   // father’s pocket watch", "her late husband’s rifle", "Ada Voss’s cedar chest", else its own name. nm: how to print somebody's name.
@@ -1661,7 +1670,9 @@
     dogbite: (e, p) => (mine(e, p) ? (e.x && e.x.n ? e.x.n : 'The dog') + ' bit ' + (P(e.w[1]) ? P(e.w[1]).fn : 'a kid') + '. I don’t know what got into ' + (e.x && e.x.sx ? ST.apro(e.x, 'him') : 'that dog') + '.' : e.w[1] === p.id ? (e.x && e.x.how === 'bike' ? 'A dog got me off my bike. I’m going the long way around from now on.' : e.x && e.x.how === 'walk' ? 'A dog bit me today, over by the park.' : 'The dog next door bit me. I’m scared to go in the yard now.') : ''),
     barking: (e, p) => (e.w[0] === p.id ? 'That dog again. I lay there and counted. Then I called.' : e.w[1] === p.id ? 'Somebody called the town about ' + e.x.n + '. They could have come to the door.' : ''),
     henskilled: (e, p) => (e.w[0] === p.id ? (e.x.sorry ? 'Paid for the hens. It doesn’t bring back a hen.' : e.x.n + ' got into the hens next door. I haven’t said anything yet.') : e.w[1] === p.id ? 'Went out for eggs this morning. Feathers everywhere.' : ''),
-    claim: (e, p) => (e.w[0] === p.id ? 'Filed the papers. If they won’t say sorry, they can say it to a judge.' : e.w[1] === p.id ? 'Got a letter from the court. Over a dog.' : ''),
+    claim: (e, p) => (e.w[0] === p.id ? 'Filed the papers. If they won’t say sorry, they can say it to a judge.' : e.w[1] === p.id ? 'Got a letter from the court. Over ' + (e.x && e.x.why === 'wreck' ? 'the wreck' : 'a dog') + '.' : ''),
+    stayedat: (e, p) => (mine(e, p) ? (e.x.y === 'fire' ? 'Two weeks at the motel. The kids like the ice machine.' : 'Two weeks in room ' + e.x.rm + '. The ice machine runs all night.') : ''),
+    inthebay: (e, p) => (mine(e, p) ? 'Still no ' + ST.truckW(e.x) + '. Walked again.' : ''),
     fenced: (e) => 'Post holes all day. ' + e.x.n + ' watched me the whole time.',
     pickedup: (e, p) => (e.w[0] === p.id ? 'Caught that stray today. A kid watched me do it. Nobody ever waves at this truck.' : 'The dog catcher got him. He looked right at me out the back window.'),
     pethome: (e) => 'Drove to Milford and came back with ' + e.x.n + '. ' + ST.apro(e.x, 'He') + ' slept the whole way.',
@@ -1702,7 +1713,7 @@
     soup: (e, p) => (mine(e, p) ? 'Took a dish over to ' + nm1(e.w[1]) + '’s.' : e.w[1] === p.id ? 'Didn’t have to cook tonight. ' + nm1(e.w[0]) + ' came by with supper.' : ''),
     nobodycame: (e, p) => (mine(e, p) ? 'Not one visit from ' + nm1(e.w[1]) + '. Not one.' : ''),
     backatdiner: (e, p) => (mine(e, p) ? 'Back at ' + (ST.T.L[e.p] && ST.T.L[e.p].k === 'bar' ? 'the bar' : ST.T.L[e.p] && ST.T.L[e.p].k === 'cafe' ? 'the cafe' : 'the diner') + '. They clapped. I nearly turned around and went home.' : ''),
-    seen: (e, p) => (mine(e, p) ? (e.x && e.x.at === 'lover' ? 'That truck was behind ' + (e.x.ln ? 'the ' + e.x.ln + ' place' : 'that house') + ' again. I know what I saw.' : 'Saw ' + nm1(e.w[1]) + ' again today. I won’t say anything. Not yet.') : ''),
+    seen: (e, p) => (mine(e, p) ? (e.x && e.x.at === 'lover' ? 'That truck was behind ' + (e.x.ln ? 'the ' + e.x.ln + ' place' : 'that house') + ' again. I know what I saw.' : e.x && e.x.at === 'motel' ? 'That truck was behind the motel again. I know what I saw.' : 'Saw ' + nm1(e.w[1]) + ' again today. I won’t say anything. Not yet.') : ''),
     witness: (e, p) => (mine(e, p) ? 'Told the police what I saw. ' + (e.x && e.x.t ? 'I’m sure of it.' : 'Pretty sure, anyway.') : e.w[1] === p.id ? 'The police came by. Somebody says they saw me. I don’t know what to say.' : ''),
     alibi: (e, p) => (mine(e, p) ? 'They asked where I was that night. Good thing I wasn’t alone.' : ''),
     pressed: (e, p) => (e.w[1] === p.id ? nm1(e.w[0]) + ' came to see me again. I did what ' + (P(e.w[0]) ? ST.pro(P(e.w[0]), 'he') : 'they') + ' wanted. I can’t look at myself.' : mine(e, p) ? nm1(e.w[1]) + ' knows what’s good for ' + (P(e.w[1]) ? ST.pro(P(e.w[1]), 'him') : 'them') + '.' : ''),

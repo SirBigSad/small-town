@@ -1774,7 +1774,8 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       if (!/Gets \$[\d,]+ a month from/.test(hh2)) bad('the parents’ household page does not say who sends money');
     } finally { const k = JSON.parse(keep); if (k.rem == null) { delete hq.rem; delete hq.remTo; } else Object.assign(hq, k); }
     // The parents' help on the Story tab.
-    const kid = T.live.map(P).find((x) => x.why && x.why.gift != null && T.ei[x.why.gift]);
+    // (The first of them whose Story shows it, else the first: a long life shows its later chapters first.)
+    const kids3 = T.live.map(P).filter((x) => x.why && x.why.gift != null && T.ei[x.why.gift]), kid = kids3.find((x) => /helped with the first place/.test(txt2(page(x, 'life')))) || kids3[0];
     if (!kid) bad('nobody in the test town was helped with a first place');
     else if (!/helped with the first place/.test(txt2(page(kid, 'life')))) bad(ST.full(kid) + '’s Story tab does not show the help with the first place');
   }
@@ -3679,7 +3680,8 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
       if ((e.k === 'notthesame') === !!ST.printable(e)) bad(e.k + ' in the paper'); });
     const page = (x) => txt(HB.draw('place ' + x.k, () => WP(HB.A), () => { HB.V.arg = x.i; HB.V.tab = null; })); let sh = 0, fr = 0, sp = 0;
     on.forEach((l) => { const t = page(l); if (/undefined|NaN/.test(t)) bad(ST.plName(l) + ' reads undefined', t); if (D.GOODS[l.k]) { sh++; if (!/Shelves /.test(t) || !/The truck comes|Baked fresh/.test(t)) bad(ST.plName(l) + ' has no shelves', t); } if (D.SUPPLY[l.k] && D.SUPPLY[l.k].length > 1) { fr++; if (!/Comes from /.test(t) || !/ with [A-Z]/.test(t)) bad(ST.plName(l) + ' does not say where it comes from', t); } if (D.MENU[l.k]) { if (!/The menu /.test(t) || !/\$?\d/.test(t)) bad(ST.plName(l) + ' has no menu', t); if (/Today’s special/.test(t)) sp++; } });
-    if (any && !/2 things sold out|Two things sold out/i.test(page(any))) bad('the bare shelves do not show', page(any)); if (eats[0] && page(eats[0]).indexOf(cook.fn + '’s') < 0) bad('whose dish it is'); if (eats[1] && !/from a box/.test(page(eats[1]))) bad('the dish from a box');
+    T1.min = 17 * 60 + 45; // (what sells out in the afternoon is still there at eleven)
+    if (any && !/2 things sold out|Two things sold out/i.test(page(any))) bad('the bare shelves do not show', page(any)); T1.min = 11 * 60; if (eats[0] && page(eats[0]).indexOf(cook.fn + '’s') < 0) bad('whose dish it is'); if (eats[1] && !/from a box/.test(page(eats[1]))) bad('the dish from a box');
     const out = W.outOf(HB.now()), td = txt(HB.draw('town', () => HB.UI.town(HB.A), () => { HB.V.arg = null; })); if (any && (!out.length || td.replace(/&amp;/g, '&').indexOf(out[0].t) < 0)) bad('Today does not say who is out of what', JSON.stringify(out));
     if (ST.pack() !== pk) bad('drawing changed the town'); fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x)); console.log('S14-B: ' + sh + ' shops with shelves, ' + fr + ' say where it comes from, ' + sp + ' with a special today, ' + made.length + ' events.');
   } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
@@ -4319,6 +4321,34 @@ ST.GUIDE.forEach((c, i) => draw('guide ' + c[0], () => UI.guide(A), () => { V.ar
     if (ST.pack() !== pk) bad('looking changed the town');
     fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x));
   } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 4).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; W.use(H.A); W.cache.clear(); Z.clear(); }
+  if (ST.pack() !== before0) bad('the checks changed the town');
+}
+// S22-C (D78, D80): the register of the motel, room 6, the bays of the garage, and a wreck that ends at small claims.
+{
+  const bad = (w, t) => { fails++; console.log('FAIL S22-C: ' + w + (t ? ': ' + String(t).slice(0, 700) : '')); }, W = ST.W, Z = ST.Z, X = ST.X, T0 = ST.T, C0 = ST.C, before0 = ST.pack();
+  const dice = { rnd: ST.rnd, ri: ST.ri, pick: ST.pick, ch: ST.ch }, txt = (h) => String(h).replace(/<svg.*?<\/svg>/g, ' ').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '), JG = /undefined|NaN|null|\{| \.|,,|\.\.|’s’s/;
+  try {
+    const T1 = ST.unpack(KIDS[7]), HB = DA.harness(ST, T1, { quiet: true }), V = HB.V; T1.min = 23 * 60 + 30; W.use(HB.A); const day = T1.day, evs = [], G = T1.L.find((x) => x.k === 'garage' && x.biz && !x.biz.closed), M = T1.L.find((x) => x.k === 'motel' && x.biz && !x.biz.closed) || T1.L.find((x) => x.z === 'main' && x.biz && !x.biz.pub && !x.biz.closed && x !== G);
+    if (M.k !== 'motel') { M.k = 'motel'; M.n = 'The Starlite Motel'; ST.placesChanged(); } const q = M.biz.staff.map(ST.P)[0], S = T1.live.map(ST.P).filter((x) => ST.age(x, day) > 30 && !x.jail && x.hh !== q.hh && x.sp >= 0 && !ST.P(x.sp).d && ST.P(x.sp).hh === x.hh && x.sex === 'm' && ST.veh(T1.H[x.hh])).slice(0, 8), g = G.biz.staff.map(ST.P)[0];
+    const mk = (k, w, x, c, m, p) => { const i = X.hold(ST.ev(k, w, { m: m || 1, h: 7, p: p, c: c, x: x })); evs.push(i); return i; }, sp = mk('separated', [S[0].id, S[0].sp], {}, [T1.foundEv], 2, -1), v = ST.veh(T1.H[S[1].hh]);
+    const cr = mk('crash', [S[1].id, S[2].id], { drunk: 0, sm: 1, at: 'county', pass: 0 }, [T1.foundEv], 4, -1), rows = v.wr || (v.wr = []); rows.push([cr, day, 0, 'county']);
+    mk('stayedat', [S[0].id], { rm: 6, d: day - 14, y: 'apart' }, [sp], 1, M.i); mk('stayedat', [S[3].id], { rm: 7, d: day - 14, y: 'fire' }, [sp], 1, M.i); mk('inthebay', [S[1].id], Object.assign({ pt: 3 }, ST.vehX(v)), [cr], 1, G.i); mk('seen', [S[2].id, S[4].id], Object.assign({ at: 'motel', ln: S[5].ln, o: S[5].id }, { mk: v.mk, y: v.y, col: v.col }), [sp], 1, M.i);
+    const cl = mk('claim', [S[2].id, S[1].id], { why: 'wreck', amt: 400 }, [cr], 1, -1), cs = X.caseOpen('claim', cl, S[1].id, S[2].id, -1); cs.st = 'closed'; cs.def = S[1].id; cs.amt = 400; cs.verdict = 1; T1.ei[cl].x.cs = cs.i; cs.wit = [[g.id, S[1].id, 1]]; mk('witness', [g.id, S[1].id], { cs: cs.i, k: 'claim', t: 1, how: 'bay' }, [cl, cr], 2, G.i); cs.vev = mk('claimdone', [S[2].id, S[1].id], { cs: cs.i, won: 1, amt: 400, pd: 400, why: 'wreck' }, [cl, cr], 2, -1);
+    const h6 = T1.H[S[0].hh]; h6.pl = M.i; ST.kset(h6, 'tmp').tmp = 1; const o6 = ST.bag(); o6[S[0].id] = [6, day - 14, 'apart', sp]; ST.kset(M.biz, 'hid').hid = o6;
+    ST.kset(M.biz, 'reg').reg = Object.keys(ST.D.GUESTS).map((k, i) => [day - 40 + i, i + 1, k, i + 1, -1]).concat([[day - 1, 4, 'fair', 2, -1], [day - 1, 4, 'fair', 3, -1]]); ST.kset(G.biz, 'bay').bay = [[v.i, day - 15, 3, day + 12, cr, 500, 5, 0], [0, day - 1, 5, day + 2, -1, 140, 0, 0]];
+    T1.council.seats[0] = S[4].id; S[4].afr = S[5].id; S[5].afr = S[4].id; q.kw = [[S[4].id, 'back', sp, day, M.i]]; g.kw = [[S[1].id, 'beer', cr, day, G.i], [S[6].id, 'deer', cr, day, G.i]];
+    ST.rnd = ST.ri = ST.pick = ST.ch = () => { throw new Error('the dice were rolled'); }; W.cache.clear(); Z.clear();
+    const pk = ST.pack(), say = (e) => W.catchSay({ kind: 'one', e: e, evs: [e], key: 'x' + e.i, head: '' }, HB.A).text;
+    evs.forEach((i) => { const e = T1.ei[i], L = [ST.text(e), W.headline(e), say(e)].concat(ST.diaryLine ? e.w.map((id) => ST.diaryLine(e, ST.P(id)) || 'x') : []); if (process.env.SHOW) console.log(L.join(' | ')); L.forEach((t) => { if (!t || JG.test(t)) bad('the words of ' + e.k, t); }); if (/dog/.test(L.join(' ')) && /claim|witness/.test(e.k)) bad('there was no dog', L.join(' ')); if (!ST.CATMAP[e.k]) bad('no category', e.k); HB.draw('s22c', () => HB.UI.event(HB.A), () => { V.arg = i; }); });
+    { const t = txt(HB.draw('the motel', () => HB.UI.place(HB.A), () => { V.arg = M.i; V.tab = 'day'; })); if (process.env.SHOW) console.log(t.slice(t.indexOf('Staying by'), t.indexOf('Staying by') + 1300)); if (!/Staying by the week Room 6: /.test(t) || !/Only you know Councilman’s (car|truck) in the back lot again\. Room 9\./.test(t) || !/The register In for the fair .*Rooms 2 and 3/.test(t) || JG.test(t)) bad('the motel’s page', t.slice(0, 1800)); }
+    { const t = txt(HB.draw('the garage', () => HB.UI.place(HB.A), () => { V.arg = G.i; V.tab = 'day'; })); if (process.env.SHOW) console.log(t.slice(t.indexOf('In the bays'), t.indexOf('In the bays') + 500)); if (!/In the bays 2 .*Waiting on a water pump from Milford\. In since .* two weeks now No word .*A car from off the highway/.test(t)) bad('the garage’s page', t.slice(0, 1500)); }
+    { const t = txt(HB.draw('the vehicle', () => HB.UI.vehicle(HB.A), () => { V.arg = v.i; })); if (!/in a bay at the garage, waiting on a water pump/i.test(t) || !/In a bay at .* since /.test(t)) bad('the vehicle’s page', t.slice(0, 700)); }
+    { const t = txt(HB.draw('the claim', () => HB.UI.case(HB.A), () => { V.arg = cs.i; })); if (!/Over a wreck/.test(t) || !/Witness .*what the cab smelled of/.test(t) || /dog/.test(t)) bad('the claim’s page', t.slice(0, 900)); }
+    [q, g].forEach((p) => { const J = W.jobKnows(p); if (process.env.SHOW) J.forEach((x) => console.log(x.t, x.sub)); if (J.length !== p.kw.length || J.some((x) => JG.test(x.t + x.sub))) bad('what the job knows', JSON.stringify(J)); HB.draw('the worker', () => HB.UI.person(HB.A), () => { V.arg = p.id; V.tab = 'now'; }); });
+    HB.draw('room 6', () => HB.UI.hh(HB.A), () => { V.arg = S[0].hh; }); HB.draw('the one in room 6', () => HB.UI.person(HB.A), () => { V.arg = S[0].id; V.tab = 'now'; });
+    if (ST.pack() !== pk) bad('looking changed the town');
+    fails += HB.fails; drawn += HB.drawn; HB.bad.slice(0, 6).forEach((x) => console.log(x));
+  } catch (e) { bad('broke: ' + e.stack.split('\n').slice(0, 4).join(' | ')); } finally { Object.assign(ST, dice); ST.T = T0; ST.C = C0; ST.placesChanged(); W.use(H.A); W.cache.clear(); Z.clear(); }
   if (ST.pack() !== before0) bad('the checks changed the town');
 }
 fails += H.fails; drawn += H.drawn;

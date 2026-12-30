@@ -213,10 +213,8 @@
     const h = hs[Math.floor(ST.hashK(T.seed, st, C.y * 12 + C.m, 'axle') * hs.length)];
     const ad = ST.adults(h).filter((p) => ST.drives(p)); if (!ad.length) return;
     const ph = s.ph[s.ph.length - 1], cite = T.ei[ph[2]] ? ph[2] : T.ei[ph[3]] ? ph[3] : -1; if (cite < 0) return;
-    const p = ad[0], cost = 300 + ri(5) * 100, g = T.L.find((l) => l.k === 'garage' && l.biz && !l.biz.closed);
-    ST.mv('h', h, 'out', null, cost, 'axle');
-    if (g) { ST.mv('in', null, 'b', g, cost * 0.7, 'axle'); X.shopIn(g, cost * 0.7); }
-    ST.vehHit(h, null, ev('axle', [p.id], { m: ST.coarse ? 1 : 2, c: [cite], x: { st: st, amt: cost } }), 3, st, 8);
+    const p = ad[0], cost = 300 + ri(5) * 100, e = ev('axle', [p.id], { m: ST.coarse ? 1 : 2, c: [cite], x: { st: st, amt: cost } });
+    ST.toBay(ST.vehHit(h, null, e, 3, st, 8), h, e, 3, cost, 4); // (S22-C, D80)
   };
 
 

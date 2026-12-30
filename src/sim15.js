@@ -651,12 +651,13 @@
   // Small claims: the county judge hears it in a month or two, with no jury and no jail, and the most that comes of it is money.
   // A case like the police's (T.cases, k 'claim', st 'filed' then 'closed'), but no crime: the town's crime count leaves it out.
   const claim = (p, q, e, amt, why, a) => {
-    const T = ST.T, C = ST.C, day = C.day + 30 + ri(40), n0 = T.crime, c = ev('claim', [p.id, q.id], { m: 1, h: 10, c: [e], x: { why: why, amt: amt, n: a.n, an: a.i, sx: a.sx } }), cs = X.caseOpen('claim', X.hold(c), q.id, p.id, T.ei[e].p != null ? T.ei[e].p : -1);
+    const T = ST.T, C = ST.C, day = C.day + 30 + ri(40), n0 = T.crime, c = ev('claim', [p.id, q.id], { m: 1, h: 10, c: [e], x: a ? { why: why, amt: amt, n: a.n, an: a.i, sx: a.sx } : { why: why, amt: amt } }), cs = X.caseOpen('claim', X.hold(c), q.id, p.id, T.ei[e].p != null ? T.ei[e].p : -1);
     T.crime = n0; cs.st = 'filed'; cs.def = q.id; cs.amt = amt; T.ei[c].x.cs = cs.i; X.hold(e); p.why['grudge' + q.id] = e; ST.bump(q, p, -12, -6); ST.todo(day, 'claim', { cs: cs.i, ev: e });
   };
+  ST.claim = claim; // (over a wreck: S22-C, sim16.js)
   ST.TODO.claim = (t) => {
     const T = ST.T, c = T.cases[t.cs]; if (!c || c.st !== 'filed') return; const p = P(c.v), q = P(c.cu); c.st = 'closed'; c.verdict = 0; if (!here(p) || !here(q)) return; // (one of them is gone: it is dropped)
-    const won = ch(0.72), h = HH(q), o = HH(p), pays = won ? Math.max(0, Math.min(c.amt, Math.floor(h ? h.sav : 0))) : 0; c.verdict = won ? 1 : 0;
+    const won = ch(c.wit ? 0.95 : 0.72), h = HH(q), o = HH(p), pays = won ? Math.max(0, Math.min(c.amt, Math.floor(h ? h.sav : 0))) : 0; c.verdict = won ? 1 : 0;
     const e = ev('claimdone', [p.id, q.id], { m: near() ? 2 : 1, h: 11, c: [c.ev, t.ev], x: { cs: c.i, won: won ? 1 : 0, amt: c.amt, pd: pays, why: T.ei[c.ev].x.why, n: T.ei[c.ev].x.n, an: T.ei[c.ev].x.an }, f: 0 }); c.vev = X.hold(e); if (pays && o && h !== o) ST.mv('h', h, 'h', o, pays, 'claim'); ST.bump(won ? q : p, won ? p : q, -8, -4);
   };
 

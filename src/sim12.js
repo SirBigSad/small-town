@@ -700,10 +700,10 @@
     // (The past keeps the regulars and the drifters; a family with a dead alternator is news for a week.)
     if (ST.coarse && k === 'family') { if (motel) motelPay(motel); return; }
     o.ev = X.hold(ev('stranger', [], { m: 1, p: at.i, h: k === 'regular' ? 12 : k === 'family' ? 18 : 7, x: { n: o.n, from: o.from, k: k, j: o.j || '' }, f: 0 }));
-    T.pass.push(o); if (k === 'family') motelPay(motel);
+    T.pass.push(o); if (k === 'family') motelPay(motel, o);
   }
   // Three nights at the motel, and the bill (it goes in the book like any other).
-  const motelPay = (l) => { ST.mv('in', null, 'b', l, 90, 'trade'); if (X.dbAdd) X.dbAdd(l, 'i', 90); if (ST.TEST.takings) ST.TEST.takings(l, 90); };
+  const motelPay = (l, o) => { ST.guests(l, 'road', 1, 3, 30, o ? o.ev : -1); if (o) ST.roadCar(o); }; // (on the register, and their car in a bay: S22-C, sim16.js)
   ST.hook('month', (C) => {
     const T = ST.T; if (!T.pass) return;
     for (let i = T.pass.length - 1; i >= 0; i--) {

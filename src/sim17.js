@@ -419,7 +419,7 @@
     let tr = 0; const hurt = []; L.forEach((l) => { ST.kset(l, 'cd').cd = r1(Math.max(0, l.cd - 5)); l.hh.forEach((i) => { const t = T.H[i].truck; if (t && !wind && ch(0.6)) { hurt.push(T.H[i]); tr++; } }); });
     const by = {}; hit.forEach((l) => { by[l.st] = (by[l.st] || 0) + 1; });
     const e = ev('hailstorm', [], { m: 3, h: 15 + Math.floor(ST.hashK(T.seed, C.day, 'hailh') * 5), x: { n: hit.length, tr: tr, sts: Object.keys(by).sort((a, b) => by[b] - by[a] || (a < b ? -1 : 1)).slice(0, 3) } }), x = T.ei[e].x;
-    hurt.forEach((h) => ST.vehHit(h, null, e, 2, '', 10, 5)); // (what the hail did to them stays on them, S20-C)
+    let dents = 0; hurt.forEach((h) => { const v = ST.vehHit(h, null, e, 2, '', 10, 5); if (v && dents < 5 && h.sav > 3000 && ST.hashK(T.seed, h.i, C.day, 'dents') < 0.3) { dents++; ST.toBay(v, h, e, 2, 260, 5); } }); // (what the hail did to them stays on them, S20-C; a few have it beaten out, S22-C)
     if (wind) x.w = 1; else x.sz = Math.floor(ST.hashK(T.seed, C.day, 'size') * 4);
     const hs = []; hit.forEach((l) => { const h = T.H[l.hh[0]], ad = ST.adults(h)[0]; if (!ad) return; fail(T, h, l, ROOF, ad, { c: e, h: T.ei[e].h, x: { hl: wind ? 2 : 1 } }); hs.push([h.i, l.i]); });
     ST.todo(C.day + 5 + ri(4), 'adjuster', { ev: e, hs: hs });

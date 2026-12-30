@@ -1623,7 +1623,7 @@
       const ms = ST.memStage(p);
       if (!p.ill && ch(0.0011 * (1 + (a - 75) / 12) * (ms ? 2 : 1))) {
         const cz = frailEv(T, p) > 0 ? frailEv(T, p) : okE(T, p.why.retired) ? p.why.retired : okE(T, p.bEv) ? p.bEv : -1;
-        if (cz > 0) { const fe = X.hold(ev('fender', [p.id], { m: 2, h: 9 + ST.ri(8), c: [cz], x: { w: oneOf(ST.D.OLDFENDER), old: 1 }, f: -1 })); ST.mv('h', h, 'out', null, 200 + ST.ri(5) * 100, 'wreck'); ST.vehHit(h, null, fe, 1, ST.T.ei[fe].x.w, 6, 5); p.why.oldfender = fe; }
+        if (cz > 0) { const fe = X.hold(ev('fender', [p.id], { m: 2, h: 9 + ST.ri(8), c: [cz], x: { w: oneOf(ST.D.OLDFENDER), old: 1 }, f: -1 })); const amt = 200 + ST.ri(5) * 100; ST.toBay(ST.vehHit(h, null, fe, 1, ST.T.ei[fe].x.w, 6, 5), h, fe, 1, amt, 3); p.why.oldfender = fe; }
       }
       if (okE(T, p.why.oldfender)) { if (ch(0.35)) { if (!takeKeys(T, p, p.why.oldfender) && ch(0.3)) delete p.why.oldfender; } }
       else if (ms >= 2 && ch(0.12)) { const c = p.hc.find((x) => x[0] === 'mem'); takeKeys(T, p, c && c[3]); }

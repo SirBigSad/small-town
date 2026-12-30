@@ -235,6 +235,11 @@ if (T.ph) {
   const E = (k) => T.E.filter((e) => e.k === k), by = {}, kw = {}; E('leak').forEach((e) => { by[e.x.k] = (by[e.x.k] || 0) + 1; }); live.forEach((p) => (p.kw || []).forEach((r) => { kw[r[1]] = (kw[r[1]] || 0) + 1; })); const g = T.L.filter((l) => l.biz && l.biz.bc);
   console.log('leaks ' + E('leak').length + ' ' + JSON.stringify(by) + ', families that changed stores over one ' + E('leftstore').filter((e) => e.x.y === 't').length + ' | known through a job now ' + JSON.stringify(kw) + ' | bad checks ' + E('badcheque').length + ', names up now ' + g.reduce((a, l) => a + l.biz.bc.length, 0) + ' | robberies ' + (E('robbery').map((e) => ST.year(e.d) + ' ' + ST.plName(T.L[e.p])).join(', ') || 'none'));
 }
+// Room 6 at the motel, and the garage's bays (S22-C, D78, D80).
+{
+  const E = (k) => T.E.filter((e) => e.k === k), m = ST.motelLot(T), g = T.L.find((l) => l.k === 'garage' && l.biz && !l.biz.closed), r = {}; ((m && m.biz.reg) || []).forEach((x) => { r[x[2]] = (r[x[2]] || 0) + 1; });
+  console.log('motel ' + (m ? ST.plName(m) + ', ' + JSON.stringify(r) + ', by the week ' + ST.roomers(T, m).length : 'none') + ', stays on record ' + E('stayedat').length + ' | in the bays ' + ((g && g.biz.bay) || []).length + ', two weeks for a part ' + E('inthebay').length + ', wrecks through a bay ' + E('crash').filter((e) => e.x.bay).length + ', smelled of beer ' + E('crash').filter((e) => e.x.sm).length + ', a mechanic as witness ' + E('witness').filter((e) => e.x.how === 'bay').length);
+}
 // Who has edited the Ledger, and what it said (S11-B).
 if (T.ed) {
   const n = (k) => T.E.filter((e) => e.k === k).length, p = ST.editor(T);

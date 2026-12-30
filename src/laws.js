@@ -606,6 +606,20 @@
   law('p-checks', 'p', 'Only a grocery has names by the register, eight at most, each over a check that came back there', 28, 'state', (T) => {
     const out = []; T.L.forEach((l) => { const a = l.biz && l.biz.bc; if (!a) return; if (l.k !== 'grocery' || l.biz.closed || a.length > 8) out.push({ who: [], what: ST.plName(l) + (l.k !== 'grocery' || l.biz.closed ? ' has names by a register it doesn’t have' : ' has more than eight names by the register') }); a.forEach((r) => { const p = T.P[r[0]], e = T.ei[r[4]]; if (!p || !(r[1] > 0) || !e || e.p !== l.i || e.d > r[2] || (r[3] && r[3] < r[2])) out.push({ who: p ? [p.id] : [], what: (p ? nm(p) : 'Somebody') + ' is on the list at ' + ST.plName(l) + ' for no check on record' }); }); }); return out;
   });
+  // S22-C (D78, D80): who lives at the motel, its register, and what is in the bays.
+  law('p-register', 'p', 'The motel has one guest to a room by the week, and a register of thirty at most', 28, 'state', (T) => {
+    const out = [], bad = (l, w) => out.push({ who: [], what: ST.plName(l) + ' ' + w }); T.L.forEach((l) => {
+      const b = l.biz, H = b && b.hid, R = b && b.reg, s = {}; if (!H && !R) return; if (l.k !== 'motel') return bad(l, 'keeps a register and is no motel'); if (R && R.length > 30) bad(l, 'has more than thirty in its register');
+      (R || []).forEach((r) => { if (!ST.D.GUESTS[r[2]] || r[0] > T.day || !(r[1] > 0) || r[3] < 1 || r[3] > 12 || r[3] === 9) bad(l, 'has a line in its register nobody wrote'); });
+      if (H && b.closed) bad(l, 'is closed and still has people living there'); for (const k in H || {}) { const p = T.P[+k], h = p && p.hh >= 0 ? T.H[p.hh] : null; if (s[H[k][0]]) bad(l, 'has two in room ' + H[k][0]); s[H[k][0]] = 1; if (!p || H[k][1] > T.day) bad(l, 'has somebody by the week who never came'); else if (h && h.pl === l.i && !h.tmp) out.push({ who: [p.id], what: nm(p) + ' lives in room ' + H[k][0] + ' for good' }); }
+    }); return out;
+  });
+  law('p-bays', 'p', 'The garage has four bays, and a car or truck is in one of them once', 28, 'state', (T) => {
+    const out = [], s = {}, V = {}; (T.V || []).forEach((v) => { V[v.i] = 1; }); T.L.forEach((l) => {
+      const a = l.biz && l.biz.bay; if (!a) return; const bad = (w) => out.push({ who: [], what: ST.plName(l) + ' ' + w }); if (l.k !== 'garage' || l.biz.closed) bad('has bays and no garage'); if (a.length > 4) bad('has more than four bays');
+      a.forEach((r) => { if (r[0] && !V[r[0]]) bad('has a truck in a bay that was never in town'); if (r[0] && s[r[0]]) bad('has the same truck in two bays'); s[r[0]] = 1; if (r[1] > T.day || r[3] < T.day) bad('has had one in a bay since its part came'); });
+    }); return out;
+  });
   // S22-A (D71): who the mill sells to, its three lines and the board at the gate.
   law('p-mill', 'p', 'The mill has at most four customers and three lines, and its safety board is right', 28, 'state', (T) => {
     const l = T.L[T.millId], b = l && l.biz, out = [], bad = (w) => out.push({ who: [], what: 'the mill ' + w }), s = {}; if (!b || b.closed) return out;

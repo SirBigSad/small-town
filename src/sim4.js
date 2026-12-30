@@ -746,12 +746,13 @@
   // ---------- households, each month ----------
   // What it is, what it has been through and who had it before is T.V's (S20-C, D88, sim17.js): this is what a month does to it.
   function truck(h, ad) {
-    const T = ST.T, C = ST.C, t = ST.veh(h), g = find('garage');
+    const T = ST.T, C = ST.C, t = ST.veh(h);
     if (!t) { if (h.sav > 5000 && ch(0.2)) ST.findTruck(h); return; }
+    if (ST.inBay(t)) return; // (up on the lift at the garage: S22-C, D80)
     let com = 0; for (let i = 0; i < h.m.length; i++) if (P(h.m[i]).st === 'commute') com++;
     t.mi += ST.milesAMonth(t, com, C.y); // the drive to Milford is what wears one out
     t.c -= (0.5 + rnd()) * (com ? 1.2 : 0.95) * (ST.stCd && h.pl >= 0 && ST.stCd(T.L[h.pl].st) < 30 ? 1.4 : 1); // a bad street wears a truck out (S3-C)
-    if (rnd() < (100 - t.c) / 1100) { const cost = 250 + ri(8) * 100; ST.mv('h', h, 'out', null, cost, 'truck'); if (g) { ST.mv('in', null, 'b', g, cost * 0.7, 'truck'); ST.kset(g.biz, 'rin').rin = (g.biz.rin || 0) + Math.round(cost * 0.7); X.shopIn(g, cost * 0.7); } else T.leak += cost; t.c += 8; if (ad && ch(0.4)) mom([ad.id], '{0}’s {v} broke down on the county road.', 'money', { v: t }); }
+    if (rnd() < (100 - t.c) / 1100) { const cost = 250 + ri(8) * 100; const e = ad && ch(0.4) ? mom([ad.id], '{0}’s {v} broke down on the county road.', 'money', { v: t }) : -1; ST.toBay(t, h, e, 4, cost, 8); }
     t.c = Math.round(t.c * 100) / 100;
     if ((t.c < 12 || (C.y - t.y > 19 && ST.heldFor(t) > 1095)) && h.sav > 7000) { ST.mv('h', h, 'out', null, 5000 + ri(5) * 1000, 'truck'); ST.tradeUp(h, t, ad); }
     else if (ST.medAhead && h.sav < 1.5 * ST.medAhead(h) && ad && ST.medOf(h) > 0 && ch(0.3)) {
@@ -995,7 +996,7 @@
     // (A place opened since the bypass was built counts on the town and not on the highway: before, whoever took on the bar or the
     // diner after it was gone within the year, and the next one too, up to eleven closings in ten years. S22 PREP.)
     const by = T.flags.bypassOpen, late = by && pl.biz.open && T.ei[by] && pl.biz.open > T.ei[by].d;
-    const traffic = (by && ['diner', 'garage', 'motel', 'cafe', 'bar'].indexOf(pl.k) >= 0 ? (late ? 0.8 : 0.55) : 1) * (T.N && T.N.plant ? 1 : 0.93) * (pl.k === 'diner' || pl.k === 'bar' ? 1 - 0.055 * ST.WY(ST.C.y).smart : 1); // (the smartphone years: more evenings at home, S10-B, R69)
+    const traffic = (by && ['diner', 'garage', 'motel', 'cafe', 'bar'].indexOf(pl.k) >= 0 ? (pl.k === 'motel' ? (late ? 1.05 : 0.92) : late ? 0.8 : 0.55) : pl.k === 'motel' ? 1.08 : 1) * (T.N && T.N.plant ? 1 : 0.93) * (pl.k === 'diner' || pl.k === 'bar' ? 1 - 0.055 * ST.WY(ST.C.y).smart : 1); // (the smartphone years: more evenings at home, S10-B, R69)
     return (o * T.econ.x * traffic + (1 - o) * loc) * (pl.biz.pr || 100) / 100 * (T.flags.lock ? ST.lockTrade(T, pl) : 1);
   };
   // (S14-B, D64: an ordinary month's prices settle a little above or below 100 by how ambitious the owner is.)

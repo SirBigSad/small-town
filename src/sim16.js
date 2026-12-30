@@ -827,7 +827,7 @@
     // The county comes once a year, on a weekday.
     if (D.INSPECT[pl.k] && C.m === Math.floor(ST.hashK(T.seed, pl.i, 'insp') * 12)) { if (C.dow === 0 || C.dow === 6) ST.todo(C.day + (C.dow === 0 ? 1 : 2), 'inspect', { pl: pl.i }); else ST.TODO.inspect({ pl: pl.i }); }
     if (pl.k === 'bar' && C.m === 4) licence(T, C, pl); if (b.dry && C.day >= b.dry) ST.kdel(b, 'dry');
-    if (b.bc) checkMonth(T, C, pl); if (b.cut && (!owner || (!short && b.red === 0))) ST.kdel(b, 'cut');
+    if (b.bc) checkMonth(T, C, pl); if (b.hid) motelMonth(T, pl); if (b.cut && (!owner || (!short && b.red === 0))) ST.kdel(b, 'cut');
     if (owner && short) worried(T, C, pl, owner);
     if (b.shk != null && owner) handPay(T, C, pl, owner); if (pl.k === 'bar') barMonth(T, C, pl);
   };
@@ -837,11 +837,12 @@
   // What a wedding or a funeral orders from the town's shops: x.ord on its event, [[the lot, what, how much (1990 dollars), who did
   // it or -1, the day of the week and the year her hair had been done there every week, or 0, 0]]: cake, flowers, hair, rooms (for family who moved away), food. Real money: the family's, or the guests' ('in').
   const openShop = (T, k) => openOf(T, k)[0] || T.L.find((l) => l.k === k && l.biz && !l.biz.closed && !l.biz.pub) || null;
-  const order = (T, ord, k, what, amt, h, who) => {
+  const order = (T, ord, k, what, amt, h, who, nt) => {
     const l = openShop(T, k); if (!l) return; amt = Math.round(amt); if (h && h.sav < amt + 200) return; // (somebody's aunt does it)
     if (h) ST.mv('h', h, 'b', l, amt, 'order'); else ST.mv('in', null, 'b', l, amt, 'order'); X.shopIn(l, amt);
     const g = Math.round(amt * D.BOOKS[k][0]); ST.mv('b', l, 'out', null, g, 'goodscost'); X.dbAdd(l, 'o', g, 'g', g); ST.kset(l.biz, 'rin').rin = (l.biz.rin || 0) + amt - g;
     ord.push([l.i, what, amt, who >= 0 ? who : -1, 0, 0]);
+    if (what === 'rooms') ST.signIn(l, 'kin', Math.min(2, Math.max(1, Math.round(amt / 28 / nt))), nt, -1);
   };
   // Her usual at the salon goes with her the day she dies (sim5.js): the funeral's own to-do carries it, [the lot, the days, since].
   { const d0 = ST.die; ST.die = function (p) {
@@ -857,14 +858,14 @@
     const p = P(t.a), q = P(t.b), br = p.sex === 'f' ? p : q, ord = []; let h = null; for (let i = 0; i < br.pa.length && !h; i++) { const f = br.pa[i] >= 0 ? P(br.pa[i]) : null; if (f && !f.d && here(f) && HH(f) && HH(f).sav > 3000 && br.ex.length === 0) h = HH(f); } h = h || HH(p) || HH(q); if (!h) return r;
     const big = clamp(h.sav / 12000, 0.6, 2);
     order(T, ord, 'bakery', 'cake', 55 * big, h); order(T, ord, 'florist', 'flowers', 70 * big, h); if (br.sex === 'f') order(T, ord, 'salon', 'hair', 24, h, stylist(T));
-    const g = Math.min(8, awayKin(T, p) + awayKin(T, q)); if (g) order(T, ord, 'motel', 'rooms', Math.ceil(g / 2) * 56, null); if (ord.length) e.x.ord = ord; return r;
+    const g = Math.min(8, awayKin(T, p) + awayKin(T, q)); if (g) order(T, ord, 'motel', 'rooms', Math.ceil(g / 2) * 56, null, -1, 2); if (ord.length) e.x.ord = ord; return r;
   }; }
   { const f0 = ST.funeral; ST.funeral = (t) => {
     const T = ST.T, n0 = T.E.length, r = f0(t), e = todays(T, 'funeral', t.p, n0); if (!e) return r;
     const p = P(t.p), ord = [], w = p.wid0 != null && p.wid0 >= 0 ? P(p.wid0) : null, k = w && here(w) ? w : p.kids.map(P).find((c) => here(c) && age(c) >= 21), h = k ? HH(k) : null, n = e.x.n || 0;
     // (Most of the flowers are from everybody else.)
     order(T, ord, 'florist', 'flowers', 60 + n * 4, null); if (p.sex === 'f' && (p.d || T.day) - p.b > 40 * 365) { const n1 = ord.length, s = t.sal; order(T, ord, 'salon', 'viewing', 24, h, stylist(T)); if (ord.length > n1 && s && s[0] === ord[n1][0]) { let d = 0; while (d < 6 && !(s[1] & (1 << d))) d++; ord[n1][4] = d; ord[n1][5] = s[2]; } }
-    order(T, ord, openShop(T, 'bakery') ? 'bakery' : 'diner', 'food', 30 + n, h); const g = Math.min(8, awayKin(T, p)); if (g) order(T, ord, 'motel', 'rooms', Math.ceil(g / 2) * 28, null); if (ord.length) e.x.ord = ord; return r;
+    order(T, ord, openShop(T, 'bakery') ? 'bakery' : 'diner', 'food', 30 + n, h); const g = Math.min(8, awayKin(T, p)); if (g) order(T, ord, 'motel', 'rooms', Math.ceil(g / 2) * 28, null, -1, 1); if (ord.length) e.x.ord = ord; return r;
   }; }
 
   // ---------- The rules of the bar (S19-C, D66) ----------
@@ -1122,9 +1123,10 @@
   //   'red'   the bank: the account is overdrawn               'stash' the bank: small bills kept back every week (D11, p.can)
   //   'drink' the bar: how many they really have               'empt'  the plumber: the empties behind the furnace
   //   'loot'  the plumber: a box in the basement that never belonged to them (R25)
-  // 'deer' and 'beer' are the garage's (S22-C). They keep it to themselves (r.jb: nobody passes it on in talk, sim2.js gossip) until
+  //   'back'  the motel: whose truck is in the back lot (S22-C)  'deer', 'beer' the garage: who hit the deer, whose cab smelled of beer
+  // They keep it to themselves (r.jb: nobody passes it on in talk, sim2.js gossip) until
   // the month it slips out ('leak'); then it goes round like any rumor, and in a week or three the family works out where it came from.
-  const KWMAX = 6, KWR = { pain: 'pills', nerve: 'low', affair: 'affair', red: 'debt', drink: 'drinking', empt: 'drinking', loot: 'theft', beer: 'drinking' };
+  const KWMAX = 6, KWR = { pain: 'pills', nerve: 'low', affair: 'affair', red: 'debt', drink: 'drinking', empt: 'drinking', loot: 'theft', beer: 'drinking', back: 'affair' };
   ST.KWR = KWR;
   const kwIdx = (q, id, c) => { const K = q.kw; if (K !== null) for (let i = 0; i < K.length; i++) if (K[i][0] === id && K[i][1] === c) return i; return -1; };
   // Whether it is still so (display reads it too). Pure.
@@ -1132,6 +1134,7 @@
     const s = T.P[r[0]]; if (!s || s.d || s.aw) return false; const h = HH(s);
     switch (r[1]) {
       case 'pain': return s.pill >= 1; case 'nerve': return !!s.low && s.lw >= 1; case 'affair': return s.afr >= 0; case 'preg': return !!s.preg && !s.preg.told;
+      case 'back': return s.afr >= 0; case 'deer': return T.day - r[3] < 400; case 'beer': return T.day - r[3] < 1096;
       case 'red': return !!h && h.sav < 0; case 'stash': return s.can > 0; case 'drink': case 'empt': return s.drink >= 2; default: return true;
     }
   };
@@ -1146,7 +1149,7 @@
     return true;
   };
   // Whoever at a shop looks after this one: the same person every time, by hash (R3).
-  const HANDS = { pharmacy: { owner: 1, 'pharmacy tech': 1 }, salon: { owner: 1, stylist: 1 }, bank: { teller: 1 }, bar: { owner: 1, bartender: 1 } };
+  const HANDS = { pharmacy: { owner: 1, 'pharmacy tech': 1 }, salon: { owner: 1, stylist: 1 }, bank: { teller: 1 }, bar: { owner: 1, bartender: 1 }, motel: { owner: 1, 'desk clerk': 1 }, garage: { owner: 1, mechanic: 1 } };
   const handAt = (T, l, s) => {
     const L = []; if (!l || !l.biz || l.biz.closed) return null; const R = HANDS[l.k]; if (!R) return null;
     for (let i = 0; i < l.biz.staff.length; i++) { const q = T.P[l.biz.staff[i]]; if (q.job && R[q.job.role] && here(q) && !q.jail && age(q) >= 18) L.push(q); }
@@ -1156,11 +1159,12 @@
   const knowOf = (T, s, h) => {
     const w = s.why, L = [];
     if (s.pill >= 1 && ok(T, w.pills)) L.push('pain'); if (s.low && s.lw >= 2 && ok(T, w.low)) L.push('nerve'); if (s.drink >= 2 && ok(T, w.drinking) && ch(0.15)) L.push('drink');
-    if (s.afr >= 0 && (s.sex === 'f' || ST.hashK(T.seed, s.id, 'chair') < 0.25)) L.push('affair'); if (s.preg && !s.preg.told && age(s) >= 19 && s.preg.due - ST.C.day < 220) L.push('preg'); if (s.can >= 60 && ok(T, w.can) && ch(0.12)) L.push('stash');
-    if (!L.length) return; const c = L[L.length > 1 ? ri(L.length) : 0], k = c === 'pain' || c === 'nerve' ? 'pharmacy' : c === 'drink' ? 'bar' : c === 'stash' ? 'bank' : 'salon';
+    if (s.afr >= 0 && (s.sex === 'f' || ST.hashK(T.seed, s.id, 'chair') < 0.25)) L.push('affair'); if (s.preg && !s.preg.told && age(s) >= 19 && s.preg.due - ST.C.day < 220) L.push('preg'); if (s.can >= 60 && ok(T, w.can) && ch(0.12)) L.push('stash'); if (s.afr >= 0 && ST.motelLot(T) && ch(T.council.seats.indexOf(s.id) >= 0 ? 0.6 : 0.12)) L.push('back');
+    if (!L.length) return; const c = L[L.length > 1 ? ri(L.length) : 0], k = c === 'pain' || c === 'nerve' ? 'pharmacy' : c === 'drink' ? 'bar' : c === 'stash' ? 'bank' : c === 'back' ? 'motel' : 'salon';
     let l = null; if (SHOPK[k]) { const i = ST.storeOf(T, h, k); l = i >= 0 && T.L[i].k === k ? T.L[i] : null; } else l = k === 'bank' ? ST.firstLot('bank') : openShop(T, k);
     const q = handAt(T, l, s); if (!q) return;
-    ST.kwAdd(q, s, c, c === 'nerve' ? w.low : c === 'preg' ? -1 : c === 'stash' ? w.can : c === 'affair' ? ST.affairEv(s, T.P[s.afr]) : w[LASTP[c]], l.i);
+    ST.kwAdd(q, s, c, c === 'nerve' ? w.low : c === 'preg' ? -1 : c === 'stash' ? w.can : c === 'affair' || c === 'back' ? ST.affairEv(s, T.P[s.afr]) : w[LASTP[c]], l.i);
+    if (c === 'back' && h.sav > 300) { ST.mv('h', h, 'b', l, 28, 'room'); X.shopIn(l, 28); ST.kset(l.biz, 'rin').rin = (l.biz.rin || 0) + 28; } // (cash, and nothing in the book)
   };
   ST.hook('hh', (h) => {
     const T = ST.T, C = ST.C, m = h.m; if (!m.length) return;
@@ -1196,7 +1200,7 @@
     }
     let r = talkOf(T, id, s); if (r && r.pub) return -1; const o = tellTo(T, q, s, r); if (!o) return -1;
     if (r && r.old) { r.old = 0; r.re = C.day; }
-    if (!r) { const lv = c === 'affair' ? T.P[s.afr] : null; r = ST.rumor(kind, lv ? [s.id, lv.id] : c === 'red' ? ST.adults(h).map((x) => x.id) : [s.id], id, (lv ? [s.id, lv.id] : c === 'red' || c === 'drink' || c === 'empt' ? h.m.filter((i) => age(T.P[i]) >= 12) : [s.id]).concat([q.id])); }
+    if (!r) { const lv = c === 'affair' || c === 'back' ? T.P[s.afr] : null; r = ST.rumor(kind, lv ? [s.id, lv.id] : c === 'red' ? ST.adults(h).map((x) => x.id) : [s.id], id, (lv ? [s.id, lv.id] : c === 'red' || c === 'drink' || c === 'empt' ? h.m.filter((i) => age(T.P[i]) >= 12) : [s.id]).concat([q.id])); }
     else if (r.kn[q.id] == null) ST.learn(q, r, 0, null); if (r.kn[q.id] == null) return -1; if (r.jb) delete r.jb[q.id];
     const e = X.hold(ev('leak', [q.id, s.id], { m: 2, p: row[4], h: at, c: [id], x: { k: c, r: r.i, to: o.id }, f: -1 }));
     if (!q.kw) return e; q.kw.splice(q.kw.indexOf(row), 1); if (!q.kw.length) q.kw = null;
@@ -1266,6 +1270,135 @@
     const R = (b.rules || []).filter((r) => r[0] !== 'buzz' && r[0] !== 'alone'); ST.kset(b, 'rules').rules = R.concat([['buzz', e, C.day, e], ['alone', e, C.day, e]]); ST.mv('b', l, 'out', null, 60, 'buzzer'); X.dbAdd(l, 'o', 60); ST.K(T).wd = null; // (whereIs looks the day up again)
     X.caseOpen('robbery', e, p.id, q.id, l.i); ST.plant(p, e, null); return e;
   };
+
+  // ======================= S22-C: room 6 at the motel (D78), the garage (D80) =======================
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  // b.reg, on the motel: its register, the last thirty, [day, nights, what brought them, room, the event behind it or -1]. Codes (D.GUESTS):
+  // fair, hunt, insp, hail, crew, kin, reun, road. b.hid: people of the town who live there by the week, { who (the first grown-up of the
+  // home): [room, since, why, the event] }, why 'apart', 'divorce' or 'fire'. Their household is a real one (h.pl is the motel, h.tmp set, as
+  // for a family burned out, sim3.js). Room 6 is where they go; room 9 is nearest the back lot, and never goes in the book (p.kw 'back').
+  const REG = 30, NIGHT = 28, WEEK = 84, INNMAX = 4, HIDR = [6, 7, 5, 8, 4, 10];
+  const twoOf = (T) => { const o = [null, null]; for (let i = 0; i < T.L.length; i++) { const l = T.L[i], n = l.k === 'motel' ? 0 : l.k === 'garage' ? 1 : -1; if (n >= 0 && o[n] === null && l.biz && !l.biz.closed) o[n] = l; } return o; };
+  const innGar = (T) => { const K = ST.K(T); let s = K.inn; if (!s || s.lv !== K.lv || s.n !== T.L.length) s = K.inn = { lv: K.lv, n: T.L.length, o: twoOf(T) }; return s.o; };
+  ST.KCHK.push((T) => { const K = ST.K(T), s = K.inn; if (!s || s.lv !== K.lv || s.n !== T.L.length) return null; const o = twoOf(T); return o[0] === s.o[0] && o[1] === s.o[1] ? null : 'the kept motel and garage differ from a rebuild'; });
+  ST.motelLot = (T) => innGar(T)[0];
+  // How likely the next one to open a shop opens a motel, where there is none: less since the bypass took the road away.
+  ST.motelFor = (T) => (T.flags.bypassOpen ? 0.6 : 0.8);
+  ST.signIn = (l, code, rooms, nights, e) => {
+    const C = ST.C, b = l.biz, R = b.reg || (ST.kset(b, 'reg').reg = []), used = {}; for (let i = 0; i < R.length; i++) if (R[i][0] + R[i][1] > C.day) used[R[i][3]] = 1; if (b.hid) for (const k in b.hid) used[b.hid[k][0]] = 1;
+    let r = Math.floor(ST.hashK(ST.T.seed, l.i, C.day, code) * 12); for (let n = 0, t = 0; n < rooms && t < 12; t++) { r = r % 12 + 1; if (r === 6 || r === 9 || used[r]) continue; used[r] = 1; R.push([C.day, nights, code, r, e > 0 ? e : -1]); n++; }
+    while (R.length > REG) R.shift();
+  };
+  const roomPay = (l, from, h, amt) => { ST.mv(from, h, 'b', l, amt, 'room'); X.shopIn(l, amt); ST.kset(l.biz, 'rin').rin = (l.biz.rin || 0) + amt; };
+  // Guests from out of town: on the register, and what they pay.
+  ST.guests = (l, code, rooms, nights, rate, e) => { ST.signIn(l, code, rooms, nights, e); roomPay(l, 'in', null, rooms * nights * (rate || NIGHT)); };
+  const INNEV = { opener: ['hunt', 3, 3], inspected: ['insp', 1, 1], hailstorm: ['hail', 1, 4], reunion: ['reun', 2, 2] };
+  ST.hook('ev', (e) => {
+    const g = INNEV[e.k]; if (g === undefined) return; const T = ST.T, l = ST.motelLot(T); if (!l || (e.k === 'inspected' && ST.hashK(T.seed, e.p, e.d, 'inn') > 0.35)) return; ST.guests(l, g[0], g[1], g[2], 0, e.i);
+    if (e.k === 'hailstorm' && e.x.n > 5) ST.guests(l, 'crew', 2, 9, 0, e.i); // (the men who come after, S15-B)
+  });
+  // Fair week (R60): three families from away, Wednesday to Sunday. And who has gone home, or somewhere better.
+  ST.hook('day', (C) => {
+    const T = ST.T, l = ST.motelLot(T); if (l === null) return;
+    if (C.m === 7 && C.day === ST.fairSat(C.y) - 3) ST.guests(l, 'fair', 3, 4, 0, -1);
+    const H = l.biz.hid; if (H) for (const k in H) if (!roomer(T, l, k)) roomOut(l, k);
+  });
+  const roomer = (T, l, id) => { const p = T.P[id], h = p && here(p) ? HH(p) : null; return h && h.pl === l.i ? p : null; };
+  const roomOut = (l, id) => { const b = l.biz, o = ST.bag(); let n = 0; for (const k in b.hid) if (+k !== +id) { o[k] = b.hid[k]; n++; } if (n) b.hid = o; else ST.kdel(b, 'hid'); };
+  // Who lives at the motel now: [person, room, since, why, event]. Pure.
+  ST.roomers = (T, l) => { const out = [], H = l && l.biz && !l.biz.closed ? l.biz.hid : null; if (H) for (const k in H) { const p = roomer(T, l, k); if (p) out.push([p, H[k][0], H[k][1], H[k][2], H[k][3]]); } return out; };
+  // Thrown out, or moved out: a room by the week for some who have a house or a parent to go to, and for most who have neither.
+  ST.roomFor = (T, p, other) => { const l = ST.motelLot(T); if (!l || age(p) >= 70 || (l.biz.hid && Object.keys(l.biz.hid).length >= INNMAX)) return null; return ch(other ? 0.15 : 0.6) ? l : null; };
+  ST.roomIn = (h, l, why, e) => {
+    const T = ST.T, C = ST.C, b = l.biz, p = ST.adults(h)[0] || P(h.m[0]), o = ST.bag(b.hid), used = {}; for (const k in o) used[o[k][0]] = 1; let r = HIDR[0]; for (let i = 0; i < HIDR.length; i++) if (!used[HIDR[i]]) { r = HIDR[i]; break; }
+    if (why !== 'fire') ST.kset(h, 'tmp').tmp = 1; o[p.id] = [r, C.day, why, X.hold(e)]; ST.kset(b, 'hid').hid = o; ST.todo(C.day + 14, 'stayedat', { p: p.id, pl: l.i, ev: e }); if (why !== 'fire') ST.todo(C.day + 21 + ri(50), 'roomsix', { p: p.id, pl: l.i, ev: e });
+  };
+  ST.TODO.stayedat = (t) => { const T = ST.T, l = T.L[t.pl], r = l.biz && l.biz.hid ? l.biz.hid[t.p] : null; if (!r || r[3] !== t.ev || !roomer(T, l, t.p) || !ok(T, t.ev)) return; ev('stayedat', [t.p], { m: 1, p: l.i, h: 21, c: [t.ev], x: { rm: r[0], d: r[1], y: r[2] } }); };
+  // Looking for something better: a house, a parent's back room, or, after most of a year, another town.
+  const moveOn = (T, l, p, e, last) => {
+    const h = HH(p), home = ST.vacantHome(p, Math.max(0, h.sav)), rm = l.biz.hid && l.biz.hid[p.id] ? l.biz.hid[p.id][0] : 6;
+    if (home) { ST.settle(h, home); ST.kdel(h, 'tmp'); roomOut(l, p.id); if (!last) ev('moment', [p.id], { m: 1, h: 11, p: home.i, c: [e], x: { t: '{0} carried two boxes and a lamp out of room ' + rm + ' at the motel, into a place of {0h} own.', c: 'family' } }); return true; }
+    let par = null; for (let i = 0; i < p.pa.length && !par; i++) { const q = p.pa[i] >= 0 ? P(p.pa[i]) : null; if (q && here(q) && !q.jail && HH(q) && HH(q) !== h) par = q; }
+    if (par && (last || ch(0.5))) { const ph = HH(par); h.m.slice().forEach((i) => ST.joinHH(P(i), ph)); ph.ten += 8; roomOut(l, p.id); return true; }
+    if (last) { roomOut(l, p.id); ST.leaveHH(h, T.ei[e] && T.ei[e].k === 'divorce' ? 'after the divorce' : 'separated', [e]); return true; } return false;
+  };
+  ST.TODO.roomsix = (t) => {
+    const T = ST.T, C = ST.C, l = T.L[t.pl], r = l.biz && l.biz.hid ? l.biz.hid[t.p] : null, p = r && r[3] === t.ev ? roomer(T, l, t.p) : null; if (!p || p.jail) { if (p) ST.todo(C.day + 60, 'roomsix', { p: t.p, pl: t.pl, ev: t.ev }); return; }
+    if (!moveOn(T, l, p, ok(T, t.ev) ? t.ev : ST.hhRoot(T, HH(p), null), C.day - r[1] > 300)) ST.todo(C.day + 25 + ri(20), 'roomsix', { p: t.p, pl: t.pl, ev: t.ev });
+  };
+  // What the ones who stay owe: by the week, once a month. (A family burned out: the insurance pays.)
+  const motelMonth = (T, l) => { ST.roomers(T, l).forEach((x) => { const h = HH(x[0]); if (x[3] === 'fire') roomPay(l, 'in', null, WEEK * 4); else roomPay(l, 'h', h, WEEK * 4); }); };
+
+  // ---------- The garage ----------
+  // b.bay, on the garage: up to four [vehicle (0: a stranger's), the day it came in, the part (a place in D.BAYPART), the day it is done, the
+  // event behind it or -1, what it costs, what it does for it, 1 when the insurance pays most of it]. A fifth waits out front (to-do 'bayin').
+  // Whoever works on it sees what it was (kw 'deer', 'beer'), and for a wreck on record has the true version (e.x.mch, sim14.js).
+  const BAYS = 4, r1 = (x) => Math.round(x * 10) / 10;
+  const garage = (T) => innGar(T)[1];
+  ST.inBay = (v) => { const l = v ? garage(ST.T) : null, a = l ? l.biz.bay : null; if (a) for (let i = 0; i < a.length; i++) if (a[i][0] === v.i) return a[i]; return null; };
+  const okV = (v) => { const T = ST.T; if (!v || v.at || !v.own.length) return null; const h = T.H[v.own[v.own.length - 1][0]]; return h && !h.gone && h.m.length ? h : null; };
+  // What it costs, when it is done: the household (on the book when it can't, D65), the garage, and a third of it for the part from Milford.
+  const billFor = (T, l, h, row) => {
+    const n = row[5], own = row[7] ? Math.min(n, 250) : n;
+    if (l) {
+      const b = l.biz, cz = h.sav < own + 100 ? (ST.shortEv(T, h) || []).filter((i) => ok(T, i)) : []; if (cz.length && ST.tabRoom(l, h, own)) ST.tabPut(l, h, own, cz);
+      ST.mv('h', h, 'b', l, own, 'garage'); if (n > own) ST.mv('in', null, 'b', l, n - own, 'garage'); const pt = Math.round(n * 0.3); ST.mv('b', l, 'out', null, pt, 'parts'); X.shopIn(l, n); X.dbAdd(l, 'o', pt, 'g', pt); ST.kset(b, 'rin').rin = (b.rin || 0) + n - pt;
+    } else { ST.mv('h', h, 'out', null, own, 'garage'); T.leak += own; }
+  };
+  // v (or null: nothing of theirs on record), whose, the event, k as in v.wr (0 a wreck, 1 into something, 2 hail, 3 an axle, 4 it quit),
+  // the cost, and how much better it runs after.
+  ST.toBay = (v, h, e, k, cost, fix) => {
+    const T = ST.T, ins = (k === 0 || k === 2) && ST.hashK(T.seed, h.i, 'carins') < 0.6 ? 1 : 0, row = [v ? v.i : 0, 0, 0, 0, e > 0 ? e : -1, cost, fix, ins];
+    if (!v || !garage(T)) { billFor(T, null, h, row); if (v) v.c = r1(Math.min(97, v.c + fix)); return; }
+    const L = D.BAYKIND[k]; row[2] = L[ri(L.length)]; if (k === 0) ST.todo(ST.C.day + 1, 'bayin', { r: row }); else bayIn(T, row); // (a wreck is towed in the next morning)
+  };
+  // The last thing that happened to it, or -1: one that just quits did it on its own.
+  const oldHit = (T, v) => { for (let i = v.wr.length - 1; i >= 0; i--) if (ok(T, v.wr[i][0])) return v.wr[i][0]; return -1; };
+  const bayIn = (T, row) => {
+    const l = garage(T), C = ST.C, b = l ? l.biz : null, v = row[0] ? ST.vehAt(row[0]) : null, h = row[0] ? okV(v) : null; if (row[0] && (!h || ST.inBay(v))) return;
+    if (!l) { if (h) { billFor(T, null, h, row); v.c = r1(Math.min(97, v.c + row[6])); } return; }
+    if (b.bay && b.bay.length >= BAYS) { ST.todo(C.day + 2 + ri(3), 'bayin', { r: row }); return; }
+    const E = row[4] > 0 ? T.ei[row[4]] : null; if (E && E.k === 'crash') E.x.bay = 1;
+    const wait = row[0] ? ch(E && E.k === 'crash' ? 0.2 : 0.025) ? 15 + ri(18) : 2 + ri(9) : 3; row[1] = C.day; row[3] = C.day + wait;
+    if (h && wait > 14 && !ok(T, row[4])) { const q = ST.adults(h)[0]; if (q) row[4] = ev('moment', [q.id], { m: 1, h: 8, c: [oldHit(T, v)], x: Object.assign({ t: '{0}’s {v} wouldn’t start this morning.', c: 'money' }, ST.vehX(v)) }); }
+    if (row[4] > 0 && wait > 14) X.hold(row[4]); // (cited in two weeks)
+    if (b.bay) b.bay.push(row); else ST.kset(b, 'bay').bay = [row]; ST.todo(row[3], 'bayout', { v: row[0], day: C.day }); if (h && wait > 14) ST.todo(C.day + 14, 'inthebay', { v: row[0], day: C.day });
+    if (h) mechanic(T, l, v, h, row);
+  };
+  ST.TODO.bayin = (t) => bayIn(ST.T, t.r);
+  const mechanic = (T, l, v, h, row) => {
+    const own = ST.adults(h)[0], q = own ? handAt(T, l, own) : null, E = row[4] > 0 ? T.ei[row[4]] : null; if (!q) return;
+    if (E && E.k === 'crash') {
+      const s = P(E.w[0]); if (E.w.indexOf(q.id) < 0) E.x.mch = q.id;
+      if (!s.d && age(s) >= 18) { if (E.x.deer) ST.kwAdd(q, s, 'deer', E.i, l.i); else if (E.x.sm) ST.kwAdd(q, s, 'beer', E.i, l.i); }
+      if (E.w.length > 1 && !E.x.pass && E.x.dead == null && !E.x.died && !E.x.deer) ST.todo(ST.C.day + 8 + ri(20), 'sue', { ev: E.i });
+    }
+    // (One who isn't honest backs it into the door and offers to have a look at the light. Nobody ever finds out.)
+    if (!ST.coarse && q.hh !== h.i && q.t[TR.honest] < 35 && ch(0.05 * (ST.TEST.light || 1))) { row[5] += 30; ev('moment', [q.id, own.id], { m: 1, p: l.i, h: 10, c: [E ? E.i : oldHit(T, v)], x: Object.assign({ s: 1, t: '{0} cracked the tail light on {1}’s {v} backing it into the bay. “Want me to look at that light? No charge to look.” The new one was thirty dollars.', c: 'money', tl: 1 }, ST.vehX(v)) }); }
+  };
+  ST.TODO.bayout = (t) => {
+    const T = ST.T, l = garage(T), a = l ? l.biz.bay : null, n = a ? a.findIndex((r) => r[0] === t.v && r[1] === t.day) : -1; if (n < 0) return; const row = a[n]; a.splice(n, 1); if (!a.length) ST.kdel(l.biz, 'bay');
+    if (!row[0]) { ST.mv('in', null, 'b', l, row[5], 'garage'); X.shopIn(l, row[5]); ST.kset(l.biz, 'rin').rin = (l.biz.rin || 0) + row[5]; return; }
+    const v = ST.vehAt(row[0]), h = okV(v); if (!h) return; billFor(T, l, h, row); v.c = r1(Math.min(97, v.c + row[6]));
+  };
+  ST.TODO.inthebay = (t) => {
+    const T = ST.T, l = garage(T), a = l ? l.biz.bay : null, row = a ? a.find((r) => r[0] === t.v && r[1] === t.day) : null; if (!row || !ok(T, row[4])) return; const v = ST.vehAt(row[0]), h = okV(v), p = h ? ST.adults(h)[0] : null; if (!p) return;
+    ev('inthebay', [p.id], { m: 1, p: l.i, h: 9, c: [row[4]], x: Object.assign({ pt: row[2] }, ST.vehX(v)) });
+  };
+  // A family from the road (S10-C, R77): their car is in a bay for the three nights.
+  ST.roadCar = (o) => { const T = ST.T, L = D.BAYKIND[4]; if (garage(T)) bayIn(T, [0, 0, L[ri(L.length)], 0, o.ev, 140, 0, 0]); };
+  // Hit by a car on foot, and nobody has said sorry: small claims (sim15.js). The one who mended the truck may be asked what the cab smelled of.
+  ST.TODO.sue = (t) => {
+    const T = ST.T, e = T.ei[t.ev]; if (!e || e.w.length < 2) return; const q = P(e.w[0]), p = P(e.w[1]), bad = e.x.drunk || e.x.sm; if (!here(q) || !here(p) || p.hh === q.hh || q.jail || age(p) < 18 || age(q) < 18 || ST.kin(p, q) || ST.aff(p, q) > 30 || !ch((bad ? 0.6 : 0.25) * (ST.TEST.sue || 1))) return;
+    ST.claim(p, q, e.i, 200 + ri(8) * 100, 'wreck', null); const m = e.x.mch != null ? P(e.x.mch) : null, cs = T.cases[T.cases.length - 1]; if (!bad || !m || !here(m) || m === p || m.t[TR.honest] < 40) return;
+    cs.wit = [[m.id, q.id, 1]]; const g = garage(T); X.hold(ev('witness', [m.id, q.id], { m: 2, p: g ? g.i : -1, h: 10, c: [cs.ev, e.i], x: { cs: cs.i, k: 'claim', t: 1, how: 'bay' } })); ST.bump1(q, m, -18, -20);
+  };
+  { const c0 = ST.closeBiz; ST.closeBiz = (pl, causes, kind, red) => {
+    const T = ST.T, b = pl.biz, H = b.hid ? ST.roomers(T, pl) : [], B = b.bay || []; if (b.bay) ST.kdel(b, 'bay');
+    B.forEach((r) => { const v = r[0] ? ST.vehAt(r[0]) : null, h = v ? okV(v) : null; if (h) { billFor(T, null, h, r); v.c = r1(Math.min(97, v.c + r[6])); } }); // (towed to Milford)
+    H.forEach((x) => { const h = HH(x[0]); if (x[3] !== 'fire') moveOn(T, pl, x[0], x[4], true); else { const home = ST.vacantHome(x[0], Math.max(0, h.sav)); if (home) ST.settle(h, home); } }); if (b.hid) ST.kdel(b, 'hid');
+    return c0(pl, causes, kind, red);
+  }; }
 
   // T.fp: the shops the player follows (S14-C, D61), at most ten. Display only, never read here (ST.PLAYERKEYS).
   const init20 = X.init; X.init = (T) => { init20(T); T.fp = []; ST.millOpens(T, T.L[T.millId], T.foundEv, 1); };

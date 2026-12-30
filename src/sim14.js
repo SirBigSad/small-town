@@ -588,7 +588,9 @@
     let t, v0, v1, hd = null;
     if (e.k === 'crash') {
       const foot = b && !x.pass && age(b) >= 14;
-      t = x.drunk ? [a.id, 2] : x.tired || x.aw ? [a.id, 0] : foot && H('vt') < 0.15 ? [b.id, 0] : H('vt') < 0.6 ? [-1, 0] : [a.id, 0];
+      // (Nobody was told, but the cab smelled of beer: x.sm, Only you know. Whoever mends it knows, S22-C, D80.)
+      if (!x.drunk && ad(a) && a.drink >= 1 && (e.h >= 17 || e.h < 5) && H('sm') < (a.drink >= 2 ? 0.8 : 0.45)) x.sm = 1;
+      t = x.drunk || x.sm ? [a.id, 2] : x.tired || x.aw ? [a.id, 0] : foot && H('vt') < 0.15 ? [b.id, 0] : H('vt') < 0.6 ? [-1, 0] : [a.id, 0];
       v0 = foot && H('v0') < 0.4 ? [b.id, 0] : [-1, 0]; v1 = [a.id, a.drink && ad(a) ? 2 : 1];
     } else if (!b) return;
     else if (e.k === 'fight') { t = [H('vt') < 0.7 ? a.id : b.id, 0]; v0 = [b.id, big(a)]; v1 = [a.id, 1 + big(b)]; }
@@ -608,7 +610,7 @@
     if (e.k === 'fight' && !ST.coarse && e.p >= 0 && ST.isPublic(e.p)) { const ids = ST.atHour(19).by[e.p], w = []; if (ids) for (let i = 0; i < ids.length && w.length < 6; i++) if (e.w.indexOf(ids[i]) < 0) w.push(ids[i]); if (w.length) x.wv = w; }
   });
   // A deer ran out in front of them (x.deer, sim8.js, known only after the wreck is on record): it was nobody's fault.
-  ST.verDeer = (e) => { const v = ST.vers(e); if (!v) return; let i = v.findIndex((y) => y[0] < 0); if (i < 0) i = v.push([-1, 0]) - 1; e.x.tv = i; };
+  ST.verDeer = (e) => { if (e.x.sm) delete e.x.sm; const v = ST.vers(e); if (!v) return; let i = v.findIndex((y) => y[0] < 0); if (i < 0) i = v.push([-1, 0]) - 1; e.x.tv = i; };
   // How somebody tells it: { i: which version, b: whom they blame, s: how big they make it }, or null when they have
   // nothing to say about it. The ones in it hold their own, and whoever saw it the true one. Anyone else holds the version of the side
   // they like; when that says nothing, one of them by a hash, the true one a little more often. Told second-hand it grows by a step (never past 2). Read by the
@@ -616,7 +618,7 @@
   ST.vers = (e) => (VK[e.k] && e.x && Array.isArray(e.x.v) ? e.x.v : null);
   ST.versionOf = (p, e) => {
     const x = e.x, v = ST.vers(e); if (!v) return null; const out = (i, up) => ({ i: i, b: v[i][0], s: Math.min(2, v[i][1] + up) });
-    if (p.id === e.w[0]) return out(0, 0); if (p.id === e.w[1]) return out(1, 0); if (x.wv && x.wv.indexOf(p.id) >= 0) return out(x.tv, 0);
+    if (p.id === e.w[0]) return out(0, 0); if (p.id === e.w[1]) return out(1, 0); if ((x.wv && x.wv.indexOf(p.id) >= 0) || x.mch === p.id) return out(x.tv, 0);
     const T = ST.T, a = T.P[e.w[0]], b = e.w.length > 1 ? T.P[e.w[1]] : null, da = ST.aff(p, a), db = b ? ST.aff(p, b) : 0, was = p.b < e.d - 3652 && (p.nat || !(p.arr > e.d)), h = ST.hashK(T.seed, p.id, e.w[0], e.d);
     if (!was && Math.abs(da) < 15 && Math.abs(db) < 15) return null; if (h > 0.6 && Math.abs(da) < 8 && Math.abs(db) < 8) return null;
     const up = !was || h * 7 % 1 < 0.3 ? 1 : 0;

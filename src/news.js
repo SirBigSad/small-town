@@ -16,6 +16,8 @@
       { t: 'A safety board at the mill gate. The day it goes back to zero, the town feels it.', try: 'On the mill’s page, look at the big number on the safety board. Skip a day and look again. Is it one more?' },
       { t: 'Some jobs know things. The pharmacist, the teller, the bartender, the stylist and the plumber each keep what they have seen. Now and then one slips, and it costs the shop.', try: 'Open the page of whoever runs the pharmacy or pours at the bar and stay on Now. Is there a card called Known through the job? Does every line fit?' },
       { t: 'A list of bad checks by the register at the grocery, and a thank-you when one is paid.', try: 'On the Map, tap the grocery and open it. If By the register is there, do the names and the amounts stay apart? Most weeks it is empty.' },
+      { t: 'Room 6 at the motel, for whoever just moved out. The register says who else has stayed, and why.', try: 'On the Map, tap the motel if your town has one and open it. Is every line of The register easy to read?' },
+      { t: 'The garage: trucks waiting on parts, and a mechanic who knows who hit the deer.', try: 'On the Map, tap the garage and open it. Tap a truck under In the bays. Does its page say it is there?' },
       'Once in a long while a shop is robbed at closing. After it there is a buzzer on the door, and nobody closes alone.',
       'Not yet tried on a phone.'
     ]
