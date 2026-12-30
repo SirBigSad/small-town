@@ -230,6 +230,11 @@ if (T.ph) {
   const b = T.L[T.millId].biz, n = (k) => T.E.filter((e) => e.k === k).length, lay = T.E.filter((e) => e.k === 'layoffs'), hu = [0, 0, 0]; T.E.forEach((e) => { if ((e.k === 'hurt' || e.k === 'millaccident') && e.x && e.x.ln >= 0) hu[e.x.ln]++; });
   console.log('the mill sells to: ' + ((b.cu || []).map((r) => ST.D.MILLCUST[r[0]][0] + ' ' + Math.round(r[1] * 100) + '% to ' + ST.year(r[2])).join(', ') || 'nobody') + ' | lost ' + n('lostcustomer') + ', new ' + n('newcustomer') + ' | machines from ' + (b.ln || []).map((r) => r[1]).join(', ') + ', hurt on each ' + hu.join(', ') + ' | the board says ' + (b.closed ? 'nothing' : T.day - b.sb) + ', record ' + (b.sbr || 0) + ', back to zero ' + T.E.filter((e) => e.k === 'board' && !e.x.up).length + ' times | layoffs ' + lay.length + ', after a customer lost ' + lay.filter((e) => (e.c || []).some((c) => T.ei[c] && T.ei[c].k === 'lostcustomer')).length);
 }
+// Jobs that know things, bad checks and robberies (S22-B, D77, D79).
+{
+  const E = (k) => T.E.filter((e) => e.k === k), by = {}, kw = {}; E('leak').forEach((e) => { by[e.x.k] = (by[e.x.k] || 0) + 1; }); live.forEach((p) => (p.kw || []).forEach((r) => { kw[r[1]] = (kw[r[1]] || 0) + 1; })); const g = T.L.filter((l) => l.biz && l.biz.bc);
+  console.log('leaks ' + E('leak').length + ' ' + JSON.stringify(by) + ', families that changed stores over one ' + E('leftstore').filter((e) => e.x.y === 't').length + ' | known through a job now ' + JSON.stringify(kw) + ' | bad checks ' + E('badcheque').length + ', names up now ' + g.reduce((a, l) => a + l.biz.bc.length, 0) + ' | robberies ' + (E('robbery').map((e) => ST.year(e.d) + ' ' + ST.plName(T.L[e.p])).join(', ') || 'none'));
+}
 // Who has edited the Ledger, and what it said (S11-B).
 if (T.ed) {
   const n = (k) => T.E.filter((e) => e.k === k).length, p = ST.editor(T);

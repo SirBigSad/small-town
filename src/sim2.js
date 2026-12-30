@@ -78,6 +78,7 @@
     if (r.kn[q.id] != null) { if (r.dq && r.dq[q.id] && r.kn[q.id] === r.kn[p.id] && r.ab.indexOf(p.id) < 0) { ST.learn(q, r, r.kn[p.id], p); passed(p, q, r, 0, 0); } else if (r.k === 'affair' && r.no && r.no[q.id] && r.ab.indexOf(p.id) < 0 && ((ST.aff(p, q) > 35 && p.t[TR.honest] > 50) || ch(0.05))) { ST.faceIt(q, r, r.kn[q.id], p.id); passed(p, q, r, 0, 1); } return; }
     if (r.ab.indexOf(p.id) >= 0) return; // people don't spread their own secrets
     if (r.cv && !r.pub && ch(0.7)) return; // "It's the flu" (S7-A, R16): a covered drinking story spreads a third as fast
+    if (r.jb && r.jb[p.id] != null && !r.pub) return; // (known through the job, and kept behind the counter: S22-B, D77, sim16.js)
     let ver = r.kn[p.id];
     if (r.v[ver].dead || (tbl && tableAbout(tbl, r.v[ver].w))) return;
     // A secret told in confidence (S6-A, R20): kept, unless the two fell out or it slips; a pastor never tells.

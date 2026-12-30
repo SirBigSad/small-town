@@ -14,6 +14,9 @@
       { t: 'The mill has named customers now, with contracts that run out. Losing the big one is why the short weeks come.', try: 'On the Map, tap the mill and open it. Does it list who it sells to, with a year for each? Is every line easy to read?' },
       { t: 'Three lines with their own machines. The old one is the one that hurts people.', try: 'On the mill’s page, look for The three lines. Do the words and the numbers on the right stay apart?' },
       { t: 'A safety board at the mill gate. The day it goes back to zero, the town feels it.', try: 'On the mill’s page, look at the big number on the safety board. Skip a day and look again. Is it one more?' },
+      { t: 'Some jobs know things. The pharmacist, the teller, the bartender, the stylist and the plumber each keep what they have seen. Now and then one slips, and it costs the shop.', try: 'Open the page of whoever runs the pharmacy or pours at the bar and stay on Now. Is there a card called Known through the job? Does every line fit?' },
+      { t: 'A list of bad checks by the register at the grocery, and a thank-you when one is paid.', try: 'On the Map, tap the grocery and open it. If By the register is there, do the names and the amounts stay apart? Most weeks it is empty.' },
+      'Once in a long while a shop is robbed at closing. After it there is a buzzer on the door, and nobody closes alone.',
       'Not yet tried on a phone.'
     ]
   };

@@ -683,7 +683,7 @@
     if (a >= 30 && p.kids.length) family(p, a);
     if (!p.nk && a >= 10 && a < 30 && chw(0.0007)) { const used = {}; ST.T.live.forEach((id) => { const o = ST.T.P[id]; if (o.nk) used[o.nk] = 1; }); const n = pick(D.NICK.concat(p.sex === 'm' ? D.NICKM : D.NICKF)); if (!used[n]) p.nk = n; }
     if (!p.nk && p.job && ch(0.01)) { if (p.job.role === 'doctor') p.nk = 'Doc'; else if (p.job.role === 'coach' && ST.C.day - p.job.since > 1500) p.nk = 'Coach'; }
-    if (a >= 19 && !p.jail) burglary(p, a);
+    if (a >= 19 && !p.jail) { burglary(p, a); if (p.t[TR.honest] < 30 && a < 60 && chw(0.003 * (p.drink >= 1 || p.pill >= 1 ? 4 : 1) * (ST.TEST.rob || 1))) ST.robShop(p); } // (S22-B, D79, sim16.js)
     if (a >= 18 && p.st !== 'student' && here(p)) { if (p.hc.length) ailing(p, a); needs(p, a); }
   };
   // Leaving work early, with the reason written down first.
@@ -1155,7 +1155,7 @@
   X.enact = (is, e) => { const B = ST.T.bud; if (is.k === 'taxup') { B.rate = r1(Math.min(1.9, B.rate + 0.2)); ST.todo(ST.C.day + 900, 'unflag', { flag: 'taxup' }); } else if (is.k === 'taxdown') { B.rate = r1(Math.max(0.6, B.rate - (B.rate > 1.2 && B.cash > 160000 ? 0.3 : 0.15))); /* (a full bank and high taxes: a bigger cut, S10+S11 review) */ ST.todo(ST.C.day + 1100, 'unflag', { flag: 'taxdown' }); } else if (is.k === 'park' || is.k === 'pool' || is.k === 'sidewalks' || is.k === 'levee' || is.k === 'merge') ST.mv('t', null, 'out', null, is.k === 'pool' ? 60000 : is.k === 'levee' ? 45000 : is.k === 'merge' ? 30000 : 20000, 'project'); };
 
   // ---------- crime and justice ----------
-  X.caseOpen = (k, evId, culprit, victim, pl) => { const T = ST.T; const c = { i: T.cases.length, k: k, ev: evId, d: ST.C.day, cu: culprit, v: victim, pl: pl, sus: [], pts: 0, st: 'open' }, dr = k === 'burglary' ? ST.drifterNow() : null; if (dr) c.dr = [dr.n, dr.from]; T.cases.push(c); ST.kset(T, 'crime').crime = (T.crime || 0) + 1; return T.cases[T.cases.length - 1]; };
+  X.caseOpen = (k, evId, culprit, victim, pl) => { const T = ST.T; const c = { i: T.cases.length, k: k, ev: evId, d: ST.C.day, cu: culprit, v: victim, pl: pl, sus: [], pts: 0, st: 'open' }, dr = k === 'burglary' || k === 'robbery' ? ST.drifterNow() : null; if (dr) c.dr = [dr.n, dr.from]; T.cases.push(c); ST.kset(T, 'crime').crime = (T.crime || 0) + 1; return T.cases[T.cases.length - 1]; };
   function burglary(p, a) {
     const T = ST.T, h = HH(p); if (!h || p.t[TR.honest] > 38) return;
     if (!(h.sav < 500 ? chw(ST.TUNE.burg.v) : a < 28 && p.t[TR.temper] > 58 && chw(0.0012))) return;
@@ -1216,7 +1216,7 @@
     const guilty = g >= 5; c.jury = pool.map((j) => j.id); c.votes = votes; c.g = g; c.st = 'closed'; c.verdict = guilty ? 1 : 0; c.wrong = guilty && def.id !== c.cu ? 1 : 0;
     c.vev = ev('verdict', [def.id].concat(c.jury), { m: 3, c: [c.cev], h: 15, x: { k: c.k, cs: c.i, guilty: guilty ? 1 : 0, g: g, n: pool.length, ct: 1 }, f: -2 });
     ST.courtDay(def, pool, c.cev); // at the courthouse in Cedar Ridge (S10-B, R74)
-    if (guilty) { ST.todo(C.day + 1, 'jail', { p: def.id, ev: c.vev, mo: c.k === 'arson' ? 24 + ri(36) : c.k === 'cook' ? 18 + ri(30) : c.k === 'assault' ? 3 + ri(9) : c.k === 'burglary' ? 10 + ri(14) : 6 + ri(8) }); if (c.wrong) ST.X.shift(def, TR.faith, -10, c.vev); if (c.wrong && c.cu >= 0 && P(c.cu)) P(c.cu).why.guilt = c.vev; else if (!c.wrong) outCase(c); }
+    if (guilty) { ST.todo(C.day + 1, 'jail', { p: def.id, ev: c.vev, mo: c.k === 'arson' ? 24 + ri(36) : c.k === 'cook' ? 18 + ri(30) : c.k === 'assault' ? 3 + ri(9) : c.k === 'robbery' ? 20 + ri(28) : c.k === 'burglary' ? 10 + ri(14) : 6 + ri(8) }); if (c.wrong) ST.X.shift(def, TR.faith, -10, c.vev); if (c.wrong && c.cu >= 0 && P(c.cu)) P(c.cu).why.guilt = c.vev; else if (!c.wrong) outCase(c); }
     else { def.rep = clamp(def.rep + 8, -100, 100); if (def.id === c.cu && c.v >= 0 && here(P(c.v))) { ST.bump1(P(c.v), def, -40, -50); P(c.v).why['grudge' + def.id] = c.vev; } }
   }
   // The crime is out in the open now: the event loses its "Only you know" and the story is public.

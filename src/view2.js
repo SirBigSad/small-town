@@ -6,7 +6,7 @@
   const his = (p) => ST.pro(p, 'his'), him = (p) => ST.pro(p, 'him'), he = (p) => ST.pro(p, 'he');
   const ord = (n) => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  const CRIME = { theft: 'theft', burglary: 'burglary', arson: 'arson', cook: 'making drugs', assault: 'assault', claim: 'small claim' }, CASE = { theft: 'missing money', burglary: 'break-in', arson: 'fire', cook: 'trailer fire', assault: 'assault', claim: 'small claim' };
+  const CRIME = { robbery: 'robbery', theft: 'theft', burglary: 'burglary', arson: 'arson', cook: 'making drugs', assault: 'assault', claim: 'small claim' }, CASE = { robbery: 'robbery', theft: 'missing money', burglary: 'break-in', arson: 'fire', cook: 'trailer fire', assault: 'assault', claim: 'small claim' };
   ST.CRIME = CRIME; ST.CASEWORD = CASE;
   const said = (e) => { const b = P(e.w[1]); return D.SAID[e.x.sd].replace(/\{1f\}/g, b.fn).replace(/\{1his\}/g, his(b)).replace(/\{1he\}/g, he(b)); };
   ST.saidLine = (e) => (e.x && e.x.sd != null && P(e.w[0]) ? P(e.w[0]).fn + ' ' + said(e) + '.' : '');
@@ -802,6 +802,7 @@
     leftstore: (e, F, T) => {
       const x = e.x, q = P(e.w[0]), at = ST.pnEv(e, T), two = q && T.H.some((h) => !h.gone && h.m.length && h.i !== q.hh && ST.hhName(h) === x.ln), who = two ? F.p(e.w[0]) + '’s family' : 'The ' + famsW(e);
       if (x.y === 'g') return who + vary(e, x, [' stopped going to ' + at + '.', ' won’t set foot in ' + at + ' anymore.', two ? ' has bought its last thing at ' + at + '.' : ' have bought their last thing at ' + at + '.']) + toW(e, T);
+      if (x.y === 't') return who + vary(e, x, [' stopped going to ' + at + '. Their business got around, and it started there.', ' won’t go back to ' + at + '. Somebody there talked.']) + toW(e, T);
       if (x.y === 'p') return who + vary(e, x, [' stopped going to ' + at + '. It was the prices.', two ? ' counts every dollar now, and ' + at + ' lost out.' : ' count every dollar now, and ' + at + ' lost out.', ' left ' + at + ' for lower prices.']) + toW(e, T);
       return who + ' stopped going to ' + at + '.' + toW(e, T);
     }
@@ -816,9 +817,16 @@
   ST.SHORTDID = shortDid; // (a later way through adds its own words)
   Object.assign(TXT, {
     latepay: (e, F, T) => 'Paychecks at ' + ST.pnEv(e, T) + ' are a week late.',
-    foundstash: (e, F) => F.p(e.w[1]) + ' found ' + F.p(e.w[0]) + '’s coffee can ' + canAt(e.x.g) + ': ' + ST.cash(e.x.n, e.d) + '.' + (e.x.dr ? ' It was gone by the weekend.' : ''),
+    foundstash: (e, F) => F.p(e.w[1]) + ' found ' + F.p(e.w[0]) + '’s coffee can ' + canAt(e.x.g) + ': ' + ST.cash(e.x.n, e.d) + '.' + (e.x.lk ? ' Somebody at the bank had said one word too many.' : '') + (e.x.dr ? ' It was gone by the weekend.' : ''),
     shortmonth: (e, F, T) => (shortDid[e.x.k] || shortDid.less)(e, F, T) + ' to get through ' + MONTHS[ST.ymd(e.d).m] + '.'
   });
+  // Jobs that know things, the list by the register, and a shop held up at closing (S22-B, D77, D79, sim16.js).
+  Object.assign(TXT, {
+    leak: (e, F, T) => (e.x.k === 'stash' ? 'Somebody at ' + ST.pnEv(e, T) + ' said a word too many to ' + F.p(e.x.to) + ' about ' + F.p(e.w[1]) + '’s small bills.' : 'Word got out about ' + F.p(e.w[1]) + '. It started at ' + ST.pnEv(e, T) + '.'),
+    badcheque: (e, F, T) => F.p(e.w[0]) + '’s name went up on the bad check list at ' + ST.pnEv(e, T) + ', over ' + ST.cash(e.x.n, e.d) + '.',
+    robbery: (e, F, T) => ST.pnEv(e, T).replace(/^the /, 'The ') + ' was robbed at closing. ' + F.p(e.w[0]) + ' was alone at the register. ' + ST.cash(e.x.amt, e.d) + (e.x.pills ? ' and a shelf of pain pills' : '') + ' gone.'
+  });
+  Object.assign(CAT, { leak: 'gossip', badcheque: 'money', robbery: 'trouble' });
   Object.assign(CAT, { latepay: 'money', foundstash: 'love', shortmonth: 'money' });
   // Things with a past, moving day and the estate sale (S20-B, D89, D93). x.tk the kind of thing, x.fr whose it was before: "his
   // father’s pocket watch", "her late husband’s rifle", "Ada Voss’s cedar chest", else its own name. nm: how to print somebody's name.
@@ -1490,10 +1498,13 @@
     toolatesale: (e, p) => (e.w[0] === p.id ? 'It was gone. Sold before I got there. It was the one thing I wanted.' : nm1(e.w[0]) + ' came for one thing, and I’d sold it.'),
     foundstash: (e, p) => (e.w[1] === p.id ? 'There was a coffee can ' + ST.canAt(e.x.g) + '. ' + ST.cash(e.x.n, e.d) + ' in it. I keep thinking about how long that takes.' : nm1(e.w[1]) + ' found the can. I had a reason. It didn’t sound like one out loud.'),
     shortmonth: (e, p) => (e.w[0] !== p.id ? nm1(e.w[0]) + ' came by about money. I said yes before the question was finished.' : { doctor: 'I canceled the doctor. It can wait. It has waited before.', kin: 'Asked ' + nm1(e.w[1]) + ' for money. The asking was worse than the owing.', tab: 'Had the groceries written down in the book. Kept my eyes on the bread.', overtime: 'Signed up for every extra shift they had. My feet know it already.', pawn: 'Took it to Milford and came home without it. I told them it was at the jeweler’s.', sell: 'Sold it to somebody who’ll look after it. That’s what I keep saying.', job2: 'Two jobs now. I say hello to the kids on the stairs.', can: 'Emptied the coffee can tonight. Said it was overtime.', less: 'Did the sums at the kitchen table until they came out. They came out thin.' }[e.x.k] || 'Did the sums at the kitchen table until they came out.'),
+    leak: (e, p) => (mine(e, p) ? 'I said something I shouldn’t have. It was out before I heard it.' : e.x.k === 'stash' ? '' : 'People looked at me today like they know. I think they know.'),
+    badcheque: (e, p) => (mine(e, p) ? 'The check came back. My name is taped up by the register where everybody buys their bread.' : ''),
+    robbery: (e, p) => (mine(e, p) ? 'I gave them the drawer. I said “take it” like I was making change. My hands didn’t stop till I was home.' : ''),
     tornout: (e, p) => (e.w[1] === p.id ? 'Tore out the pages with ' + (P(e.w[0]) ? P(e.w[0]).fn : 'the') + '’s name on them. They burned fast.' : ''),
     eqfail: (e, p) => (e.w[0] !== p.id ? (e.w[1] === p.id ? 'Half the meat from ' + ST.pnEv(e, ST.T) + ' is in the church freezer tonight. I made room.' : '') : e.x.it === 'sign' ? 'The “' + e.x.lt + '” went out on the sign. ' + (e.x.do === 'new' ? 'I had it all done over.' : 'I looked at it from across the street. You can still read it.') : e.x.it === 'roof' ? 'Rain came through the roof at the shop. Buckets all night.' : 'The ' + ST.eqName(e.x.it) + ' quit on me today.' + (e.x.do === 'no' ? ' I can’t pay for it this month.' : ' There goes the money I had put by.')),
     inspected: (e, p) => (e.w[0] === p.id ? 'The county man came. ' + e.x.n + (e.x.n < 75 ? '. It goes in the window where everybody can read it.' : e.x.n > 93 ? '. I put it up straight.' : '. I’ve had worse.') : ''),
-    leftstore: (e, p) => (e.w[0] === p.id ? 'We don’t go to ' + ST.pnEv(e, ST.T) + ' anymore. ' + (e.x.y === 'p' ? 'The other place is cheaper. I keep my eyes on the road when I drive by.' : 'I won’t give them another dollar.') : ''),
+    leftstore: (e, p) => (e.w[0] === p.id ? 'We don’t go to ' + ST.pnEv(e, ST.T) + ' anymore. ' + (e.x.y === 't' ? 'What I buy there is my business. They made it everybody’s.' : e.x.y === 'p' ? 'The other place is cheaper. I keep my eyes on the road when I drive by.' : 'I won’t give them another dollar.') : ''),
     tooknothing: (e, p) => 'Paid everybody at ' + ST.pnEv(e, ST.T) + ' and there was nothing left for me. Not one dollar.',
     drawershort: (e, p) => 'Counted the drawer three times. Short' + (e.x.ag ? ' again' : '') + '. I know who was on. I don’t want to know.',
     accused: (e, p) => (mine(e, p) ? nm1(e.w[1]) + ' asked me if I took money out of the drawer. Me. I didn’t know where to look.' : 'I asked ' + nm1(e.w[0]) + ' about the drawer. I was wrong, and now it’s been said.'),
@@ -1728,7 +1739,7 @@
     // A moment's money was written in its year's dollars when it happened (sim3.js); marked as ST.text marks it.
     return 'Today: ' + t.replace(/^My\b/, 'my').replace(/\$\d[\d,.]*/g, (m) => (ST.MARK ? '⟦$⟧' : '') + m);
   };
-  const DAFT = { ret: ['Woke at five. Nowhere to be.', 'Up before the sun out of habit. The body doesn’t know I quit.', 'Fixed the screen door. Then I didn’t know what to do with the afternoon.'],
+  const DAFT = { rob: ['Checked the lock twice, then sat in the truck and wondered about it.', 'A man came in at closing with his hood up. It was raining. That’s all it was.'], ret: ['Woke at five. Nowhere to be.', 'Up before the sun out of habit. The body doesn’t know I quit.', 'Fixed the screen door. Then I didn’t know what to do with the afternoon.'],
     wed: ['Still not used to the ring.', 'Two toothbrushes in the cup now.', 'We ate supper on the good plates for no reason at all.'],
     baby: ['Up three times last night. Wouldn’t trade it.', 'The baby smiled at me. I swear it was a smile.', 'Fell asleep sitting up. Again.'],
     job: ['Somewhere to be in the morning again. I’d forgotten how that feels.', 'First paycheck in a long time. Bought the good coffee.'],
@@ -1841,7 +1852,7 @@
   ST.rainSoon = (day) => { const c = ST.wxOn(day + 1); return c === 'r' || c === 't'; };
   // The old injury that aches before rain: 'My knee', 'My back', or ''.
   ST.weatherAche = (p) => { if (ST.age(p, ST.T.day) < 35) return ''; const L = p.inj || [], x = L.find((q) => (q[0] === 'knee' || q[0] === 'hip' || q[0] === 'back') && q[3] < 4 && ST.T.day - q[1] > 1826); return x ? 'My ' + x[0] : X.hasCond(p, 'knees') ? 'My knee' : ''; };
-  const QAFT = { ret: ['I don’t know how I ever had time to work.', 'Still wake up at five. The body doesn’t know I quit.'], wed: ['Still getting used to the ring.', 'Married. Can you believe it?'],
+  const QAFT = { rob: ['I don’t like the last ten minutes before closing.', 'I look up every time that door opens.'], ret: ['I don’t know how I ever had time to work.', 'Still wake up at five. The body doesn’t know I quit.'], wed: ['Still getting used to the ring.', 'Married. Can you believe it?'],
     baby: ['Ask me anything except how I slept.', 'Have you seen the baby? Here, I have a picture.'], laid: ['Something will turn up. It has to.', 'I’ll find something. I always have.'],
     job: ['Somewhere to be in the morning again.', 'It’s good to be working.'], div: ['I’m doing fine. Really.', 'One day at a time.'],
     rel: ['I paid for it. I’d like to be done paying.', 'I’m keeping my head down.'], back: ['Same old town. I missed it.', 'It’s good to be home.'], kid: ['It’s their house now. I try to remember that.', 'A full house again. I like a full house.'] };

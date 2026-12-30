@@ -607,16 +607,20 @@
     let b = null; (p.mem || []).forEach((m) => { const e = T.ei[m[0]]; if (e && SPK.indexOf(e.k) >= 0 && (!b || e.d > b.d)) b = e; }); return b ? b.i : -1;
   };
   const atHome = (p, h) => { const s = p.sp >= 0 && !p.sep ? P(p.sp) : null; return s && s.hh === h.i && here(s) ? s : null; };
+  // The can comes to light: found on a shelf, or somebody at the bank said a word (S22-B, D77: cz the 'leak').
+  const canFound = ST.canFound = (p, s, h, cz) => {
+    const T = ST.T, n = p.can, dr = s.drink >= 2 && ch(0.5), x = { s: 1, n: n }; if (T.ei[cz].k === 'leak') x.lk = 1; if (dr) x.dr = 1; if (h.truck && h.own) x.g = 1;
+    const e = X.hold(ev('foundstash', [p.id, s.id], { m: 2, h: 19, p: h.pl, c: [cz], x: x, f: -1 }));
+    ST.mv('c', p, dr ? 'out' : 'h', dr ? null : h, n, 'can'); delete p.why.can; h.ten = Math.min(100, h.ten + 10); ST.bump1(s, p, -8, -15); if (dr) ST.bump1(p, s, -12, -12);
+    const g = 'grudge' + p.id, had = s.why[g]; s.why[g] = e; ST.argue(s, p, 'money'); if (had == null) delete s.why[g]; else s.why[g] = had;
+  };
   ST.canMonth = (h, ad) => {
     const T = ST.T, C = ST.C; let on = false;
     for (let i = 0; i < ad.length; i++) {
       const p = ad[i]; if (!p.can) continue; on = true; const s = atHome(p, h);
       if (!s) { ST.mv('c', p, 'h', h, p.can, 'canback'); delete p.why.can; continue; } // nobody to hide it from
       if (p.can >= 60 && ch(s.t[TR.nosy] / 100 / 60 * (ST.TEST.can || 1))) {
-        const n = p.can, dr = s.drink >= 2 && ch(0.5), x = { s: 1, n: n }; if (dr) x.dr = 1; if (h.truck && h.own) x.g = 1;
-        const e = X.hold(ev('foundstash', [p.id, s.id], { m: 2, h: 19, p: h.pl, c: [p.why.can], x: x, f: -1 }));
-        ST.mv('c', p, dr ? 'out' : 'h', dr ? null : h, n, 'can'); delete p.why.can; h.ten = Math.min(100, h.ten + 10); ST.bump1(s, p, -8, -15); if (dr) ST.bump1(p, s, -12, -12);
-        const g = 'grudge' + p.id, had = s.why[g]; s.why[g] = e; ST.argue(s, p, 'money'); if (had == null) delete s.why[g]; else s.why[g] = had;
+        canFound(p, s, h, p.why.can);
         continue;
       }
       const m = p.job ? ST.wage(p) : pkBase(T, p, C.day), a = Math.max(3, money(m * ST.pkRate(p) * 0.1));

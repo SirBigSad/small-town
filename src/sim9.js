@@ -422,7 +422,7 @@
   // (nerve and wit); someone nosy who is not very honest, or who hates someone, may name that one instead. Money gone
   // from a shop (theft) is seen only by someone in the shop at that hour ('shop'). One witness a household, each with
   // their own event. c.wit holds [witness, named, 1 true or 0 false] (4 at most).
-  const WITK = { burglary: 1, arson: 1, theft: 1 };
+  const WITK = { burglary: 1, robbery: 1, arson: 1, theft: 1 };
   const witnesses = (T, c) => {
     const e = T.ei[c.ev], l = T.L[c.pl]; if (!e || !l) return;
     const day = e.d, hr = e.h, night = hr >= 23 || hr < 6, seesL = ST.sightlines(l.i), up = {};
@@ -438,7 +438,7 @@
       if (!how) continue;
       const cu = c.cu >= 0 ? T.P[c.cu] : null;
       const n0 = wit.length;
-      if (cu && !cu.d && ch((q.t[TR.nerve] + q.t[TR.wit]) / 400)) wit.push([q.id, cu.id, 1, how]);
+      if (cu && !cu.d && ch((q.t[TR.nerve] + q.t[TR.wit]) / (c.k === 'robbery' ? 1300 : 400))) /* (a cap pulled down: S22-B) */ wit.push([q.id, cu.id, 1, how]);
       else if (q.t[TRN] > 60 && ch(0.25)) {
         let foe = null, fv = q.t[TR.honest] < 40 ? 0 : -30;
         for (const k in q.r) { const a = q.r[k][0]; if (a >= fv) continue; const o = T.P[+k]; if (!o || !here(o) || o.jail || ageAt(o, day) < 16 || o.id === c.cu || (v && o.id === v.id) || ST.kin(q, o)) continue; foe = o; fv = a; }

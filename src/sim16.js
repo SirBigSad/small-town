@@ -34,7 +34,7 @@
   };
   // What is hurting a shop most right now, as an event on record: hard times, the bypass, a store that took its trade
   // (hardCause, sim3.js), else something at the shop or the mill in the last half year, else the day it opened.
-  const HURT = { layoffs: 1, shortweeks: 1, strike: 1, millnotice: 1, millclosed: 1, blizzard: 1, flood: 1, tornado: 1 }, ATPL = { fire: 1, burglary: 1, theft: 1, scattered: 1, caughtdrawer: 1, tookover: 1, handover: 1 };
+  const HURT = { layoffs: 1, shortweeks: 1, strike: 1, millnotice: 1, millclosed: 1, blizzard: 1, flood: 1, tornado: 1 }, ATPL = { fire: 1, burglary: 1, robbery: 1, theft: 1, scattered: 1, caughtdrawer: 1, tookover: 1, handover: 1 };
   const shopCause = ST.shopCause = (pl, owner) => {
     const T = ST.T, C = ST.C, hc = ST.hardCause(pl); for (let i = 0; i < hc.length; i++) if (hc[i] > 0 && T.ei[hc[i]]) return hc[i];
     for (let i = T.E.length - 1; i >= 0 && T.E[i].d > C.day - 183; i--) { const e = T.E[i]; if ((HURT[e.k] && e.d <= C.day) || (e.p === pl.i && ATPL[e.k]) || ((e.k === 'opened' || e.k === 'rivalopen') && e.p !== pl.i && T.L[e.p] && T.L[e.p].k === pl.k)) return e.i; }
@@ -67,7 +67,7 @@
   const NONE = [];
   // One week: by[id] = 14 numbers, from and to for each weekday (0 and 0 when off).
   // cut (b.cut, S19-B, D75): one more day off each, and the owner minds the place.
-  const build = (T, l, days, cut) => {
+  const build = (T, l, days, cut, al) => {
     const H = D.HOURS[l.k], o = H[0], c = H[1], long = c - o > 9, by = {}, crew = [], h = Math.floor(ST.hashK(T.seed, l.i, 'ros') * 7), open = [];
     for (let i = 0; i < l.biz.staff.length; i++) { const p = T.P[l.biz.staff[i]]; if (p && p.job && p.id !== l.own) crew.push(p); }
     crew.sort((a, b) => a.job.since - b.job.since || a.id - b.id);
@@ -86,17 +86,19 @@
       // Somebody unlocks the door and somebody locks it, and no hour in between is left with nobody.
       let a = 0, z = 0; for (let i = 1; i < sh.length; i++) { if (sh[i][0] < sh[a][0]) a = i; if (sh[i][1] > sh[z][1]) z = i; }
       sh[a][0] = o; sh[z][1] = c;
+      if (al && sh.length > 1) { let y = -1; for (let i = 0; i < sh.length; i++) if (i !== z && (y < 0 || sh[i][1] > sh[y][1] || (sh[i][1] === sh[y][1] && sh[i][0] > sh[y][0]))) y = i; sh[y][1] = c; } // (robbed once: nobody closes alone, S22-B, D79)
       on.forEach((x, i) => { by[x[0]][d * 2] = sh[i][0]; by[x[0]][d * 2 + 1] = sh[i][1]; });
     });
     return by;
   };
+  const two = (b) => { const R = b.rules; if (R) for (let i = 0; i < R.length; i++) if (R[i][0] === 'alone') return true; return false; }; // nobody closes alone there
   const rosterWk = (T, l) => {
     const K = ST.K(T), m = K.ros || (K.ros = {}), b = l.biz; let r = m[l.i];
-    if (r && r.staff === b.staff && r.n === b.staff.length && r.own === l.own && r.k === l.k && r.cut === !!b.cut) { if (r.day === T.day) return r; const d = ST.shopDays(T, l); if (d === r.days) { r.day = T.day; return r; } }
+    if (r && r.staff === b.staff && r.n === b.staff.length && r.own === l.own && r.k === l.k && r.cut === !!b.cut && r.al === two(b)) { if (r.day === T.day) return r; const d = ST.shopDays(T, l); if (d === r.days) { r.day = T.day; return r; } }
     const days = ST.shopDays(T, l);
-    return (m[l.i] = { staff: b.staff, n: b.staff.length, own: l.own, k: l.k, cut: !!b.cut, day: T.day, days: days, by: build(T, l, days, !!b.cut) });
+    return (m[l.i] = { staff: b.staff, n: b.staff.length, own: l.own, k: l.k, cut: !!b.cut, al: two(b), day: T.day, days: days, by: build(T, l, days, !!b.cut, two(b)) });
   };
-  ST.KCHK.push((T) => { const m = ST.K(T).ros; for (const i in m) { const l = T.L[i], r = m[i]; if (!l.biz || l.biz.closed || !D.HOURS[l.k] || r.staff !== l.biz.staff || r.n !== l.biz.staff.length || r.own !== l.own || r.k !== l.k || r.cut !== !!l.biz.cut) continue; if (JSON.stringify(r.by) !== JSON.stringify(build(T, l, r.days, r.cut))) return 'the kept roster of ' + ST.plName(l) + ' differs from a rebuild'; } return null; });
+  ST.KCHK.push((T) => { const m = ST.K(T).ros; for (const i in m) { const l = T.L[i], r = m[i]; if (!l.biz || l.biz.closed || !D.HOURS[l.k] || r.staff !== l.biz.staff || r.n !== l.biz.staff.length || r.own !== l.own || r.k !== l.k || r.cut !== !!l.biz.cut || r.al !== two(l.biz)) continue; if (JSON.stringify(r.by) !== JSON.stringify(build(T, l, r.days, r.cut, r.al))) return 'the kept roster of ' + ST.plName(l) + ' differs from a rebuild'; } return null; });
   // A shop with hours and a roster (not the farms, the mill or the town's own places).
   ST.hasHours = (l) => !!(l && D.HOURS[l.k] && l.biz && !l.biz.closed && !l.biz.pub);
   // p's shift at their shop on this day of the week: from + to * 64, or 0 when off.
@@ -612,7 +614,7 @@
       const mon = TABNEED[k] * (0.55 + h.m.length * 0.17), amt = Math.round(mon * (0.35 + rnd() * 0.35) / 10) * 10; if (r && r[0] + amt > mon * 3) continue;
       if (owed + amt > b.cash * TABSHARE) continue;
       if (!r) {
-        if (n >= TABMAX || b.red >= 3 || (k === 'bar' && ST.barRule(pl, 'book')) || (e.length > 1 || JOBK[T.ei[e[0]].k] ? nd * 0.8 : nd * 0.07) < rnd()) continue; /* (hard times with no job lost behind them: most get by) */ const hd = ST.adults(h)[0]; if (!hd || trusts(owner, hd) < 6 + rnd() * 10) continue;
+        if (n >= TABMAX || b.red >= 3 || ST.checkUp(T, b, h) || (k === 'bar' && ST.barRule(pl, 'book')) || (e.length > 1 || JOBK[T.ei[e[0]].k] ? nd * 0.8 : nd * 0.07) < rnd()) continue; /* (hard times with no job lost behind them: most get by) */ const hd = ST.adults(h)[0]; if (!hd || trusts(owner, hd) < 6 + rnd() * 10) continue;
         n++; putOn(pl, owner, h, hd, amt, e);
       } else { r[0] += amt; lent(pl, h, amt); }
       owed += amt;
@@ -630,7 +632,7 @@
   ST.tabRoom = (pl, h, amt) => {
     const T = ST.T, b = pl.biz, o = ST.keeper(T, pl), hd = ST.adults(h)[0], r = b.tab ? b.tab[h.i] : null;
     if (!o || !hd || h.m.indexOf(o.id) >= 0 || (r && (r[4] || r[0] > 400)) || ST.tabOwed(b) + amt > b.cash * TABSHARE) return false;
-    return !!r || (b.red < 3 && !(pl.k === 'bar' && ST.barRule(pl, 'book')) && (!b.tab || Object.keys(b.tab).length < TABMAX) && trusts(o, hd) >= 8);
+    return !!r || (!ST.checkUp(T, b, h) && b.red < 3 && !(pl.k === 'bar' && ST.barRule(pl, 'book')) && (!b.tab || Object.keys(b.tab).length < TABMAX) && trusts(o, hd) >= 8);
   };
   ST.tabPut = (pl, h, amt, e) => { const r = pl.biz.tab ? pl.biz.tab[h.i] : null; if (r) { r[0] += amt; lent(pl, h, amt); } else putOn(pl, ST.keeper(ST.T, pl), h, ST.adults(h)[0], amt, e); };
   const callIn = (T, C, pl, owner, h, hd, r) => {
@@ -825,7 +827,7 @@
     // The county comes once a year, on a weekday.
     if (D.INSPECT[pl.k] && C.m === Math.floor(ST.hashK(T.seed, pl.i, 'insp') * 12)) { if (C.dow === 0 || C.dow === 6) ST.todo(C.day + (C.dow === 0 ? 1 : 2), 'inspect', { pl: pl.i }); else ST.TODO.inspect({ pl: pl.i }); }
     if (pl.k === 'bar' && C.m === 4) licence(T, C, pl); if (b.dry && C.day >= b.dry) ST.kdel(b, 'dry');
-    if (b.cut && (!owner || (!short && b.red === 0))) ST.kdel(b, 'cut');
+    if (b.bc) checkMonth(T, C, pl); if (b.cut && (!owner || (!short && b.red === 0))) ST.kdel(b, 'cut');
     if (owner && short) worried(T, C, pl, owner);
     if (b.shk != null && owner) handPay(T, C, pl, owner); if (pl.k === 'bar') barMonth(T, C, pl);
   };
@@ -966,7 +968,7 @@
   // The shop goes on to somebody else: what is still owed for it goes with it inside the family; else whoever is leaving pays
   // what they can, and the rest is let go. The rules of a bar were the old owner's.
   ST.newOwner = (pl, old, heir) => {
-    const T = ST.T, b = pl.biz; if (b.rules) { ST.kset(b, 'orl').orl = ST.C.day; ST.kdel(b, 'rules'); } if (b.nol) ST.kdel(b, 'nol'); if (b.tcl) ST.kdel(b, 'tcl'); if (b.shk == null) return; const d = T.D[b.shk]; if (heir) { d.b = heir.id; return; }
+    const T = ST.T, b = pl.biz; if (b.rules && pl.k === 'bar') { ST.kset(b, 'orl').orl = ST.C.day; ST.kdel(b, 'rules'); } if (b.nol) ST.kdel(b, 'nol'); if (b.tcl) ST.kdel(b, 'tcl'); if (b.shk == null) return; const d = T.D[b.shk]; if (heir) { d.b = heir.id; return; }
     const h = HH(old); if (h && h.sav > 0) handOver(T, d, 'h', h, Math.round(h.sav * 0.5)); d[d.left > 0 ? 'bad' : 'paid'] = d.left > 0 ? 1 : ST.C.day; if (d.left > 0) d.fg = 1; ST.kdel(b, 'shk');
   };
   { const c0 = ST.closeBiz; ST.closeBiz = (pl, causes, kind, red) => {
@@ -1109,6 +1111,160 @@
     T.E.forEach((e) => { if ((e.k !== 'hurt' && e.k !== 'millaccident') || e.p !== T.millId || e.d > T.day) return; if (e.d > last) { most = Math.max(most, e.d - last); last = e.d; } le = e.i; });
     ST.kset(b, 'sb').sb = last; ST.kset(b, 'sbe').sbe = le; ST.kset(b, 'sbr').sbr = most;
     const n = UP.findIndex((u) => last + u > T.day); if (n >= 0 && !T.todo.some((t) => t.k === 'board')) T.todo.push({ d: last + UP[n], k: 'board', sb: last, n: n });
+  };
+
+
+  // ======================= S22-B: jobs that know things (D77), bad checks and the robbery (D79) =======================
+  // The simulation reads this. Any change here changes towns: raise ST.SIM.
+  // p.kw: what somebody knows through the job, six at most: [who, what, the event behind it (-1 for a baby on the way), the day, the lot].
+  //   'pain'  the pharmacy: pain pills, every month (R43)      'nerve' the pharmacy: pills for the nerves, in a deep low stretch
+  //   'affair' the salon: she talks in the chair (R20)         'preg'  the salon: a baby nobody has been told of (never under 18)
+  //   'red'   the bank: the account is overdrawn               'stash' the bank: small bills kept back every week (D11, p.can)
+  //   'drink' the bar: how many they really have               'empt'  the plumber: the empties behind the furnace
+  //   'loot'  the plumber: a box in the basement that never belonged to them (R25)
+  // 'deer' and 'beer' are the garage's (S22-C). They keep it to themselves (r.jb: nobody passes it on in talk, sim2.js gossip) until
+  // the month it slips out ('leak'); then it goes round like any rumor, and in a week or three the family works out where it came from.
+  const KWMAX = 6, KWR = { pain: 'pills', nerve: 'low', affair: 'affair', red: 'debt', drink: 'drinking', empt: 'drinking', loot: 'theft', beer: 'drinking' };
+  ST.KWR = KWR;
+  const kwIdx = (q, id, c) => { const K = q.kw; if (K !== null) for (let i = 0; i < K.length; i++) if (K[i][0] === id && K[i][1] === c) return i; return -1; };
+  // Whether it is still so (display reads it too). Pure.
+  ST.kwNow = (T, r) => {
+    const s = T.P[r[0]]; if (!s || s.d || s.aw) return false; const h = HH(s);
+    switch (r[1]) {
+      case 'pain': return s.pill >= 1; case 'nerve': return !!s.low && s.lw >= 1; case 'affair': return s.afr >= 0; case 'preg': return !!s.preg && !s.preg.told;
+      case 'red': return !!h && h.sav < 0; case 'stash': return s.can > 0; case 'drink': case 'empt': return s.drink >= 2; default: return true;
+    }
+  };
+  // The live story a fact's event started about them, or null.
+  const talkOf = (T, id, s) => { const r = ST.rumourOf(T, id, s); return r && !r.dead ? r : null; };
+  ST.kwAdd = (q, s, c, id, pl) => {
+    const T = ST.T; if (q === s || q.hh === s.hh || !here(q) || kwIdx(q, s.id, c) >= 0 || (c !== 'preg' && !ok(T, id))) return false;
+    const r = KWR[c] ? talkOf(T, id, s) : null; if (r && (r.pub || r.old)) return false; // (the whole town has heard)
+    const K = q.kw || (q.kw = []); if (K.length >= KWMAX) { let g = 0; for (let i = 0; i < K.length; i++) if (!ST.kwNow(T, K[i])) { g = i; break; } K.splice(g, 1); }
+    K.push([s.id, c, id > 0 ? X.hold(id) : -1, ST.C.day, pl]);
+    if (r && r.kn[q.id] == null) { ST.learn(q, r, 0, null); if (r.kn[q.id] != null) (r.jb || (r.jb = {}))[q.id] = s.id; }
+    return true;
+  };
+  // Whoever at a shop looks after this one: the same person every time, by hash (R3).
+  const HANDS = { pharmacy: { owner: 1, 'pharmacy tech': 1 }, salon: { owner: 1, stylist: 1 }, bank: { teller: 1 }, bar: { owner: 1, bartender: 1 } };
+  const handAt = (T, l, s) => {
+    const L = []; if (!l || !l.biz || l.biz.closed) return null; const R = HANDS[l.k]; if (!R) return null;
+    for (let i = 0; i < l.biz.staff.length; i++) { const q = T.P[l.biz.staff[i]]; if (q.job && R[q.job.role] && here(q) && !q.jail && age(q) >= 18) L.push(q); }
+    return L.length ? L[Math.floor(ST.hashK(T.seed, s.id, l.i, 'hand') * L.length)] : null;
+  };
+  const LASTP = { pain: 'pills', drink: 'drinking' };
+  const knowOf = (T, s, h) => {
+    const w = s.why, L = [];
+    if (s.pill >= 1 && ok(T, w.pills)) L.push('pain'); if (s.low && s.lw >= 2 && ok(T, w.low)) L.push('nerve'); if (s.drink >= 2 && ok(T, w.drinking) && ch(0.15)) L.push('drink');
+    if (s.afr >= 0 && (s.sex === 'f' || ST.hashK(T.seed, s.id, 'chair') < 0.25)) L.push('affair'); if (s.preg && !s.preg.told && age(s) >= 19 && s.preg.due - ST.C.day < 220) L.push('preg'); if (s.can >= 60 && ok(T, w.can) && ch(0.12)) L.push('stash');
+    if (!L.length) return; const c = L[L.length > 1 ? ri(L.length) : 0], k = c === 'pain' || c === 'nerve' ? 'pharmacy' : c === 'drink' ? 'bar' : c === 'stash' ? 'bank' : 'salon';
+    let l = null; if (SHOPK[k]) { const i = ST.storeOf(T, h, k); l = i >= 0 && T.L[i].k === k ? T.L[i] : null; } else l = k === 'bank' ? ST.firstLot('bank') : openShop(T, k);
+    const q = handAt(T, l, s); if (!q) return;
+    ST.kwAdd(q, s, c, c === 'nerve' ? w.low : c === 'preg' ? -1 : c === 'stash' ? w.can : c === 'affair' ? ST.affairEv(s, T.P[s.afr]) : w[LASTP[c]], l.i);
+  };
+  ST.hook('hh', (h) => {
+    const T = ST.T, C = ST.C, m = h.m; if (!m.length) return;
+    for (let i = 0; i < m.length; i++) {
+      const p = T.P[m[i]]; if (p.kw !== null) kwMonth(T, C, p);
+      if ((p.pill >= 1 || p.low || p.afr >= 0 || p.drink >= 2 || p.preg !== null || p.can >= 60) && !p.jail && C.day - p.b >= 6574 && ch(0.2)) knowOf(T, p, h);
+    }
+    if (h.sav >= 0) return;
+    if (ch(0.05)) { const s = ST.adults(h)[0], id = ok(T, h.why.broke) ? h.why.broke : h.why.tight, l = s && ok(T, id) ? ST.firstLot('bank') : null, q = l ? handAt(T, l, s) : null; if (q) ST.kwAdd(q, s, 'red', id, l.i); }
+    // A check that comes back: bills nobody could pay a little while ago, and the groceries still have to be bought.
+    if (h.sm !== undefined && C.day - h.sm < 500 && ch(0.2 * ST.WY(C.y).cheq * (ST.TEST.check || 1))) badCheck(T, C, h);
+  });
+  // The plumber, down in the basement with a flashlight.
+  ST.hook('ev', (e) => {
+    if (e.k !== 'gotfixed' || e.x.by !== 'shop' || e.w.length < 2 || e.x.pt < 1 || e.x.pt > 3) return; const T = ST.T, q = T.P[e.w[1]], l = ST.tradesShop(T), h = HH(T.P[e.w[0]]); if (!q || !l || !h || !ch(0.6)) return;
+    for (let i = 0; i < h.m.length; i++) { const s = T.P[h.m[i]], w = s.why; if (age(s) < 18) continue; if (ok(T, w.theft) && T.ei[w.theft].d > ST.C.day - 1826 && (T.ei[w.theft].k !== 'theft' || (T.ei[w.theft].x || {}).s) && T.ei[w.theft].k !== 'caughtdrawer') { ST.kwAdd(q, s, 'loot', w.theft, l.i); return; } if (s.drink >= 2 && ok(T, w.drinking)) { ST.kwAdd(q, s, 'empt', w.drinking, l.i); return; } }
+  });
+  // Once a month each holder keeps it, or doesn't: an honest one, a born closed mouth (by hash) or one with steady nerves never slips.
+  const closed = (T, q) => ST.hashK(T.seed, q.id, 'discreet') * 40 + q.t[TR.nerve] * 0.3;
+  ST.discreet = closed;
+  const kwMonth = (T, C, q) => {
+    const K = q.kw; for (let i = K.length - 1; i >= 0; i--) { const s = T.P[K[i][0]]; if (!s || s.d || (K[i][2] > 0 && !T.ei[K[i][2]]) || (C.day - K[i][3] > (K[i][1] === 'loot' ? 3653 : 1096) && (K[i][1] === 'loot' || !ST.kwNow(T, K[i])))) K.splice(i, 1); }
+    if (!K.length) { q.kw = null; return; } if (q.jail) return;
+    const x = 100 - q.t[TR.honest] - closed(T, q); if (x <= 0 || !ch(x / 2000 * (ST.TEST.leak || 1))) return;
+    const L = K.filter((r) => (KWR[r[1]] || r[1] === 'stash') && ST.kwNow(T, r) && here(T.P[r[0]]) && age(T.P[r[0]]) >= 18 && ST.year(r[3]) > C.y - 12); if (L.length) ST.leak(q, L[L.length > 1 ? ri(L.length) : 0]);
+  };
+  const tellTo = (T, q, s, r) => { let b = null, bv = 0; for (const k in q.r) { const v = q.r[k][0]; if (v <= bv) continue; const o = T.P[+k]; if (!o || !here(o) || o.jail || age(o) < 18 || o === s || o.hh === s.hh || (r && (r.kn[o.id] != null || r.ab.indexOf(o.id) >= 0))) continue; b = o; bv = v; } return b; };
+  ST.leak = (q, row) => {
+    const T = ST.T, C = ST.C, s = T.P[row[0]], c = row[1], id = row[2], h = HH(s), kind = KWR[c], at = 10 + Math.floor(ST.hashK(T.seed, q.id, C.day, 'leak') * 9); if (!h || !ok(T, id)) return -1;
+    if (c === 'stash') { // a word at the window to the wrong one: the husband or wife
+      const w = s.sp >= 0 && !s.sep ? T.P[s.sp] : null; if (!w || w.hh !== s.hh || !here(w)) return -1; const e = X.hold(ev('leak', [q.id, s.id], { m: 2, p: row[4], h: at, c: [id], x: { k: c, to: w.id }, f: -1 }));
+      q.kw.splice(q.kw.indexOf(row), 1); if (!q.kw.length) q.kw = null; ST.canFound(s, w, h, e); ST.todo(C.day + 5 + ri(18), 'traced', { p: s.id, q: q.id, pl: row[4], ev: e }); return e;
+    }
+    let r = talkOf(T, id, s); if (r && r.pub) return -1; const o = tellTo(T, q, s, r); if (!o) return -1;
+    if (r && r.old) { r.old = 0; r.re = C.day; }
+    if (!r) { const lv = c === 'affair' ? T.P[s.afr] : null; r = ST.rumor(kind, lv ? [s.id, lv.id] : c === 'red' ? ST.adults(h).map((x) => x.id) : [s.id], id, (lv ? [s.id, lv.id] : c === 'red' || c === 'drink' || c === 'empt' ? h.m.filter((i) => age(T.P[i]) >= 12) : [s.id]).concat([q.id])); }
+    else if (r.kn[q.id] == null) ST.learn(q, r, 0, null); if (r.kn[q.id] == null) return -1; if (r.jb) delete r.jb[q.id];
+    const e = X.hold(ev('leak', [q.id, s.id], { m: 2, p: row[4], h: at, c: [id], x: { k: c, r: r.i, to: o.id }, f: -1 }));
+    if (!q.kw) return e; q.kw.splice(q.kw.indexOf(row), 1); if (!q.kw.length) q.kw = null;
+    ST.learn(o, r, r.kn[q.id], q); const o2 = tellTo(T, q, s, r); if (o2) ST.learn(o2, r, r.kn[q.id], q);
+    ST.todo(C.day + 5 + ri(18), 'traced', { p: s.id, q: q.id, pl: row[4], ev: e }); return e;
+  };
+  // They work out who it was. The family takes its trade somewhere else (D73) and tells its own, and the shop feels it.
+  ST.TODO.traced = (t) => {
+    const T = ST.T, C = ST.C, s = T.P[t.p], q = T.P[t.q], h = here(s) ? HH(s) : null, l = T.L[t.pl]; if (!h || !ok(T, t.ev) || !l) return;
+    if (here(q)) { ST.bump1(s, q, -24, -40); if (ST.aff(s, q) < -10 && s.why['grudge' + q.id] == null) s.why['grudge' + q.id] = t.ev; q.rep = clamp(q.rep - 5, -100, 100); }
+    const kin = [h], F = s.pa.concat(s.kids, ST.sibs(s)); if (s.sp >= 0 && T.P[s.sp].hh === s.hh && here(q)) ST.bump1(T.P[s.sp], q, -12, -20);
+    for (let i = 0; i < F.length; i++) { const k = F[i] >= 0 ? T.P[F[i]] : null; if (!k || !here(k) || age(k) < 18) continue; if (here(q) && k !== q) ST.bump1(k, q, -8, -12); const x = HH(k); if (x && kin.indexOf(x) < 0 && ch(0.4)) kin.push(x); }
+    const b = l.biz; if (!b || b.closed) return; if (b.q != null && !b.pub) b.q = Math.max(10, b.q - 3);
+    for (let i = 0; i < kin.length; i++) {
+      const x = kin[i]; if (SHOPK[l.k] && ST.storeOf(T, x, l.k) === l.i && !tieTo(T, adultsOf(T, x), l)) {
+        let to = -1; const L = openOf(T, l.k); for (let n = 0; n < L.length; n++) if (L[n] !== l) { to = L[n].i; break; } if (to < 0 && DOLLARK[l.k] && openOf(T, 'dollar')[0]) to = openOf(T, 'dollar')[0].i;
+        putStore(x, l.k, [to, 't', t.ev, C.day]); if (b.lv && b.lv[0] === C.y) b.lv[1]++;
+        ev('leftstore', [(i ? ST.adults(x)[0] : s).id], { m: 1, p: l.i, c: [t.ev], x: { ln: ST.hhName(x), to: to, y: 't', k: l.k }, f: 0 });
+      }
+      if (!b.pub) for (let n = 0; n < x.m.length; n++) { const p = T.P[x.m[n]]; if (p.rt && X.rtAt(p, l.i)) { const a = p.rt.filter((r) => r[0] !== l.i); p.rt = a.length ? a : null; } }
+    }
+  };
+  ST.hook('die', (p) => { p.kw = null; });
+
+  // ---------- The list by the register (D79) ----------
+  // On the grocery: b.bc = [[who wrote it, how much, the day it came back, the day it was paid or 0, its 'badcheque' event]], eight at
+  // most. While a name is up nobody of that house is carried on the book there, and the family name is the worse for it.
+  const BCMAX = 8, bcDown = (T, r) => { if (!r[3]) { const p = T.P[r[0]]; if (p) ST.famBack(p.bn, 2); } };
+  ST.checkUp = (T, b, h) => { const a = b.bc; if (a) for (let i = 0; i < a.length; i++) if (!a[i][3] && h.m.indexOf(a[i][0]) >= 0) return a[i]; return null; };
+  const badCheck = (T, C, h) => {
+    const i = ST.storeOf(T, h, 'grocery'), l = i >= 0 ? T.L[i] : null; if (!l || l.k !== 'grocery') return; const b = l.biz, p = ST.adults(h)[0], tab = b.tab ? b.tab[h.i] : null;
+    if (!p || (tab && !tab[4]) || ST.checkUp(T, b, h) || tieTo(T, [p], l)) return; let se = -1; for (let n = T.E.length - 1; n >= 0 && T.E[n].d >= h.sm; n--) if (T.E[n].k === 'shortmonth' && h.m.indexOf(T.E[n].w[0]) >= 0) { se = T.E[n].i; break; } if (se < 0) return;
+    const amt = 15 + 5 * ri(12); if (b.cash < amt + 500) return; ST.mv('b', l, 'h', h, amt, 'badcheck'); X.dbAdd(l, 'o', amt);
+    const e = X.hold(ev('badcheque', [p.id], { m: 2, p: l.i, h: 17, c: [se], x: { n: amt }, f: -1 })); p.rep = clamp(p.rep - 3, -100, 100); ST.mem(p, e, -1);
+    const a = b.bc || (ST.kset(b, 'bc').bc = []); if (a.length >= BCMAX) { let g = a.findIndex((r) => r[3]); if (g < 0) g = 0; bcDown(T, a[g]); a.splice(g, 1); } a.push([p.id, amt, C.day, 0, e]);
+    // Everybody in the line can read it, and the cashier has a word to say.
+    let q = null; for (let n = 0; n < b.staff.length; n++) { const x = T.P[b.staff[n]]; if (x.job && x.job.role === 'cashier' && here(x)) { q = x; break; } } q = q || (l.own >= 0 ? T.P[l.own] : null); if (!q || !here(q)) return;
+    const r = talkOf(T, id0(T, h), p) || ST.rumor('debt', ST.adults(h).map((x) => x.id), e, ST.adults(h).map((x) => x.id)); if (r.pub || r.old) return; if (r.kn[q.id] == null) ST.learn(q, r, 0, null);
+    for (let n = 0, m = 0; n < 12 && m < 3; n++) { const x = T.P[T.live[ri(T.live.length)]]; if (!here(x) || x.jail || age(x) < 18 || r.kn[x.id] != null || !HH(x) || ST.storeOf(T, HH(x), 'grocery') !== l.i) continue; ST.learn(x, r, 0, q); m++; }
+  };
+  const id0 = (T, h) => (ok(T, h.why.broke) ? h.why.broke : ok(T, h.why.tight) ? h.why.tight : -1);
+  const checkMonth = (T, C, l) => {
+    const b = l.biz, a = b.bc; if (b.closed) { a.forEach((r) => bcDown(T, r)); ST.kdel(b, 'bc'); return; }
+    for (let i = a.length - 1; i >= 0; i--) {
+      const r = a[i], p = T.P[r[0]], h = p && here(p) ? HH(p) : null; if (!h || (r[3] ? C.day - r[3] > 365 : C.day - r[2] > 1826)) { bcDown(T, r); a.splice(i, 1); continue; }
+      if (!r[3] && (h.sav > r[1] + 300 || (h.sav > -2000 && ch(0.12)))) { ST.mv('h', h, 'b', l, r[1], 'checkpaid'); X.shopIn(l, r[1]); X.dbAdd(l, 'r', r[1]); bcDown(T, r); r[3] = C.day; }
+    }
+    if (!a.length) ST.kdel(b, 'bc');
+  };
+  { const c0 = ST.closeBiz; ST.closeBiz = (pl, causes, kind, red) => { if (pl.biz.bc) { pl.biz.bc.forEach((r) => bcDown(ST.T, r)); ST.kdel(pl.biz, 'bc'); } if (pl.biz.rules && pl.k !== 'bar') ST.kdel(pl.biz, 'rules'); return c0(pl, causes, kind, red); }; }
+
+  // ---------- Robbed at closing (D79) ----------
+  // Somebody dishonest with money trouble on record (four times as soon if they drink or are on the pills) walks into a shop where one person is locking
+  // up alone that evening (the roster, D67). After it the shop has a buzzer on the door and nobody closes alone (b.rules 'buzz', 'alone').
+  const ROBK = { grocery: 3, pharmacy: 3, dollar: 3, diner: 2, pizza: 2, motel: 2, hardware: 1, feed: 1, salon: 1 };
+  ST.robShop = (p) => {
+    const T = ST.T, C = ST.C, h = HH(p); if (!h || h.sav > 4000) return -1; const cz = ok(T, h.why.broke) ? h.why.broke : ok(T, h.why.tight) ? h.why.tight : ok(T, p.why.jobless) ? p.why.jobless : p.pill >= 1 && ok(T, p.why.pills) ? p.why.pills : -1; if (cz < 0) return -1;
+    const L = []; let tot = 0;
+    for (let i = 0; i < T.L.length; i++) {
+      const l = T.L[i], w = ROBK[l.k]; if (!w || !ST.hasHours(l) || two(l.biz) || l.biz.cash < 1500 || l.biz.staff.indexOf(p.id) >= 0) continue; const H = ST.shopHours(T, l, C.day); if (!H || H.shut || H.c > 23) continue;
+      const on = ST.roster(T, l, C.day).filter((r) => r.to >= H.c); if (on.length !== 1) continue; const q = T.P[on[0].id]; if (age(q) < 18 || !here(q) || q.jail || q.hh === p.hh || ST.kin(p, q)) continue; const v = w * (l.k === 'pharmacy' && p.pill >= 1 ? 6 : 1); L.push([l, q, H.c, v]); tot += v;
+    }
+    if (!L.length) return -1; let u = rnd() * tot, n = 0; while (n < L.length - 1 && u >= L[n][3]) u -= L[n++][3]; const l = L[n][0], q = L[n][1], b = l.biz;
+    const amt = Math.round(Math.min(b.cash * 0.15, 80 + ri(12) * 40) / 10) * 10, x = { amt: amt, cu: p.id }; if (l.k === 'pharmacy' && p.pill >= 1) x.pills = 1; ST.mv('b', l, 'h', h, amt, 'robbery'); X.dbAdd(l, 'o', amt);
+    const e = X.hold(ev('robbery', [q.id], { m: 4, p: l.i, h: L[n][2] - 1, c: [cz], x: x, f: -3 })); p.why.theft = e; // (who did it: x.cu, Only you know, as for a break-in)
+    q.md = Math.max(-100, (q.md || 0) - 30); q.sx = Math.min(100, q.sx + 15); q.t[TR.nerve] = clamp(q.t[TR.nerve] + 5, 2, 98); ST.mem(q, e, -3); // (and four months of it: p.aft 'rob', sim8.js)
+    const R = (b.rules || []).filter((r) => r[0] !== 'buzz' && r[0] !== 'alone'); ST.kset(b, 'rules').rules = R.concat([['buzz', e, C.day, e], ['alone', e, C.day, e]]); ST.mv('b', l, 'out', null, 60, 'buzzer'); X.dbAdd(l, 'o', 60); ST.K(T).wd = null; // (whereIs looks the day up again)
+    X.caseOpen('robbery', e, p.id, q.id, l.i); ST.plant(p, e, null); return e;
   };
 
   // T.fp: the shops the player follows (S14-C, D61), at most ten. Display only, never read here (ST.PLAYERKEYS).

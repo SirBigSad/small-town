@@ -1286,7 +1286,7 @@
     const o = ST.plainTown(T, (k, v) => {
       if (k === 'rd') return null;
       if (k === 'P') return T.P.map((p) => { const q = ST.slim(short(p)); if (q.r) q.r = tiesOut(q.r, D); return q; });
-      if (k === 'R') return T.R.map((r) => (r.dead && r.born < rcut && (r.at || Object.keys(r.kn).length) ? Object.assign({}, r, { kn: {}, at: undefined, dq: undefined, no: undefined, cf: undefined }) : r)); // where they heard it goes too (PREP before S14: UI.rumor stopped showing it at the same ten years); who doubted it (and who was told it in confidence, S6-A) goes with who heard it (S2-C: the law k-doubt)
+      if (k === 'R') return T.R.map((r) => (r.dead && r.born < rcut && (r.at || Object.keys(r.kn).length) ? Object.assign({}, r, { kn: {}, at: undefined, dq: undefined, no: undefined, cf: undefined, jb: undefined }) : r)); // where they heard it goes too (PREP before S14: UI.rumor stopped showing it at the same ten years); who doubted it (and who was told it in confidence, S6-A) goes with who heard it (S2-C: the law k-doubt)
       if (k === 'E') return evOut(T.E);
       if (k === 'L') return T.L.map((l) => { const q = ST.plainL(l); if (!l.db) return q; const w = q === l ? Object.assign({}, l) : q; w.db = ST.X.dbOut(l.db); return w; }); // a book's months written short (S1.5-B)
       return undefined;

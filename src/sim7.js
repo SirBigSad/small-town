@@ -17,7 +17,7 @@
   // toward it, not toward 10. It counts (never more than 10 points of any score) when someone is hired, voted for,
   // married into a family, suspected, judged by a jury (5 at most), and in who gets picked on at school.
   // The simulation reads this. Any change here changes towns: raise ST.SIM.
-  const FAMD = { jailed: -15, verdict: -15, dui: -5, embezzle: -12, killing: -25, title: 5, graduated: 6, election: 8, mayor: 8, rescue: 10, lastshift: 3, livedown: 8, tornout: 3 };
+  const FAMD = { jailed: -15, verdict: -15, dui: -5, embezzle: -12, killing: -25, title: 5, graduated: 6, election: 8, mayor: 8, rescue: 10, lastshift: 3, livedown: 8, tornout: 3, badcheque: -2 };
   ST.FAMD = FAMD;
   ST.famS = (p) => { const f = p && ST.T.fam ? ST.T.fam[p.bn] : null; return f ? f.s : 0; };
   // Points a name adds to a score, never more than cap either way.
@@ -42,6 +42,8 @@
   ST.famDelta = famDelta;
   // How much one held event moved a family (for the worst and best of its events).
   ST.famDOf = (T, e, bn) => { const ds = e ? famDelta(T, e) : null; if (!ds) return 0; for (let i = 0; i < ds.length; i++) if (ds[i][0] === bn) return ds[i][1]; return 0; };
+  // A name comes down from the list by the register (S22-B, D79): it cost the family that much only while it was up.
+  ST.famBack = (bn, d) => { const f = ST.T.fam ? ST.T.fam[bn] : null; if (f) f.s = r1(clamp(f.s + d, -60, 60)); };
   const famEntry = (T, bn) => T.fam[bn] || (T.fam[bn] = { s: 0, ev: [] });
   const famAdd = (T, bn, d, id) => {
     const f = famEntry(T, bn); f.s = r1(clamp(f.s + d, -60, 60));

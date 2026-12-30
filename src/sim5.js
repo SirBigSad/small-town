@@ -447,7 +447,7 @@
   // places at their hour. Talk's argue, favor, told and feud carry the hour the two of them were together (S1-C).
   ST.HOURED = ['barrule', 'eqfail', 'inspected', 'toldat', 'toast', 'slip', 'saying', 'saidorder', 'drawershort', 'accused', 'caughtdrawer', 'closedfor', 'argue', 'favor', 'told', 'feud', 'usual', 'movedseats', 'birth', 'blizzard', 'burglary', 'cantata', 'cleared', 'crash', 'death', 'dui',
     'election', 'fair', 'fender', 'fight', 'fire', 'flood', 'founded', 'funeral', 'game', 'ggame', 'graduated', 'gteam', 'homecoming', 'killing',
-    'license', 'millfight', 'pageant', 'pancake', 'parade', 'play', 'rescue', 'rivalry', 'titlerun', 'torch', 'tornado', 'vandal', 'verdict',
+    'license', 'millfight', 'pageant', 'pancake', 'parade', 'play', 'rescue', 'rivalry', 'robbery', 'titlerun', 'torch', 'tornado', 'vandal', 'verdict',
     'vfdretire', 'reunion', 'pit', 'firstkiss', 'vote', 'wander', 'wedding',
     'search', 'found', 'leftwith', 'policecall', 'hardhouse',
     'champion', 'auction', 'fairqueen', 'derby', 'capsule', 'capsuleopen', 'harvestbee', 'farmauction', 'pennyauction', 'unionvote', 'strike', 'crossed',

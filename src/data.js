@@ -462,6 +462,7 @@
       tv: [[1966, .1], [1980, .9]], cable: [[1980, 0], [1995, .7]], pc: [[1985, 0], [2005, .8]], net: [[1995, 0], [2010, .9]], cell: [[1998, 0], [2012, .95]], smart: [[2008, 0], [2018, .9]], party: [[1966, .5], [1980, 0]],
       bigbox: [[1988, 0], [1996, 1]], chain: [[1995, 0], [2010, 1]], online: [[2005, 0], [2022, 1]],
       sunday: [[1966, .1], [2000, .7]], // how likely a shop opens on Sundays (S14-A, D67)
+      cheq: [[1966, 1], [1985, 1], [1995, .8], [2005, .4], [2015, .1]], // how much of the shopping is paid by check (S22-B, D79)
       milk: [[1966, 1.4], [1973, 1.45], [1975, 1.55], [1980, 1.5], [1985, 1.13], [1990, 1], [1995, .8], [2000, .69], [2005, .78], [2009, .58], [2010, .71], [2014, .98], [2015, .69], [2020, .68], [2022, .83], [2026, .61]], // what a farm is paid for milk, in the dollars of 1990 (1: $13.68 a hundred pounds; S21-C, D57)
       ins: [[1966, .55], [1980, .68], [1995, .8], [2010, .85], [2026, .7]], // how many houses are insured against a storm (S15-B, D96)
       lottery: [[1984, 0], [1985, 1]], pills: [[1995, 0], [2000, 1], [2020, .6]], meth: [[1996, 0], [1997, 1], [2015, 1], [2016, 0]],
@@ -528,7 +529,7 @@
   D.TEENPREG = { expecting: 1, toldparents: 1, leftschool: 1, adoptedout: 1, grandmaraised: 1, boyleft: 1, engaged: 1 };
   D.SEXW = ['sex', 'sexy', 'sexual', 'sexually', 'slept with', 'sleep with', 'sleeping with', 'sleeps with', 'slept together', 'sleeping together', 'in bed with', 'went to bed', 'made love', 'making love', 'lover', 'lovers', 'naked', 'undressed', 'nude', 'virgin', 'virginity', 'condom', 'hooked up', 'hooking up', 'fooling around', 'fooled around', 'made out', 'making out', 'one-night stand', 'seduced', 'seduce', 'intimate', 'knocked up', 'back seat', 'in trouble with a boy', 'slut', 'whore'];
   // The rules of a bar (S19-C, D66, sim16.js): [as a sentence goes on, as it is chalked up]. {a} and {b}: two of its people.
-  D.BARRULES = { pol: ['no politics at the bar', 'No politics at the bar'], keys: ['keys go in the jar, and somebody drives you home', 'Keys go in the jar'], cut: ['three drinks, then coffee', 'Three drinks, then coffee'], out: ['throw a punch and you’re out for a month', 'Throw a punch, out for a month'], ends: ['{a} and {b} sit at opposite ends', '{a} and {b} sit at opposite ends'], book: ['nobody new on the book', 'Nobody new on the book'] };
+  D.BARRULES = { pol: ['no politics at the bar', 'No politics at the bar'], keys: ['keys go in the jar, and somebody drives you home', 'Keys go in the jar'], cut: ['three drinks, then coffee', 'Three drinks, then coffee'], out: ['throw a punch and you’re out for a month', 'Throw a punch, out for a month'], ends: ['{a} and {b} sit at opposite ends', '{a} and {b} sit at opposite ends'], book: ['nobody new on the book', 'Nobody new on the book'], /* (after a robbery, on any shop: S22-B) */ buzz: ['the door is locked, and you ring the buzzer', 'A buzzer on the door'], alone: ['nobody closes alone', 'Nobody closes alone'] };
   // Who does what in a house (S21-A, D87, sim17.js), in the order of h.ch: [the job as a phrase, "has done ...", the youngest who can].
   D.CHORES = [['the cooking', 'done the cooking', 18], ['the dishes', 'done the dishes', 12], ['the laundry', 'done the laundry', 15], ['the yard', 'kept up the yard', 12], ['the bills', 'paid the bills', 18], ['the animals', 'fed the animals', 10], ['looking after {n}', 'looked after {n}', 18]];
   // Family dishes (S21-A, D86): [the dish, how much a table that eats it every week puts on or keeps off, in pounds].
@@ -623,14 +624,14 @@
       sport: 'title gtitle titlerun season gteam gseason rivalry injured champion offer coachfired buck bigbuck firstdeer countyrace llseason',
       council: 'vote election announce countyrace budget cuts cutback serviceloss petition recall bypassprop bypassbuilt named honored newstreet staked repaved boughtout pancake jubilee capsule',
       work: 'lostcustomer newcustomer layoffs millnotice millclosed millreopen millreprieve shortweeks fullweeks strike unionvote nplant nplantopen millshift recession recovery promoted retired lastshift passedover walkedoff opened closed tookover handover lastpayment expand dollaropen sideshop farmback fired',
-      money: 'tornout boughthome builthome sold foreclosed evicted boughtrent farmauction auction farmsold landsold herdsick herdsale gasprices bankbought pricewar chainbuy bigbox soldtruck benefit fundraiser estatesale',
+      money: 'badcheque tornout boughthome builthome sold foreclosed evicted boughtrent farmauction auction farmsold landsold herdsick herdsale gasprices bankbought pricewar chainbuy bigbox soldtruck benefit fundraiser estatesale',
       death: 'death funeral lastwitness',
       health: 'board crash hurt fell wander search found millaccident',
       split: 'divorce separated breakup calledoff reunited',
       date: 'dating engaged',
       wed: 'wedding engaged wedanniv',
       family: 'birth adoption returned cameback left arrived graduated reunion movedin fairqueen homeplace fair towndog towndogdied',
-      trouble: 'fight burglary charged verdict jailed released dui feud tablefight argue dogbite rooster barking henskilled claim outburst fire spotted fender truckclip',
+      trouble: 'fight burglary robbery charged verdict jailed released dui feud tablefight argue dogbite rooster barking henskilled claim outburst fire spotted fender truckclip',
       weather: 'frost flood recordwx outage blizzard heatwave drought tornado snowday icestorm fishkill wellsdry creeklow dryend'
     };
     // (An engagement is news for the salon and for the bar; a county race is politics first.)

@@ -1127,7 +1127,7 @@
   function printFalse(T, C, ed, l) {
     if (!ed.kn || !ed.kn.length || T.ed.pr.length >= 3) return;
     for (let i = ed.kn.length - 1; i >= 0; i--) {
-      const r = T.R[ed.kn[i]]; if (!r || r.dead || r.old || !PRINTK[r.k] || (r.cf && r.cf[ed.id] >= 0) || C.day - r.born > 400) continue;
+      const r = T.R[ed.kn[i]]; if (!r || r.dead || r.old || !PRINTK[r.k] || (r.cf && r.cf[ed.id] >= 0) || (r.jb && r.jb[ed.id] != null) || C.day - r.born > 400) continue;
       const vn = r.kn[ed.id], v = r.v[vn]; if (!v || v.tw !== 2 || v.dead || ST.stanceOf(ed, r) !== 'believes' || !okE(T, r.ev) || r.ab.indexOf(ed.id) >= 0) continue;
       const q = P(v.w.find((id) => r.ab.indexOf(id) < 0)); if (!q || q === ed || q.d || !here(q) || q.aw || age(q) < 18 || ST.kin(ed, q) || r.ab.some((id) => age(P(id)) < 18) || T.ed.pr.some((x) => x[1] === r.i) || !ch(0.4)) continue;
       ST.printStory(r, vn, q); return;

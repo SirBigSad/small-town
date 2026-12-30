@@ -313,6 +313,7 @@
     // The officer's record (S6-B, R29) and what is held over whom (R22): only the player can see them.
     const of = gone || !W.officer ? null : W.officer(p);
     if (of) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(of.text) + '</p><p class="ctext">' + esc(of.sub) + '</p>' + (once(of.ev) ? btn('event', of.ev, 'strainwhy', 'The last one') : '') + '</div>';
+    { const kw = gone || !W.jobKnows ? [] : W.jobKnows(p); if (kw.length) h += '<div class="card secret-card"><span class="tag sec">Only you know</span><div class="lbl">Known through the job</div>' + kw.map((x) => '<p class="ctext ink">' + esc(x.t) + '</p>' + (x.sub ? '<p class="ctext">' + esc(x.sub) + '</p>' : '') + btn('person', x.id, 'strainwhy', 'See ' + esc(P(x.id).fn))).join('') + '</div>'; } // (S22-B, D77)
     (gone || !W.leverage ? [] : W.leverage(p)).forEach((lv) => { h += '<div class="card secret-card"><span class="tag sec">Only you know</span><p class="ctext ink">' + esc(lv.text) + '</p>' + (once(lv.ev) ? btn('event', lv.ev, 'strainwhy', 'The last time') : btn('person', lv.id, 'strainwhy', 'See ' + esc(ST.full(P(lv.id))))) + '</div>'; });
     // On their mind (S2-C, D9): the one thing weighing on them most this week.
     // (The pills already have their card: their worry would only say it again.)

@@ -75,7 +75,7 @@
   // Why an alert would be sent for this event, or null. { who: the followed person it is about, pre: words before the event }
   // The end of an animal you follow, and what comes before it (S13-B, D44): it slows down or falls sick, it dies, or it has to find another home.
   const ANK = { towndogdied: 1, pethome: 1, vetbill: 1, lostdog: 1, founddog: 1, rehomed: 1, failing: 1, diedold: 1, putdown: 1, hitbycar: 1, coyote: 1 }, ANPET = { took: 1, shelter: 1, loose: 1, sold: 1 };
-  const SHOPA = { tornout: 1, closed: 1, burglary: 1, theft: 1, fire: 1, death: 1 };
+  const SHOPA = { robbery: 1, tornout: 1, closed: 1, burglary: 1, theft: 1, fire: 1, death: 1 };
   TIME.alertFor = (e, T, fol, off) => {
     off = off || {};
     const g = TIME.group(e); if (off[g]) return null;

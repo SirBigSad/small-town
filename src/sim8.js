@@ -529,7 +529,7 @@
   // job after six months or more out of work (90), a layoff (120), retiring (240), a divorce (180), getting out of jail
   // (180), coming back to town (120) and moving in with a grown child (120). Read by talk (sim2.js interact), the mood
   // word, the quote and the diary, the mill gate on Mondays, and the first months of retirement below.
-  const AFT = { wedding: ['wed', 180], birth: ['baby', 120], hired: ['job', 90], laidoff: ['laid', 120], retired: ['ret', 240], divorce: ['div', 180], released: ['rel', 180], returned: ['back', 120], movedin: ['kid', 120] };
+  const AFT = { wedding: ['wed', 180], birth: ['baby', 120], hired: ['job', 90], laidoff: ['laid', 120], retired: ['ret', 240], divorce: ['div', 180], released: ['rel', 180], returned: ['back', 120], movedin: ['kid', 120], robbery: ['rob', 120] };
   ST.AFTK = AFT;
   const setAft = (T, id, k, e) => { const p = T.P[id]; if (!p || p.d || p.aw) return; p.aft = [k[0], X.hold(e.i), e.d + k[1]]; };
   ST.hook('ev', (e) => {
@@ -546,7 +546,7 @@
   });
   ST.aftOf = (p, day) => (p && p.aft && day <= p.aft[2] ? p.aft[0] : '');
   // The day the weeks after began.
-  ST.aftFrom = (p) => p.aft[2] - AFT[{ wed: 'wedding', baby: 'birth', job: 'hired', laid: 'laidoff', ret: 'retired', div: 'divorce', rel: 'released', back: 'returned', kid: 'movedin' }[p.aft[0]]][1];
+  ST.aftFrom = (p) => p.aft[2] - AFT[{ wed: 'wedding', baby: 'birth', job: 'hired', laid: 'laidoff', ret: 'retired', div: 'divorce', rel: 'released', back: 'returned', kid: 'movedin', rob: 'robbery' }[p.aft[0]]][1];
   // Laid off from the mill a month ago at most: a man still drives to the gate at seven on Mondays (ST.whereIs).
   ST.atGate = (p, day, T) => !!p.aft && p.aft[0] === 'laid' && p.sex === 'm' && p.st === 'jobless' && !!p.last && p.last.pl === T.millId && day - ST.aftFrom(p) <= 31 && day <= p.aft[2] && !!T.L[T.millId] && !!T.L[T.millId].biz && !T.L[T.millId].biz.closed;
   // The first months of retirement: with no usual and no circle, the days are long (purpose -5 a month for three

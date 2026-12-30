@@ -564,7 +564,7 @@
     if (a.d || a.job !== 'hunt' || !(a.tr & 16) || a.fx.fl || a.hh < 0 || a.lost || a.bd[2] > 1) return; const h = T.H[a.hh], p = hunter(h); if (!p || p.ill || p.out) return;
     const nose = 0.45 + ST.hashK(T.seed, a.uid, 'nose') * 0.55, u = rnd(), n = far ? 2 + Math.floor(nose * 7 * u) : Math.floor(nose * 13 * u * u * u * u); if (!n) return;
     const r = a.rp || (a.rp = [0, 0, 0]); r[0] += far ? n * 5 : n; if (n <= r[1]) return; r[1] = n; r[2] = C.day; if (n < 7 || C.far) return;
-    const he = a.sx === 'f' ? 'her' : 'him', me = p.sex === 'f' ? 'she' : 'he', e = ev('moment', [p.id], { m: 1, h: 23, c: [root(a, h)], x: { t: a.n + ' treed ' + ST.NUMC(n) + ' coons in one night. ' + (n > 8 ? '{0} says ' + me + ' wouldn’t sell ' + he + ' for a new truck, and ' + me + '’s been offered one.' : '{0} has told it at the feed store twice already.'), c: 'work', an: a.i, coons: n }, f: 1 }); if (n > 8) { p.why.hound = X.hold(e); p.rep = clamp(p.rep + 1, -100, 100); }
+    const e = ev('moment', [p.id], { m: 1, h: 23, c: [root(a, h)], x: { t: a.n + ' treed ' + ST.NUMC(n) + ' coons in one night. ' + (n > 8 ? 'Somebody offered {0} a new truck for the dog. {0} said no.' : '{0} has told it at the feed store twice already.'), c: 'work', an: a.i, coons: n }, f: 1 }); if (n > 8) { p.why.hound = X.hold(e); p.rep = clamp(p.rep + 1, -100, 100); }
   };
   ST.hook('day', (C) => { if (C.dow !== 6 || (C.m < 9 && C.m !== 0)) return; if (C.far && (C.m !== 10 || C.d > 7)) return; const T = ST.T; for (let i = 0; i < T.A.length; i++) if (T.A[i].job === 'hunt') coonNight(T, T.A[i], C, C.far); });
   // What another hunter would give for it, in the dollars of 1990: nothing much until it has treed a few. Pure.

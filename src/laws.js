@@ -595,6 +595,17 @@
     T.V.forEach((v) => { if (!v.at && !n[v.i]) out.push({ who: [], what: 'the ' + ST.yrMk(v) + ' is in nobody’s driveway' }); });
     return out;
   });
+  // S22-B (D77, D79): what somebody knows through the job, and the names by the register.
+  law('k-job', 'k', 'What somebody knows through the job is about a grown-up from another home, learned after it happened, and kept', 28, 'state', (T) => {
+    const out = []; T.P.forEach((p) => {
+      if (!p.kw) return; if (p.d) return out.push({ who: [p.id], what: nm(p) + ' is dead and still knows something through the job' }); if (p.kw.length > 6) out.push({ who: [p.id], what: nm(p) + ' knows more than six things through the job' });
+      p.kw.forEach((r) => { const s = T.P[r[0]], e = r[2] > 0 ? T.ei[r[2]] : null; if (!s || s === p || ST.age(s, r[3]) < 18) out.push({ who: [p.id], what: nm(p) + ' knows something through the job about ' + (s === p ? 'nobody else' : s ? nm(s) + ', who was not grown up' : 'somebody not on record') }); else if (r[3] > T.day || (e && e.d > r[3])) out.push({ who: [p.id], what: nm(p) + ' knew about ' + nm(s) + ' through the job before it happened' }); });
+    });
+    T.R.forEach((r) => { if (!r.jb || r.dead) return; for (const k in r.jb) { const q = T.P[+k]; if (q && !q.d && r.kn[k] == null) out.push({ who: [q.id], what: nm(q) + ' keeps a story from work that ' + (q.sex === 'f' ? 'she' : 'he') + ' never heard' }); } }); return out;
+  });
+  law('p-checks', 'p', 'Only a grocery has names by the register, eight at most, each over a check that came back there', 28, 'state', (T) => {
+    const out = []; T.L.forEach((l) => { const a = l.biz && l.biz.bc; if (!a) return; if (l.k !== 'grocery' || l.biz.closed || a.length > 8) out.push({ who: [], what: ST.plName(l) + (l.k !== 'grocery' || l.biz.closed ? ' has names by a register it doesn’t have' : ' has more than eight names by the register') }); a.forEach((r) => { const p = T.P[r[0]], e = T.ei[r[4]]; if (!p || !(r[1] > 0) || !e || e.p !== l.i || e.d > r[2] || (r[3] && r[3] < r[2])) out.push({ who: p ? [p.id] : [], what: (p ? nm(p) : 'Somebody') + ' is on the list at ' + ST.plName(l) + ' for no check on record' }); }); }); return out;
+  });
   // S22-A (D71): who the mill sells to, its three lines and the board at the gate.
   law('p-mill', 'p', 'The mill has at most four customers and three lines, and its safety board is right', 28, 'state', (T) => {
     const l = T.L[T.millId], b = l && l.biz, out = [], bad = (w) => out.push({ who: [], what: 'the mill ' + w }), s = {}; if (!b || b.closed) return out;
