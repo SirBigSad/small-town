@@ -13,7 +13,7 @@
 
   // ---------- the talk records (D25) ----------
   // T.tk, the last 400 talks: [day, hour, place, who spoke first, the other (-1: the whole circle), topic, rumour or -1,
-  // bits, ref, circle]. ref (0: none) is what the topic is about, by topic:
+  // bits, ref, circle]. place -1: they were on the phone (S23-B, D37). ref (0: none) is what the topic is about, by topic:
   //   news    a circle's: who learned it. Else 0
   //   ask     [code, event or -1, answer, whose question it was, more] (D31, below)
   //   worry   [what kind (ST.worryNow), event or -1, about whom or -1]
@@ -22,6 +22,8 @@
   //           at a circle's table, who the other one was] (D36)
   //   place   what is talked about there any week (D.EVER)
   //   weather the day's letter (ST.wxOn)
+  //   call    a call to or from a son or daughter away: [minutes, 'call', 'mach' (left on the machine) or 'text', the town news they were told or -1]
+  //   want    something the one who spoke has always wanted: [its D.WANT code] (S23-B, D22)
   // bits: 1 learned (the other learned the rumour in this talk), 2 doubted it, 4 it turned into an argument, 8 followed up
   // on an open question, 16 private (a secret, a worry or a confidence), 32 would not believe it.
   const TKMAX = ST.TKMAX = 400;
@@ -139,6 +141,8 @@
       const r = p.r[q.id];
       if (r && r[1] > 60 && ap >= 18 && aq >= 16 && h('worry') < 0.3) { const w = ST.worryNow(p, T); if (w && w.k !== 'secret' && w.k !== 'untold' && w.k !== 'crush' && w.o !== q.id && !(p.wt && p.wt[0] === w.k && day - p.wt[1] < WTDAYS)) return topic('worry', [w.k, okE(T, w.ev) ? w.ev : -1, w.o], 16); }
     }
+    // (Something they have wanted for years, said once, to somebody trusted: whoever hears it knows what to give them. S23-B, D22.)
+    if (!grp && p.wn !== null && p.wn.length && h('want') < 0.012) { const r = p.r[q.id]; if (r && r[1] > 35 && r[0] > 20) return topic('want', [p.wn[Math.floor(h('which want') * p.wn.length)][0]]); }
     if (pl >= 0 && ST.isPublic(pl) && h('place') < 0.45) { const o = placeTopic(p, q, pl, hr, day, h('which here'), grp); if (o) return o.s === 'issue' ? topic('issue', o.k) : o.ev < 0 ? topic('place', o.x) : fresh(o.ev, h('worn')) ? topic('event', o.ev) : topic('small'); }
     const L = pool(T, day);
     if (L.length && h('event') < 0.5) { const e = L[Math.floor(h('which') * L.length)]; if ((!grp || !atTable(e, grp)) && fresh(e.i, h('worn too'))) return topic('event', e.i); }
@@ -155,6 +159,7 @@
     const t = ST.topic(p, q, pl, day, 0, h), k = t.k, bits = t.bits, x = k === 'issue' ? weighIn(p, q, t.x, pl, h) : t.x;
     put(day, h, pl, p.id, q.id, k, -1, bits | ft, x);
     if (k === 'worry') p.wt = [x[0], day];
+    if (k === 'want') for (let i = 0; i < p.wn.length; i++) if (p.wn[i][0] === x[0]) p.wn[i][2] = q.id;
     if (k === 'ask') askDone(P(x[3]), P(x[3]) === p ? q : p, x[2]);
     if (bits & 16) overhear();
   };
@@ -206,21 +211,27 @@
     return [r[3], -1, ''];
   };
   function overhear() {
-    const T = ST.T, tk = T.tk, r = tk && tk[tk.length - 1]; if (!r || r[4] < 0 || !(r[7] & 16) || !ST.isPublic(r[2])) return;
+    const T = ST.T, tk = T.tk, r = tk && tk[tk.length - 1]; if (!r || r[4] < 0 || !(r[7] & 16) || (r[2] >= 0 ? !ST.isPublic(r[2]) : !partyLine(T, r))) return;
     const a = P(r[3]), b = P(r[4]); if (age(a) < 18 || age(b) < 18) return;
     const v = privOf(T, r), s = P(v[0]); if (!s || s.d || !here(s) || s.aw || age(s) < 18 || !okE(T, v[1])) return;
     const N = nosyOnes(T);
     for (let i = 0; i < N.length; i++) {
-      const l = P(N[i]); if (l === a || l === b || l === s || l.d || l.aw || l.out || l.hh === a.hh || l.hh === b.hh || l.hh === s.hh || ST.placeAt(l, r[1]) !== r[2]) continue;
+      const l = P(N[i]); if (l === a || l === b || l === s || l.d || l.aw || l.out || l.hh === a.hh || l.hh === b.hh || l.hh === s.hh || (r[2] >= 0 ? ST.placeAt(l, r[1]) !== r[2] : !onLine(T, l, a, b) || ST.placeAt(l, 19) !== HH(l).pl)) continue;
       if (!ch((l.t[TR.nosy] - 50) / (r[5] === 'worry' ? 4000 : 400))) continue;
-      for (let j = T.R.length - 1; j >= 0 && T.R[j].born > ST.C.day - 520; j--) { const u = T.R[j]; if (!u.dead && !u.ab.length && u.v[0].tw === 2 && u.v[0].w.indexOf(s.id) >= 0) return; }
-      const f = fillIn(T, l, s, s === a ? b : a, v[2]); if (!f) return;
-      const e = ev('misheard', [l.id, a.id, b.id], { m: 2, nm: 1, h: r[1], p: r[2], c: [v[1]], x: { s: 1, k: f[0], ab: s.id, tk: [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], Array.isArray(r[8]) ? r[8].slice() : r[8] || 0] } }); ST.mem(l, e, 0); // (the two who were overheard never know it)
-      const n = ST.rumor(f[0], [], e, [l.id]); n.v[0].w = [s.id].concat(f[1]); n.v[0].tw = 2; n.v[0].by = l.id; T.ei[e].x.r = n.i;
-      const sev = ST.norm(f[0], l, ST.C.day); for (let j = 0; j < n.v[0].w.length; j++) ST.bump1(l, P(n.v[0].w[j]), -sev, -sev);
-      return;
+      half(T, l, a, b, s, r, v); return;
     }
   }
+  // One who caught half of it (l), and what they make of it: the event, the wrong story, and what they think of the one it is about.
+  // There is never more than one such story about somebody at a time. Returns the event, or -1.
+  const half = (T, l, a, b, s, r, v) => {
+    for (let j = T.R.length - 1; j >= 0 && T.R[j].born > ST.C.day - 520; j--) { const u = T.R[j]; if (!u.dead && !u.ab.length && u.v[0].tw === 2 && u.v[0].w.indexOf(s.id) >= 0) return -1; }
+    const f = fillIn(T, l, s, s === a ? b : a, v[2]); if (!f) return -1;
+    const x = { s: 1, k: f[0], ab: s.id, tk: [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], Array.isArray(r[8]) ? r[8].slice() : r[8] || 0] }; if (r[2] < 0) x.ph = 1; // (listening in on the party line)
+    const e = ev('misheard', [l.id, a.id, b.id], { m: 2, nm: 1, h: r[1], p: r[2], c: [v[1]], x: x }); ST.mem(l, e, 0); // (the two who were overheard never know it)
+    const n = ST.rumor(f[0], [], e, [l.id]); n.v[0].w = [s.id].concat(f[1]); n.v[0].tw = 2; n.v[0].by = l.id; T.ei[e].x.r = n.i;
+    const sev = ST.norm(f[0], l, ST.C.day); for (let j = 0; j < n.v[0].w.length; j++) ST.bump1(l, P(n.v[0].w[j]), -sev, -sev);
+    return e;
+  };
   const nosyOnes = (T) => { const K = ST.K(T).day; if (K.nos) return K.nos; const o = []; for (let i = 0; i < T.live.length; i++) { const p = P(T.live[i]); if (p.t[TR.nosy] > 65 && age(p) >= 18) o.push(p.id); } return (K.nos = o); };
   // The rest of the sentence: [kind, the others it names], or null when nothing they could think of is untrue.
   const fillIn = (T, l, s, o, sort) => {
@@ -228,6 +239,76 @@
     const L = D.MISHEAR[sort] || D.MISHEAR[''], can = []; for (let i = 0; i < L.length; i++) { const f = wrongly(T, L[i], s, o, l); if (f) can.push([L[i], f]); }
     const h = ST.hashK(T.seed, l.id, s.id, ST.C.day, 'fill'); return can.length ? can[Math.floor(h * h * can.length)] : null;
   };
+
+  // ======================= S23-B: the phone through the decades (D37) =======================
+  // The party line, before 1980: several houses on a street share one wire, and whoever lifts the receiver hears the others.
+  // onLine: l's house shares one with a's or b's. partyLine: this talk was on the phone, on one of them.
+  const onParty = (T, p) => p.hh >= 0 && T.H[p.hh].pl >= 0 && (T.H[p.hh].tech & 128) !== 0, streetOf = (T, p) => T.L[T.H[p.hh].pl].st;
+  const partyLine = (T, r) => ST.C.y < 1980 && (onParty(T, P(r[3])) || onParty(T, P(r[4])));
+  const onLine = (T, l, a, b) => onParty(T, l) && ((onParty(T, a) && streetOf(T, a) === streetOf(T, l)) || (onParty(T, b) && streetOf(T, b) === streetOf(T, l)));
+  // In the town's past, which keeps no talks (the nosy house on a party line, sim12.js): l lifts the receiver while somebody else on the
+  // line (one of ids) is telling a friend what is on their mind, and hears half of it. The call itself is kept with the event, as in play. True when it happened.
+  ST.halfCall = (l, ids) => {
+    const T = ST.T, day = ST.C.day; if (ST.C.y >= 1980 || age(l) < 18) return false;
+    for (let n = 0; n < 4; n++) {
+      const a = P(ids[ST.ri(ids.length)]); if (!here(a) || age(a) < 18 || a.out || a.jail || a.hh === l.hh) continue;
+      const w = ST.worryNow(a, T); if (!w || w.k === 'secret' || w.k === 'untold' || w.k === 'crush' || !okE(T, w.ev)) continue;
+      let b = null, bv = 20; const ks = ST.rkeys(a); for (let i = 0; i < ks.length; i++) { const v = a.r[ks[i]][0]; if (v <= bv) continue; const q = P(+ks[i]); if (here(q) && !q.jail && q !== l && q.hh !== a.hh && q.hh !== l.hh && age(q) >= 18 && w.o !== q.id) { b = q; bv = v; } } if (!b) continue;
+      const r = [day, 18 + Math.floor(ST.hashK(T.seed, a.id, day, 'rang') * 4), -1, a.id, b.id, 'worry', -1, 16, [w.k, w.ev, w.o]]; if (half(T, l, a, b, a, r, [a.id, w.ev, w.k]) > 0) return true;
+    }
+    return false;
+  };
+  // A call by the year: [how likely this Sunday, the fewest minutes, the most, 1990 dollars a minute]. Long distance cost money once:
+  // people kept it short, stood up for it, and called after five. Pure.
+  ST.callEra = (y) => (y < 1984 ? [0.45, 3, 7, 0.5] : y < 2000 ? [0.7, 5, 20, 0.15] : [1, 6, 45, 0]);
+  // Sundays, in play: a son or daughter away and the one of the parents here they are closer to. Some call every week like clockwork, some when they
+  // think of it (a hash of who, never dice). It is on record as a talk with nobody at the same place, it keeps the two warm up to a point, and
+  // nobody who calls has been out of touch (p.ltr, sim10.js).
+  ST.hook('day', (C) => {
+    if (ST.coarse || C.dow !== 0) return; const T = ST.T, L = T.live, E = ST.callEra(C.y), S = T.seed;
+    for (let i = 0; i < L.length; i++) {
+      const p = P(L[i]); if (!p.kids.length || p.hh < 0 || p.out || p.jail) continue;
+      for (let j = 0; j < p.kids.length; j++) {
+        const q = P(p.kids[j]); if (!q || !q.aw || q.d || q.jail || q.awWhy === ST.MISSW || C.day - q.b < 6209) continue;
+        const o = p.sp >= 0 ? P(p.sp) : null, v = ST.aff(q, p); if (o && here(o) && o.hh === p.hh && !o.out && o.kids.indexOf(q.id) >= 0) { const u = ST.aff(q, o); if (u > v || (u === v && o.id < p.id)) continue; }
+        const like = (v + ST.aff(p, q)) / 2; if (like < 5) continue;
+        const h = (k) => ST.hashK(S, p.id, q.id, C.day, k); if (h('sunday') >= (ST.hashK(S, q.id, 'every sunday') < 0.4 ? 0.85 : 0.22) * clamp(like / 60, 0.25, 1) * E[0]) continue;
+        const y = h('how'), how = C.y >= 2012 && y < 0.25 && age(p) < 72 ? 'text' : C.y >= 1985 && y > 0.9 ? 'mach' : 'call', n = how === 'call' ? Math.round(E[1] + (E[2] - E[1]) * h('long') * h('long')) : how === 'mach' ? 1 : 0;
+        const by = h('who') < 0.5 ? p : q, N = how === 'call' && h('news') < 0.6 ? pool(T, C.day).filter((e) => e.m >= 3 && e.w.indexOf(q.id) < 0 && e.w.indexOf(p.id) < 0) : [];
+        put(C.day, 15 + Math.floor(h('hour') * 6), -1, by.id, by === p ? q.id : p.id, 'call', -1, 0, [n, how, N.length ? N[Math.floor(h('which') * N.length)].i : -1]);
+        if (q.ltr) q.ltr = C.day;
+        if (how === 'call') { p.n[2] = Math.min(100, p.n[2] + 5); if (like < 60 && h('warm') < 0.2) { ST.bump1(p, q, 1, 0); ST.bump1(q, p, 1, 0); } if (E[3] && by === p) ST.mv('h', HH(p), 'out', null, Math.max(1, Math.round(n * E[3])), 'phone'); }
+      }
+    }
+  });
+  // A death: whoever is left at home picks up the phone, and calls the family and the closest friends, whoever they are closest to first
+  // (x.cl on the death: who called, then everyone called, in order). Whoever hears last remembers being last ('heardlast', play only).
+  // ST.callTimes(e): [[who, minutes after midnight on the day of the death], ...]. A call after ten at night means bad news: the first three go
+  // out at once, whatever the hour, the rest from seven in the morning. Pure.
+  const CLMAX = 9;
+  ST.callTimes = (e) => {
+    const L = e.x.cl, out = [], S = ST.T.seed; if (!L) return out; const nt = (m) => { const h = Math.floor(m / 60) % 24; return h >= 22 || h < 7; };
+    let m = e.h * 60 + 15 + Math.floor(ST.hashK(S, e.w[0], e.d, 'rang') * 30);
+    for (let i = 1; i < L.length; i++) { if (i === 4 || i > 4) { if (nt(m)) m = (Math.floor(m / 1440) + (Math.floor(m / 60) % 24 >= 22 ? 1 : 0)) * 1440 + 420; } out.push([L[i], m]); m += 6 + Math.floor(ST.hashK(S, L[i], e.d, 'talked') * 14); }
+    return out;
+  };
+  const lastCall = (T, t) => {
+    const q = P(t.p), o = P(t.by), p = P(t.of); if (!q || !o || q.d || o.d || !okE(T, t.ev)) return;
+    const e = ev('heardlast', [q.id, p.id, o.id], { m: 1, nm: 1, h: t.h, c: [t.ev], x: { kin: t.kin } }); ST.keepTo(e, ST.C.day + 760); ST.mem(q, e, -1); ST.bump1(q, o, -5, 0);
+  };
+  ST.TODO.heardlast = (t) => lastCall(ST.T, t);
+  ST.hook('die', (p, de) => {
+    const T = ST.T, e = T.ei[de]; if (ST.coarse || !e || p.aw || p.off || p.jail || e.x.late || ST.C.day - p.b < 365) return;
+    const h = p.hh0 >= 0 ? T.H[p.hh0] : null, ok = (q) => !!q && !q.d && !q.jail && !q.off && ST.C.day - q.b > 5844 && q.awWhy !== ST.MISSW, kin = p.kids.concat(p.pa.filter((i) => i >= 0), ST.sibs(p)), at = p.wid0 >= 0 && p.wid0 !== null ? p.wid0 : -1;
+    let o = null, ov = -1e9; const home = h ? h.m : [], look = (q) => { if (!ok(q) || !here(q) || q.out) return; const v = ST.aff(q, p) + (q.id === at ? 400 : 0) + (home.indexOf(q.id) >= 0 ? 200 : 0); if (v > ov) { ov = v; o = q; } };
+    for (let i = 0; i < home.length; i++) look(P(home[i])); if (!o) for (let i = 0; i < kin.length; i++) look(P(kin[i])); if (!o) return;
+    const C = [], had = {}; had[o.id] = 1; had[p.id] = 1; const add = (q, k) => { if (!ok(q) || had[q.id] || q.hh >= 0 && q.hh === o.hh || home.indexOf(q.id) >= 0) return; had[q.id] = 1; C.push([q.id, ST.aff(o, q) + (ST.aff(p, q) + ST.aff(q, p)) * 0.2 + (k ? 25 : 0), k]); };
+    for (let i = 0; i < kin.length; i++) add(P(kin[i]), 1);
+    const fr = []; for (let i = 0; i < T.live.length; i++) { const q = P(T.live[i]), r = q.r[p.id]; if (r && r[0] > 55 && !had[q.id]) fr.push(q); } fr.sort((a, b) => ST.aff(b, p) - ST.aff(a, p) || a.id - b.id); for (let i = 0; i < 3 && i < fr.length; i++) add(fr[i], 0);
+    if (!C.length) return; C.sort((a, b) => b[1] - a[1] || a[0] - b[0]); const last = C[C.length - 1]; if (C.length > CLMAX) C.length = CLMAX - 1, C.push(last);
+    e.x.cl = [o.id].concat(C.map((c) => c[0])); if (C.length < 3 || !ch((last[2] ? 0.6 : 0.2) * (ST.TEST.heardlast || 1))) return;
+    const m = ST.callTimes(e).pop()[1], t = { p: last[0], by: o.id, of: p.id, ev: de, kin: last[2], h: Math.floor(m / 60) % 24 }, d = Math.floor(m / 1440); if (d) ST.todo(ST.C.day + d, 'heardlast', t); else lastCall(T, t);
+  });
 
   // ---------- talk that changes minds (D36) ----------
   // p.vw: what a grown-up thinks of a question that is open, { question: -2 (dead against) to 2 (all for it) }: set from
@@ -486,7 +567,7 @@
   };
   ST.ladder = (p, q, pl, h, grudge, feud) => {
     const T = ST.T, L = LD, bar = pl >= 0 && T.L[pl].k === 'bar', w = eyes(T, p, q, pl, h), gp = grown(p), gq = grown(q);
-    const cap = p.hh === q.hh || gp !== gq ? 4 : p.sex !== q.sex ? 5 : 6;
+    const cap = p.hh === q.hh || gp !== gq ? 4 : p.sex !== q.sex || (pl < 0 && !ST.coarse) ? 5 : 6; // (nobody shoves anybody over the phone: S23-B)
     L.st = 1; L.who = p.id; L.end = 'shove'; L.ob = -1; L.sd = -1; L.by = -1; L.oq = null; L.obw = null;
     while (L.st < 6) {
       const s = L.st % 2 ? q : p, o = s === p ? q : p, c = clamp(0.6 + heat(s, bar) + w, 0.1, 0.93), r = ST.rnd();

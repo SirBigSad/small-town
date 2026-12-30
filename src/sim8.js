@@ -908,6 +908,7 @@
     for (let i = lo; i < E.length && E[i].d === p.ms; i++) if (E[i].k === 'wedding' && E[i].w.indexOf(p.id) >= 0) return E[i].i;
     return -1;
   };
+  ST.wedEv = (p) => wedEv(ST.T, p);
   // Who came, for the people the day is for (ps): the household and those fond of them, closest first; children away.
   const guests = (T, ps, C) => {
     const seen = {}, out = [], sc = new Map();
@@ -939,6 +940,7 @@
     p.n[2] = Math.min(100, p.n[2] + 10);
     for (let i = 1; i < Math.min(w.length, 4); i++) { const q = T.P[w[i]]; if (here(q)) ST.bump(p, q, 2, 1); }
     if (ak.forgot.length) { for (let i = 0; i < ak.forgot.length; i++) ST.bump1(p, T.P[ak.forgot[i]], -10, -4); p.why.forgot = X.hold(e); }
+    if (ST.giveOn) { const o = ST.giveOn(p, g, e, 'bday', n); if (o) T.ei[e].x.pr = o; } // (what they were given: S23-B, D22, sim18.js)
     if (n === 16 && p.drv === 0 && ST.drivingTest) ST.drivingTest(p, 16, e);
   };
   const annivOf = (T, p, s, n, C) => {
@@ -947,12 +949,14 @@
     const x = { n: n, k: all.length - 2 }; if (ak.called.length) x.called = ak.called; if (ak.forgot.length) x.forgot = ak.forgot;
     const h = HH(p), e = ev('wedanniv', w, { m: n >= 50 ? 3 : 2, h: 18, p: h && h.pl >= 0 ? h.pl : undefined, c: [we], x: x, f: 2 });
     ST.bump(p, s, 4, 2);
+    if (ST.giveOn) { const a = ST.giveOn(p, [s], e, 'wed', n), b = ST.giveOn(s, [p], e, 'wed', n); if (a || b) T.ei[e].x.pr = (a || []).concat(b || []); }
     if (ak.forgot.length) for (let k = 0; k < 2; k++) { const a = k ? s : p; for (let i = 0; i < ak.forgot.length; i++) { const q = T.P[ak.forgot[i]]; if (a.kids.indexOf(q.id) >= 0) { ST.bump1(a, q, -10, -4); a.why.forgot = X.hold(e); } } }
   };
   ST.hook('day', (C) => {
+    if (ST.coarse && C.day >= ST.T.start - 366 && ST.wantYear) { const b = ST.bdoy(ST.T).b[ST.doyKey(C.day)]; if (b) for (let i = 0; i < b.length; i++) { const p = ST.T.P[b[i]]; if (here(p)) ST.wantYear(p); } } // (what they want, from the past's last year on: S23-B)
     if (ST.coarse || (C.m === 1 && C.d === 29)) return;
     const T = ST.T, m = ST.bdoy(T), k = ST.doyKey(C.day), b = m.b[k], w = m.w[k];
-    if (b) for (let i = 0; i < b.length; i++) { const p = T.P[b[i]]; if (!here(p)) continue; const n = C.y - ST.year(p.b); if (ROUNDB[n]) bdayOf(T, p, n, C); }
+    if (b) for (let i = 0; i < b.length; i++) { const p = T.P[b[i]]; if (!here(p)) continue; if (ST.wantYear) ST.wantYear(p); const n = C.y - ST.year(p.b); if (ROUNDB[n]) bdayOf(T, p, n, C); }
     if (w) for (let i = 0; i < w.length; i++) { const p = T.P[w[i]], s = p.sp >= 0 ? T.P[p.sp] : null; if (!here(p) || !s || !here(s) || p.sep || ST.doyKey(p.ms) !== k) continue; const n = C.y - ST.year(p.ms); if (ROUNDW[n] && n > 0) annivOf(T, p, s, n, C); }
   });
 

@@ -138,6 +138,8 @@
     if (p.job && q.job && p.job.pl === q.job.pl) { tp[0] = p.job.pl; tp[1] = 12; return tp; }
     // Neighbors who were not out together talk over the fence, at home in the evening.
     if (HH(p) && HH(p).pl >= 0 && ST.isNb(p, q)) { tp[0] = HH(p).pl; tp[1] = 19; return tp; }
+    // Not together anywhere today, and both home for the evening, or a phone in each pocket: they talked on the phone (S23-B, D37: place -1).
+    if (!ST.coarse && ST.byPhone(p, q)) { tp[0] = -1; tp[1] = ST.phones(p, q) ? hr : 19; return tp; }
     if (!ST.coarse) { const a = ST.placeAt(p, hr); if (ST.isPublic(a)) { tp[0] = a; tp[1] = hr; return tp; } const b = ST.placeAt(q, hr); if (ST.isPublic(b)) { tp[0] = b; tp[1] = hr; return tp; } }
     const c = T.hang, no = sober(p) || sober(q); let n = 0;
     for (let i = 0; i < c.length; i++) if (!(no && T.L[c[i]].k === 'bar')) n++;
@@ -145,6 +147,7 @@
     if (n) { let k = Math.floor(ST.hashK(T.seed, q.id, p.id, day, 'hang') * n); for (let i = 0; i < c.length; i++) if (!(no && T.L[c[i]].k === 'bar') && k-- === 0) { tp[0] = c[i]; break; } }
     return tp;
   }
+  ST.byPhone = (p, q) => p.hh >= 0 && q.hh >= 0 && age(p) >= 13 && age(q) >= 13 && !p.jail && !q.jail && !p.out && !q.out && (ST.phones(p, q) || homeAt19(p, q));
   ST.talkPlace = talkPlace;
   // The town's clock (play) or, in the past, the usual crowd (else someone p knows): someone p is really with. One
   // roll for the hour, one for the person; none when p is at home or alone. Sets the talk's place and hour.
@@ -296,7 +299,7 @@
     p.n[2] = Math.min(100, p.n[2] + 3 * mul); q.n[2] = Math.min(100, q.n[2] + 3 * mul);
     if (d < -2.2 && a >= 14 && age(q) >= 14 && p.t[TR.temper] + q.t[TR.temper] > 105 && ch(0.05 * mul * (p.md < -30 ? 1.3 : 1) * (p.hh === q.hh && p.hh >= 0 && ST.crowded(T.H[p.hh]) ? 1.3 : 1) * (ST.tired(p) || ST.tired(q) ? 1.2 : 1) * (wk & 2 ? 1.5 : 1))) { argument(p, q); fought = 1; }
     // A favor is done or not by the dice alone; following someone no longer makes them do more favors (PLAN S1-0).
-    else if (d > 3.5 && a >= 16 && ch(0.03 * mul) && ch(ST.THIN.favor[ST.coarse ? 0 : 1])) { const at = talkPlace(p, q), fe = ev('favor', [p.id, q.id], { m: 1, p: at[0], h: at[1] }); ST.bump(p, q, 5, 4); ST.X.owe(p, q, fe); }
+    else if (d > 3.5 && a >= 16 && ch(0.03 * mul) && ch(ST.THIN.favor[ST.coarse ? 0 : 1])) { const at = talkPlace(p, q), fe = ev('favor', [p.id, q.id], { m: 1, p: at[0] < 0 && HH(q) ? HH(q).pl : at[0], h: at[1] }); /* (nobody carries a couch over the phone) */ ST.bump(p, q, 5, 4); ST.X.owe(p, q, fe); }
     // (S8-B, R39: two who ran with the same crowd at school pass on a little more.)
     // Whoever works the counter at the diner, the bar or the salon hears everything first and passes it on (S1-C).
     pass.r = -1;

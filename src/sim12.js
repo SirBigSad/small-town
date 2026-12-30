@@ -369,9 +369,10 @@
     }
     if (go && ch(0.12)) { h.tech = h.tech ^ go[1]; if (go[0] === 'color') firstTv(T, C, h, -1); }
     // Listening in on the party line: a story about somebody, heard crooked.
-    if (h.tech & 128 && ch((ST.TEST.party || 1) / 200)) {
-      const p = nosy(T, h), st = T.L[h.pl].st, c = []; if (!p) return;
-      for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.st !== st || !l.hh) continue; for (let j = 0; j < l.hh.length; j++) { const o = T.H[l.hh[j]]; if (o !== h && o.tech & 128) for (let k = 0; k < o.m.length; k++) if (T.P[o.m[k]].kn && T.P[o.m[k]].kn.length && age(T.P[o.m[k]]) >= 16) c.push(o.m[k]); } }
+    if (h.tech & 128 && C.y < 1980 && ch((ST.TEST.party || 1) / 70)) {
+      const p = nosy(T, h), st = T.L[h.pl].st, c = [], on = []; if (!p) return;
+      for (let i = 0; i < T.L.length; i++) { const l = T.L[i]; if (l.st !== st || !l.hh) continue; for (let j = 0; j < l.hh.length; j++) { const o = T.H[l.hh[j]]; if (o !== h && o.tech & 128) for (let k = 0; k < o.m.length; k++) if (on.push(o.m[k]) && T.P[o.m[k]].kn && T.P[o.m[k]].kn.length && age(T.P[o.m[k]]) >= 16) c.push(o.m[k]); } }
+      if (on.length && (ch(0.65) ? (ST.halfCall(p, on), 1) : 0)) return; // (half a call, and the rest filled in: S23-B, D37, sim14.js)
       if (!c.length) return; const q = T.P[c[ri(c.length)]], r = T.R[q.kn[ri(q.kn.length)]];
       if (!r || r.dead || r.old || r.kn[p.id] != null || r.ab.indexOf(p.id) >= 0 || r.v[r.kn[q.id]] === undefined || r.v[r.kn[q.id]].dead) return;
       ST.learn(p, r, r.v.length < 4 ? ST.bend(r, r.kn[q.id], p, q) : r.kn[q.id], null);

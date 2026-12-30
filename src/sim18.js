@@ -105,7 +105,7 @@
   });
   // The dead and the ones who left carry no body (it starts again from their age if they come home).
   ST.hook('die', (p) => { p.bd = null; });
-  ST.hook('month', () => { const L = ST.T.P; for (let i = 0; i < L.length; i++) { const p = L[i]; if (p.bd !== null && (p.aw || p.d)) p.bd = null; } });
+  ST.hook('month', () => { const L = ST.T.P; for (let i = 0; i < L.length; i++) { const p = L[i]; if (p.bd !== null && (p.aw || p.d)) p.bd = null; if (p.wn !== null && p.aw) p.wn = null; } });
 
   // ---------- What it does ----------
   // A big or a worn-out body: a weak heart and sugar come sooner and weigh heavier (CONDS and X.risk, sim4.js), 1 to 1.4.
@@ -770,7 +770,62 @@
   ST.lentSale = (p) => {
     const T = ST.T, L = T.lent, out = []; if (L) for (let i = L.length - 1; i >= 0; i--) { const r = L[i]; if (r[1] !== p.id || r[2] === 'cash') continue; if (out.length < 4 && here(T.P[r[0]])) out.push([codeOf(r) === 'thing' ? ST.thingOf(r[2]).k : r[2], r[0], r[3]]); lentBack(T, r, 0); } return out;
   };
-  // Old saves (T.v 29): nothing lent yet. Goals become plans when their people next take stock. No dice; safe to run twice.
+  // ======================= S23-B: gifts that show how well you know someone (D22) =======================
+  // p.wn (null until they are first asked): up to WANTMAX things they want, [a D.WANT code, the year they began to, whoever they told last or -1, 1 once it
+  // is a regret]. Looked over on each birthday from the past's last year on: a hash, never dice; what a child has outgrown goes, and what
+  // nobody gave them in twenty years is a small regret (p.rg, sim10.js). Gifts are given in play: at a round birthday, a round anniversary, at Christmas.
+  const WANTMAX = 3, REGRETY = 20;
+  const wantFits = (T, p, a, y, w) => a >= w[2] && a <= w[3] && y >= w[6] && y <= w[7] && (w[5] === '' || w[5] === p.sex) && (w[4] === '' || !!(p.hb && p.hb[w[4]] > 8));
+  ST.wantYear = (p) => {
+    const T = ST.T, C = ST.C, a = Math.floor(ageY(p, C.day) + 0.01), hs = (k) => ST.hashK(T.seed, p.id, C.y, k), first = p.wn === null; if (a < 4 || a > 95) return;
+    let W = first ? [] : p.wn; for (let i = W.length - 1; i >= 0; i--) if (!D.WANT[W[i][0]] || a > D.WANT[W[i][0]][3]) W.splice(i, 1);
+    let n = first ? (hs('wants') < 0.2 ? 0 : hs('wants') < 0.65 ? 1 : 2) : W.length < WANTMAX && hs('wants') < 0.22 ? 1 : 0;
+    for (let k = 0; k < n; k++) {
+      let b = null, bv = -1; for (let i = 0; i < D.WANTK.length; i++) { const c = D.WANTK[i], w = D.WANT[c]; if (!wantFits(T, p, a, C.y, w) || W.some((x) => x[0] === c)) continue; const v = hs(c) * (w[4] ? 1.6 : 1) * (w[3] < 25 ? 1.5 : 1); if (v > bv) { bv = v; b = c; } } if (!b) break;
+      const w = D.WANT[b], g = first ? Math.floor(hs(b + 'since') * hs(b + 'since') * Math.min(34, a - Math.max(w[2], w[3] < 25 ? a - 3 : 18))) : 0; W.push([b, Math.max(w[6], C.y - Math.max(0, g)), -1, 0]);
+    }
+    for (let i = 0; i < W.length; i++) if (!W[i][3] && C.y - W[i][1] >= REGRETY && (!p.rg || p.rg.length < 3)) { W[i][3] = 1; ST.regretOf(p, 'want', -1, W[i][0]); p.md = Math.max(-100, p.md - 3); }
+    p.wn = W;
+  };
+  // How well somebody knows what to give (0 to 1): the years they have known each other, trust, how much they notice people, and above all whether they were ever told.
+  ST.knowsWant = (g, p, w) => { const r = g.r[p.id]; if (!r || r[0] < 20) return 0; const y = (ST.C.day - Math.min(r[2], p.sp === g.id && p.ms ? p.ms : r[2])) / YR; return Math.min(0.92, 0.04 + Math.min(0.28, y / 70) + Math.max(0, r[1]) / 330 + g.t[TR.soc] / 600 + (w[2] === g.id ? 0.45 : 0)); };
+  // One gift from g to p: the thing they always wanted, or a guess. mul: how likely on this day. Returns [giver, code or the place in D.WRONGGIFT, 1 when it was
+  // what they wanted, to whom, the year they began to want it, dollars], or null for a guess on a day nobody would remember.
+  const giveOne = (T, C, g, p, mul, big) => {
+    const h = HHo(g), W = p.wn, a = ageY(p, C.day), sav = h ? Math.max(0, h.sav) : 0, can = Math.min(420, 25 + sav * 0.015, Math.max(12, sav)); let w = null;
+    if (W !== null && W.length && ageY(g, C.day) >= 14) { for (let i = 0; i < W.length; i++) if (W[i][2] === g.id && D.WANT[W[i][0]][1] <= can) w = W[i]; if (!w) { const x = W[Math.floor(ST.hashK(T.seed, g.id, p.id, C.day, 'gift') * W.length)]; if (D.WANT[x[0]][1] <= can) w = x; } }
+    if (w !== null && ch(ST.knowsWant(g, p, w) * mul)) {
+      const d = D.WANT[w[0]], usd = d[1], l = d[8] ? T.L.find((x) => x.k === d[8] && x.biz && !x.biz.closed) : null; if (usd <= sav) ST.mv('h', h, l ? 'b' : 'out', l || null, usd, 'gift');
+      W.splice(W.indexOf(w), 1); if (w[3] && p.rg) { const i = p.rg.findIndex((r) => r[0] === 'want' && r[2] === w[0]); if (i >= 0) p.rg.splice(i, 1); }
+      ST.bump1(p, g, 6, 3); p.n[2] = Math.min(100, p.n[2] + 6); p.md = Math.min(100, p.md + 8); if (d[9]) { p.sx = Math.max(0, p.sx - 8); if (g.hh === p.hh) g.sx = Math.max(0, g.sx - 4); } if (d[4] && p.hb && p.hb[d[4]] > 0) p.hb[d[4]] = Math.min(100, p.hb[d[4]] + 2);
+      return [g.id, w[0], 1, p.id, w[1], usd, w[2] === g.id ? 1 : 0];
+    }
+    ST.bump1(p, g, 1, 0); if (!big) return null;
+    const L = []; for (let i = 0; i < D.WRONGGIFT.length; i++) { const x = D.WRONGGIFT[i]; if (a >= x[2] && C.y >= x[3] && x[1] <= can + 10) L.push(i); }
+    const i = L[Math.floor(ST.hashK(T.seed, g.id, p.id, C.day, 'guess') * L.length)]; if (h && D.WRONGGIFT[i][1] <= h.sav) ST.mv('h', h, 'out', null, D.WRONGGIFT[i][1], 'gift');
+    return [g.id, i, 0, p.id, 0, D.WRONGGIFT[i][1], 0];
+  };
+  const presentEv = (T, r, wh, n, c, hr, pl) => { const x = { g: r[1], hit: r[2], wh: wh, n: n, usd: r[5] }; if (r[2]) x.y = r[4]; if (r[6]) x.told = 1; return ev('present', [r[0], r[3]], { m: 1, h: hr, p: pl, c: c, x: x, f: r[2] ? 2 : 0 }); };
+  // A round birthday or anniversary (bdayOf and annivOf, sim8.js): the three closest who came bring something. One 'present' for the day: what
+  // they always wanted if anybody got it right, else the closest one's guess. Returns what the day's event keeps (x.pr): [who, what, 1 or 0, for whom], ...
+  ST.giveOn = (p, L, e, wh, n) => {
+    const T = ST.T, C = ST.C, out = []; let b = null; for (let i = 0; i < L.length && out.length < 3; i++) { const g = L[i]; if (g === p || !here(g) || g.hh < 0 || ageY(g, C.day) < 14 || (g.hh !== p.hh && ST.aff(g, p) < 60)) continue; const r = giveOne(T, C, g, p, 1, true); if (!b || (r[2] && !b[2])) b = r; out.push(r.slice(0, 4)); }
+    if (b) presentEv(T, b, wh, n, [e], T.ei[e].h, T.ei[e].p); return out.length ? out : null;
+  };
+  // Christmas morning: whoever is closest to them gives them something. It is worth telling when it was what they always wanted, and now and then when it wasn't.
+  ST.hook('day', (C) => {
+    if (ST.coarse || C.m !== 11 || C.d !== 25) return; const T = ST.T, L = T.live.slice(); let th = -1; for (let i = T.E.length - 1; i >= 0 && T.E[i].d > C.day - 45 && th < 0; i--) if (T.E[i].k === 'thanks') th = T.E[i].i;
+    for (let i = 0; i < L.length; i++) {
+      const p = T.P[L[i]]; if (!here(p) || p.jail || p.hh < 0 || p.wn === null || !p.wn.length) continue; const kid = !grown(p); let g = null, gv = 30, c = -1;
+      const look = (q, plus) => { if (!q || q === p || !here(q) || q.jail || q.hh < 0 || !grown(q)) return; const v = ST.aff(q, p) + plus; if (v > gv) { gv = v; g = q; } };
+      if (p.sp >= 0 && !p.sep) look(T.P[p.sp], 60); for (let j = 0; j < 2; j++) if (p.pa[j] >= 0) look(T.P[p.pa[j]], kid ? 60 : 0); if (!kid) for (let j = 0; j < p.kids.length; j++) look(T.P[p.kids[j]], 0); if (!g) continue;
+      c = g.id === p.sp ? ST.wedEv(p) : p.kids.indexOf(g.id) >= 0 ? g.bEv : p.bEv; if (!okE(T, c)) c = th; if (!okE(T, c)) continue;
+      const r = giveOne(T, C, g, p, kid ? 0.45 : 0.18, ST.hashK(T.seed, p.id, C.day, 'told of') < 0.06); if (r) presentEv(T, r, 'xmas', 0, [c], 8, T.H[p.hh].pl);
+    }
+  });
+  ST.hook('die', (p) => { p.wn = null; });
+
+  // Old saves (T.v 29): nothing lent yet. (What people want, p.wn, is filled in at their next birthday: S23-B.) Goals become plans when their people next take stock. No dice; safe to run twice.
   X.VSTEP[29] = (T) => { if (!T.lent) ST.kset(T, 'lent').lent = []; };
   { const init18 = X.init; X.init = (T) => { init18(T); if (!T.lent) ST.kset(T, 'lent').lent = []; }; }
 

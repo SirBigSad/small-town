@@ -318,6 +318,25 @@
     cooler: ['a cooler', 'cooler', 14, 'o', 'fish'], book: ['a book', 'book', 60, 'o', 'read'], chairs: ['six folding chairs', 'folding chairs', 14, 'om', ''], cash: ['some money', 'money', 30, 'o', ''], dish: ['a casserole dish', 'casserole dish', 60, '', '']
   };
   D.LENDK = Object.keys(D.LEND);
+  // What people want and mostly never say (S23-B, D22, sim18.js p.wn). The simulation reads this. [what it is, 1990 dollars, from what age,
+  // to what age, the hobby behind it ('' for anybody), 'f' or 'm' ('' for either), the first year there was one, the last, the kind of shop
+  // in town that sells it (else it comes from out of town), 1 for somewhere to go rather than a thing].
+  D.WANT = {
+    reel: ['a good fishing reel', 35, 12, 99, 'fish', '', 0, 9999, 'hardware', 0], sewing: ['a sewing machine', 190, 18, 99, 'quilt', '', 0, 9999, '', 0], guitar: ['a better guitar', 180, 14, 80, 'guitar', '', 0, 9999, '', 0],
+    toolbox: ['a rolling toolbox', 120, 16, 80, 'engine', '', 0, 9999, 'hardware', 0], lathe: ['a wood lathe', 260, 20, 80, 'wood', '', 0, 9999, 'hardware', 0], mixer: ['a stand mixer', 150, 18, 99, 'bake', '', 0, 9999, 'hardware', 0],
+    arbor: ['a rose arbor', 60, 25, 99, 'garden', '', 0, 9999, 'hardware', 0], boots: ['a pair of insulated boots', 70, 14, 85, 'hunt', '', 0, 9999, 'feed', 0], bowlball: ['a bowling ball', 70, 14, 80, 'bowl', '', 0, 9999, '', 0],
+    cardtable: ['a real card table', 45, 25, 99, 'cards', '', 0, 9999, 'hardware', 0], pianolamp: ['a lamp for the piano', 35, 14, 99, 'piano', '', 0, 9999, '', 0], easel: ['a good easel', 55, 12, 99, 'paint', '', 0, 9999, '', 0], readchair: ['a chair to read in', 160, 25, 99, 'read', '', 0, 9999, 'thrift', 0],
+    lake: ['the trip to the lake', 120, 18, 90, '', '', 0, 9999, '', 1], ocean: ['a trip to see the ocean', 400, 35, 85, '', '', 0, 9999, '', 1], hotel: ['a weekend in a hotel', 160, 22, 75, '', '', 0, 9999, '', 1],
+    stonering: ['a ring with a real stone', 320, 28, 80, '', 'f', 0, 9999, '', 0], goodwatch: ['a good watch', 140, 20, 80, '', 'm', 0, 9999, '', 0], coat: ['a good winter coat', 90, 18, 99, '', '', 0, 9999, 'thrift', 0], swing: ['a porch swing', 110, 30, 99, '', '', 0, 9999, 'hardware', 0],
+    recliner: ['a recliner', 220, 35, 99, '', 'm', 1970, 9999, '', 0], dishwasher: ['a dishwasher', 300, 25, 75, '', 'f', 1968, 2015, '', 0], picture: ['a picture of the whole family in one frame', 20, 40, 99, '', '', 0, 9999, 'pharmacy', 0], robe: ['a warm robe', 30, 55, 99, '', '', 0, 9999, '', 0],
+    telescope: ['a telescope', 110, 9, 70, '', '', 0, 9999, '', 0], bike: ['a bike', 89, 5, 12, '', '', 0, 9999, 'hardware', 0], sled: ['a sled', 25, 4, 11, '', '', 0, 9999, 'hardware', 0], mitt: ['a real leather baseball glove', 30, 6, 14, '', '', 0, 9999, 'hardware', 0],
+    dollhouse: ['a dollhouse', 45, 4, 9, '', 'f', 0, 9999, '', 0], trains: ['a train set', 60, 4, 11, '', '', 0, 9999, '', 0], crayons: ['the big box of crayons', 5, 3, 8, '', '', 0, 9999, 'pharmacy', 0], walkie: ['a pair of walkie-talkies', 30, 7, 12, '', '', 0, 9999, '', 0],
+    stereo: ['a stereo', 120, 13, 22, '', '', 0, 1996, '', 0], headphones: ['good headphones', 60, 12, 24, '', '', 1997, 9999, '', 0], skateboard: ['a skateboard', 40, 9, 17, '', '', 1976, 9999, '', 0], camera: ['a camera', 80, 13, 60, '', '', 0, 2014, 'pharmacy', 0], jacket: ['a jean jacket', 45, 12, 20, '', '', 0, 9999, 'thrift', 0]
+  };
+  D.WANTK = Object.keys(D.WANT);
+  // What people give who don't know: [what, 1990 dollars, from what age it is given, the first year there was one].
+  D.WRONGGIFT = [['a sweater one size too small', 28, 0, 0], ['a scented candle', 9, 16, 1985], ['a tie with ducks on it', 14, 16, 0], ['a box of chocolates', 8, 0, 0], ['a coffee mug', 6, 16, 0], ['a book already on the shelf', 12, 10, 0], ['a set of towels', 24, 18, 0], ['an electric knife', 26, 25, 1968],
+    ['a gift card', 25, 12, 1999], ['bath salts', 11, 16, 0], ['six pairs of socks', 10, 0, 0], ['a puzzle with a piece missing', 7, 4, 0], ['a clock shaped like a rooster', 19, 18, 0], ['an expensive blender', 60, 20, 0], ['a very nice pen', 45, 14, 0], ['a wallet', 22, 12, 0]];
   D.WAGE = { owner: 2000, 'animal control officer': 2100, 'dog warden': 2100, 'line worker': 2600, machinist: 3100, foreman: 3700, 'office clerk': 2400, cook: 2000, server: 1700, bartender: 1900, cashier: 1700, stocker: 1700, butcher: 2400, clerk: 1800, plumber: 2600, groomer: 1700, vet: 4500, 'vet tech': 1900, roofer: 2300, mechanic: 2600, farmhand: 1900, baker: 1900, 'counter help': 1600, stylist: 1900, driver: 1600, barista: 1600, loader: 1800, 'pharmacy tech': 2500, 'desk clerk': 1700, housekeeper: 1600, principal: 4200, teacher: 3200, coach: 3300, janitor: 2100, doctor: 7000, nurse: 3400, receptionist: 2000, 'police chief': 4000, deputy: 3000, pastor: 2500, secretary: 1900, 'town clerk': 2600, 'road crew': 2500, librarian: 2300, 'bank manager': 4500, teller: 2200, editor: 2600, reporter: 2100, 'summer help': 240 };
   D.COLLEGE = { doctor: 1, teacher: 1, principal: 1, pastor: 1, nurse: 1, 'bank manager': 1, coach: 1, librarian: 1, vet: 1 };
 
